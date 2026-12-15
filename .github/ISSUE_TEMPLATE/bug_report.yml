@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in MotionPad Studio does not work as its documentation says.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The exact command and its full output make a bug much faster to fix.
+        Do not paste a key, a passphrase, a private address or a game you do not have the right to share. A small project that shows the problem is best.
+  - type: input
+    id: version
+    attributes:
+      label: Studio version
+      description: The first line of `mpstudio --help`.
+      placeholder: "mpstudio 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you run it
+      options:
+        - Command line
+        - MCP server (Claude Code)
+        - MCP server (Codex)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `mpstudio doctor`
+      render: text
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you ran and what happened
+      description: The commands in order, the output, and what you expected instead.
+    validations:
+      required: true

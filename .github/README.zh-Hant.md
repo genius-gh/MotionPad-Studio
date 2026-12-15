@@ -1,0 +1,211 @@
+<div align="center">
+
+<h1>MotionPad Studio</h1>
+
+<p><b>讓你的 AI 代理人做出用腳玩的地墊網頁遊戲、試玩、檢查，再交給你一個已簽章的遊戲包。</b></p>
+
+<p>
+<a href="https://github.com/genius-gh/MotionPad-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/genius-gh/MotionPad-Studio/actions/workflows/ci.yml/badge.svg"></a>
+<a href="../LICENSE"><img alt="licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-green"></a>
+<img alt="Node 24 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2024-339933">
+<img alt="works with Claude Code · Codex" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex-d97757">
+</p>
+
+<p><a href="../README.md">English</a> · <b>繁體中文</b> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.ja.md">日本語</a></p>
+
+<img src="media/hero.jpg" alt="六個畫面：範例遊戲的畫面，以及 Studio 為手機掃描開啟的頁面。有九宮格節奏遊戲、滑水道、橫向捲軸、跳格遊戲、小車競速，還有一個 QR code" width="100%">
+
+</div>
+
+**MotionPad Studio** 是一套讓程式代理人（Claude Code、Codex）製作網頁遊戲的工具，遊戲用腳踩 3x3 地墊來玩。你說明想要的遊戲；代理人用範本（純 WebGL、three.js 或 Godot 4）建立專案，在無頭瀏覽器裡試玩，依遊戲 App 套用的規則檢查，最後匯出已簽章的 `.mpsg` 遊戲包。遊戲只透過 `window.MotionPad` 讀取地墊；在電腦上由鍵盤代替地墊。需要你出面的步驟（用手機掃描、輸入通行碼），Studio 會在你的瀏覽器開一個頁面並等你。
+
+指令與套件名稱（`mpstudio`、`motionpad-studio`）是**暫定**的，目前沒有發佈任何東西。Studio 沒有帳號，工具本身不收集任何資料，也不連任何伺服器（唯一的例外是你自己執行的 `npm install`：`create --kit webgl-3d` 會下載 three.js）。你到相容的發佈服務上傳遊戲包時，那個服務會收到遊戲包與你的帳號。
+
+## 直接給 AI agent 的提示詞
+
+把下面的提示詞一次一段貼給你的程式設計 agent（Claude Code、Codex，或任何能執行指令的 agent）。角括號裡的部分換成你自己的點子。
+
+**1. 安裝並開始做遊戲**
+
+```text
+幫我安裝 MotionPad Studio，並開始做一款地墊遊戲。
+1. 確認 Node.js 是 24 以上的版本。不夠的話告訴我怎麼升級，不要自己裝。
+2. 先問我，我同意後執行：npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+3. 執行 `mpstudio doctor`（Windows 上用 `mpstudio.cmd doctor`），用白話告訴我這台電腦缺什麼。
+4. 在這個資料夾執行 `mpstudio init . --mcp`，然後照它印出的下一步做。
+5. 讀 `mpstudio skill motionpad-game` 的輸出並照著做。在這個資料夾裡開一個新資料夾做遊戲：<你的點子，例如「兩個人比賽踩掉落下來的星星」>。最多問我三個問題，做出第一個能玩的版本，打開給我看。
+不要替我輸入任何通行碼，也不要上傳任何東西。
+```
+
+**2. 在已經有遊戲的資料夾接著做**（已安裝 Studio）
+
+```text
+這個資料夾是 MotionPad 地墊遊戲。執行 `mpstudio init .` 把規則接上，再讀 `mpstudio skill motionpad-game` 接著做。
+```
+
+目前還沒有發布任何版本：在有之前，請從 clone 安裝（見[安裝](#安裝)），並告訴代理人跳過第 2 步。
+
+**3. 完成並在手機上試玩**
+
+```text
+檢查這個遊戲，修好沒過的地方，然後匯出簽好章的遊戲包。如果某一步需要我（通行碼或掃 QR 碼），打開那個頁面並告訴我要做什麼。完成後告訴我檔案在哪裡，以及怎麼放到我的手機上。
+```
+
+過程中用你自己的話說想要什麼就可以。下面是一些例子，以及它們會帶出什麼：
+
+| 你說 | 發生什麼事 |
+|---|---|
+| 「兩個人玩：一個跑、一個跳，用 three.js。」 | `mat-game-design` 選好版面與每位玩家的位置名稱；`webgl-game` 用 `webgl-3d` 範本來做。另一條路是 Godot 4（`godot-game`）。 |
+| 「玩家老是踩不到格子。」 | `technique-picker` 從清單裡提出容錯與放寬時間窗的做法，把選擇記在 `DESIGN-CHOICES.md`，然後再跑一次 `playtest`。 |
+| 「加一個標題畫面和關卡選單，要能用腳踩著選。」 | 選單由第一個踩的人（隊長）操作，也可以用手觸控；範本已附選單模組。 |
+| 「加音樂。」 | `game-audio` 準備不會干擾地墊的聲音；`check --session-audio` 會量測遊戲播出的所有聲音。 |
+| 「做好了嗎？」 | `check` 做靜態掃描、每種地墊版面各跑一次無頭試玩，並量測聲音；代理人會引用 PASS，或逐項列出發現與該怎麼辦。 |
+| 「匯出。」 | `export` 建置、檢查並簽章出 `<id>.mpsg`。如果它說 `waiting-for-person`，代理人會告訴你頁面要你做什麼，然後等你。 |
+| 「我想在手機上試。」 | `pair` 開一個掃描頁；裝有相容 App 的手機掃描後，下載遊戲包一次。 |
+| 「我不會寫程式，現在進度怎樣？」 | `dashboard` 開一個唯讀頁面，顯示專案、地墊、結果與教學。 |
+
+## 安裝
+
+需要 Node.js 24 以上，以及 Google Chrome（或用 `MPSTUDIO_BROWSER` 指向 Chrome／Chromium 執行檔），供 `check`、`playtest` 與 `export` 使用。只有 Godot 遊戲才需要 Godot 4.7 與它的網頁匯出範本。
+
+每次發版都附上一個固定檔名的套件檔，所以一行就能安裝或升級到最新版，不需要 npm 帳號，也不需要 Git：
+
+```sh
+npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+mpstudio doctor      # 這台電腦有什麼、缺什麼
+mpstudio init .      # 在遊戲資料夾裡：把你的代理人接上技能（加 --mcp 接上 MCP 伺服器）
+```
+
+目前還沒有發布任何版本，所以這一行今天還不能用；在那之前請從 clone 安裝。指定版本的網址是 `releases/download/v<版本>/motionpad-studio.tgz`。套件不在 npm 的公開登錄上：只用上面的完整網址安裝，絕不要只打套件名稱，那個名稱可能屬於別人。不想全域安裝的話，每個指令都寫成 `npx -y -p <同一個網址> mpstudio <指令>`；因為每個指令都經過 npx，會比較慢（這時 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 寫的伺服器設定啟動不了，所以不要加 `--mcp`）。
+
+從 clone 安裝（也是要修改 Studio 本身的方式；需要 Git）：
+
+```sh
+git clone https://github.com/genius-gh/MotionPad-Studio
+cd MotionPad-Studio
+npm ci
+npm link             # 把 mpstudio 與 mpstudio-mcp 放進 PATH；不執行的話請用 node <clone>/src/cli/mpstudio.mjs
+```
+
+在 Windows 的 PowerShell 裡請打 `mpstudio.cmd`：PowerShell 會先選到 `mpstudio.ps1`，而 Windows 預設不允許執行指令碼。
+
+技能隨工具一起安裝，版本相同：代理人用 `mpstudio skill <名稱>` 讀（`mpstudio skill` 會列出全部），所以沒有任何東西指向升級後會搬家的資料夾。`mpstudio init` 把這條規則寫進遊戲資料夾的 `AGENTS.md`，放在只由它管理的兩行 `motionpad` 標記之間，並寫一個匯入它的 `CLAUDE.md`；加上 `--mcp` 時，還會在資料夾的 `.mcp.json`（Claude Code）與 `.codex/config.toml`（Codex）加上 MCP 伺服器，和原有的伺服器並列。你自己在這些檔案裡寫的內容不會被動到；`mpstudio init --remove` 會把 Studio 的部分拿掉。在 clone 裡，[`AGENTS.md`](../AGENTS.md) 會把代理人指向同一套技能。對 Claude Code 或 Codex，`plugin/` 資料夾把技能與 MCP 伺服器打包在一起；[`plugin/README.md`](../plugin/README.md) 說明如何從 clone 載入，以及哪些驗證過、哪些沒有。
+
+這個 repo 也是 Claude Code 與 Codex 的外掛市集（marketplace），代理人不必知道 clone 的路徑就能取得技能與 MCP 伺服器設定。外掛裡沒有工具本身：它的伺服器設定是從 PATH 啟動 `mpstudio-mcp`，所以工具也要照上面安裝。
+
+```sh
+claude plugin marketplace add genius-gh/MotionPad-Studio      # Claude Code
+claude plugin install motionpad-studio@motionpad-studio
+codex plugin marketplace add genius-gh/MotionPad-Studio       # Codex
+codex plugin add motionpad-studio@motionpad-studio
+```
+
+每次發版只調高一個版本號，就是 `package.json` 的那個，外掛的設定檔照抄它。Claude Code 只在這個號碼變了時更新外掛：執行 `claude plugin marketplace update motionpad-studio` 與 `claude plugin update motionpad-studio@motionpad-studio`，或在 `/plugin` 裡替這個市集打開自動更新（預設是關的）。Codex 執行 `codex plugin marketplace upgrade motionpad-studio`。工具的更新是再執行一次同一行 `npm install -g`；clone 則用 `git pull` 與 `npm ci`。遊戲專案用 `mpstudio upgrade <dir>` 更新：它先列出計畫，加上 `--apply` 才寫入，而且不會覆蓋你改過的檔案。`mpstudio doctor` 會說工具、技能、專案哪一層落後；[CHANGELOG.md](../CHANGELOG.md) 寫每版改了什麼、舊專案要怎麼改。
+
+## 快速開始
+
+```sh
+mpstudio create my-game --kit webgl-2d --title "My Game"   # 範本：webgl-2d、webgl-3d、godot
+mpstudio preview my-game --open        # 試玩；鍵盤 Q W E / A S D / Z X C 是 1 到 9 格
+mpstudio playtest my-game              # 一次無頭試玩，並存下截圖
+mpstudio check my-game                 # 必須以 PASS 結束
+mpstudio export my-game                # 簽章出 my-game/my-game.mpsg
+mpstudio pair my-game/my-game.mpsg     # 開一個給手機掃的 QR code 頁面
+```
+
+如果你還沒有作者金鑰，第一次 `export` 會替你建一把，沒有通行碼，並請你備份。已存在的 `.mpsg` 不會被覆蓋（下一個檔名是 `my-game-2.mpsg`）。
+
+## 運作方式
+
+一個點子在幾分鐘內變成可玩的雛形，然後反覆迴圈，直到檢查通過。
+
+| 步驟 | 執行什麼 | 得到什麼 |
+|---|---|---|
+| 點子 | `mat-game-design`、`technique-picker` | `CONCEPT.md`、`DESIGN-CHOICES.md`、一種版面 |
+| 雛形 | `create`、`build`、`preview` | 一個用鍵盤就能玩的遊戲 |
+| 試玩 | `playtest` | 在指定遊戲狀態下的截圖 |
+| 檢查 | `check` | 靜態掃描、每種版面各一次無頭試玩、聲音量測 |
+| 匯出 | `export` | 已簽章的 `.mpsg`，寫出前先用匯入端的規則讀回一次 |
+
+地墊是 3x3 方陣的九格，用腳踩，一次可供一到八人同玩；版面把格子分配給各玩家，遊戲透過 `window.MotionPad` 看到踩踏以及是誰踩的。遊戲包、版面，以及 `game.json` 裡的 `players` 設定見 [docs/game-package.md](../docs/game-package.md)。
+
+電腦上通過不等於手機上通過：桌面瀏覽器不是手機的網頁檢視，而且全程沒有用到真正的地墊。技能會要求代理人每次都這樣說明。
+
+## 需要你的地方
+
+- **用手機掃描**，用於 `pair`（以及 `preview --sensor`，那時手機充當地墊）。Studio 會開一個有 QR code 的頁面並等待。
+- **通行碼**，只有在你的作者金鑰設了通行碼時才需要。你在瀏覽器開出的頁面輸入；它不會經過代理人。
+- **備份金鑰。** `mpstudio key backup` 會開一個頁面，你在上面設一組備份通行碼，瀏覽器會下載加密的備份（也可以在終端機執行 `mpstudio key export <file>`）。這一步由你自己做：代理人看不到通行碼也拿不到檔案。匯出完成後，完成頁也有「備份金鑰」按鈕；金鑰還沒有通行碼時，另有「設定通行碼」。金鑰遺失的話，已分享出去的遊戲就無法以同一位作者的身分更新。
+- **發佈。** Studio 不會上傳。請自己把 `.mpsg` 上傳到相容的發佈服務，或用 `pair` 在手機上試玩。
+
+<p align="center"><img src="media/person-steps.jpg" alt="Studio 為人開啟的三個頁面：有 QR code 的掃描頁、通行碼頁，以及列出兩條後續路徑的完成頁（範例數值）" width="100%"></p>
+
+代理人也能發動金鑰的步驟（`key protect`、`key unprotect`、`key backup`、`key import`、`keygen --force`）：Studio 會開一個頁面，讓你輸入通行碼、選備份檔或確認，代理人只拿到結果。在你自己的終端機執行時，同樣的指令改在終端機問你。設了 `CI` 環境變數時，這些步驟和其他要人在頁面上操作的步驟都會立刻拒絕。要用一次通行碼簽好幾款遊戲，執行 `mpstudio export <dir> <dir>...`（或 MCP 工具 `export_many`）：一個頁面列出每一款，只問一次。
+
+## 指令
+
+| 指令 | 作用 |
+|---|---|
+| `create` · `build` · `clean` | 由範本建立新專案；打包（或 Godot 匯出）到 `dist/`；移除建置產物。 |
+| `preview` · `playtest` | 在瀏覽器試玩；一次無頭試玩並截圖（`--shots` 可指定狀態）。 |
+| `check` · `verify` · `review` | 完整檢查；用匯入端的規則讀遊戲包；讀審查報告檔。 |
+| `status` · `doctor` · `tags` · `listing` · `history` | 專案進度；這台電腦的狀況；標籤清單；上架文字草稿；已記錄的匯出。 |
+| `export` · `pair` | 簽章遊戲包；一次性提供給手機。需要人的時候會開一個頁面。 |
+| `keygen` · `key` | 作者金鑰。`key backup`、`protect`、`unprotect`、`export`、`import` 在終端機會直接問，代理人執行時則開頁面。 |
+| `dashboard` · `mcp` | 唯讀頁面；stdio MCP 伺服器。 |
+
+所有選項、結束碼與限制：[docs/commands.md](../docs/commands.md)。
+
+## 搭配 AI 代理人使用
+
+- **技能**（`skills/`）：代理人用 `mpstudio skill <名稱>` 讀的純文字檔，入口是 `motionpad-game`。內容涵蓋設計、各技術路線、聲音、試玩與檢查、匯出，並說明每一步用哪個工具。有沒有外掛都能用。
+- **MCP**（`src/mcp/`）：同一組工具走 stdio，包含 `export`、`pair`、`dashboard`、`keygen`、`key_show`、`init` 與 `skill`。`mpstudio init --mcp` 把它加進遊戲資料夾。需要人的工具會回答 `waiting-for-person`，等你說完成了，代理人再呼叫 `handoff_status`。見 [docs/mcp.md](../docs/mcp.md)。
+- **外掛**（`plugin/`）：兩者一起打包給 Claude Code 與 Codex，從 clone 載入。
+
+專案是受信任的輸入：建置時會執行它的腳本。不要讓代理人去碰你沒寫過、沒讀過的專案。
+
+## 範例
+
+[`examples/`](../examples/README.md) 有五個完成的遊戲，各有自己的 README 與 `DESIGN-CHOICES.md`。用 `mpstudio build examples/<name>` 建置。
+
+<table>
+<tr>
+<td width="33%"><a href="../examples/neon-grid/"><img src="media/example-neon-grid.jpg" alt="霓虹九宮格：光圈在九宮格亮起的格子上收攏" width="100%"></a><br><b>Neon Grid</b>：單人節奏遊戲，用九個格子（three.js）。</td>
+<td width="33%"><a href="../examples/water-slide/"><img src="media/example-water-slide.jpg" alt="滑水道：兩位玩家站在水道上的泳圈旁" width="100%"></a><br><b>Water Slide</b>：二到四人一起推一個泳圈（three.js）。</td>
+<td width="33%"><a href="../examples/lantern-trail/"><img src="media/example-lantern-trail.jpg" alt="燈火小徑：兩位英雄在夜晚的森林" width="100%"></a><br><b>Lantern Trail</b>：合作橫向捲軸（WebGL 2D）。</td>
+</tr>
+<tr>
+<td width="33%"><a href="../examples/lava-hop/"><img src="media/example-lava-hop.jpg" alt="熔岩跳格：選擇難度與棋盤大小" width="100%"></a><br><b>Lava Hop</b>：在會碎裂的石板上跳格（Godot 4）。</td>
+<td width="33%"><a href="../examples/pedal-pals/"><img src="media/example-pedal-pals.jpg" alt="踏踏小車隊：為小車競速選賽道" width="100%"></a><br><b>Pedal Pals</b>：左右腳交替踩，騎動小車（Godot 4）。</td>
+<td width="33%"></td>
+</tr>
+</table>
+
+## 文件
+
+| 頁面 | 內容 |
+|---|---|
+| [docs/commands.md](../docs/commands.md) | 每個指令、選項、限制與結束碼 |
+| [docs/game-package.md](../docs/game-package.md) | 遊戲包、地墊、版面，以及 `game.json` 的玩家數 |
+| [docs/mcp.md](../docs/mcp.md) | MCP 伺服器與 waiting-for-person 流程 |
+| [docs/security.md](../docs/security.md) | Studio 保護什麼、不保護什麼 |
+| [docs/keys.md](../docs/keys.md) | 作者金鑰、通行碼、備份、鎖 |
+| [docs/tags-and-listing.md](../docs/tags-and-listing.md) | 標籤、上架文字草稿、匯出紀錄 |
+| [docs/review-report.md](../docs/review-report.md) | 審查報告檔的格式（提案） |
+| [skills/README.md](../skills/README.md) · [plugin/README.md](../plugin/README.md) · [examples/README.md](../examples/README.md) | 技能、外掛、範例 |
+
+<p align="center"><img src="media/dashboard.jpg" alt="儀表板：專案概況與下一步" width="80%"></p>
+
+## 安全
+
+- 匯出會先建置並檢查，再對檢查過的那份位元組簽章；作者金鑰放在你的家目錄，絕不放進專案。
+- 沒有通行碼的金鑰，任何以你的身分執行的程式都能使用，代理人也不例外；如果簽章一定要經過你，請用 `mpstudio key protect` 加上通行碼。
+- Studio 不會上傳；配對用的是純 HTTP，請在你信任的網路上使用。細節與限制：[docs/security.md](../docs/security.md)；回報問題請走 [SECURITY.md](../SECURITY.md)。
+
+## 參與貢獻
+
+歡迎回報問題與送出 pull request：見 [CONTRIBUTING.md](../CONTRIBUTING.md)（測試分層、公開內容檢查）與[行為準則](../CODE_OF_CONDUCT.md)。變更紀錄在 [CHANGELOG.md](../CHANGELOG.md)。
+
+## 授權
+
+MotionPad Studio 以 Apache License 2.0 開源，可以商用。它不包含、也不授權地墊的感測與傳輸技術；那項技術受 Genius Holdings Co., Ltd. Taiwan Branch 的專利保護。地墊、韌體與 MotionPad App 適用它們自己的條款，不允許逆向工程。授權不包含「MotionPad」這個名稱，但你的作品可以標明與 MotionPad 相容。見 [LICENSE](../LICENSE)、[NOTICE](../NOTICE) 與 [THIRD_PARTY.md](../THIRD_PARTY.md)。

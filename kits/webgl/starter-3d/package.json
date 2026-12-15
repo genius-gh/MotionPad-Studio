@@ -1,0 +1,14 @@
+{
+  "name": "{{id}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "synth": "node tools/synth.mjs",
+    "test": "node --test 'test/*.test.mjs'"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

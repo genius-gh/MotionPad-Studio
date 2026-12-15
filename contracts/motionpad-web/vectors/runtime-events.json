@@ -1,0 +1,3280 @@
+{
+ "about": "Event vectors for runtime/motionpad.js under a fake clock. Each scenario starts the runtime at startMs in the given mode; a scenario with boot sets window.__mpBoot to it before the runtime runs (in keyboard mode a boot storage path turns storage on; the requests then go to that path, which these vectors do not cover). Steps: advance (ms), deliver (host message, object or raw string), key ([type, code, extra]), blur, call ([method, ...args]), storage ([op, ...args] with a label `as`: calls MotionPad.storage[op] and records how its promise settles; the runner lets pending promise callbacks run after every step), and expectations against what happened since the previous expectation of the same kind: expectEvents (events received by listeners on all six types), expectSent (messages the runtime sent to the host), expectHeld ([player, cell, held]), expectProps (a dotted name reads a nested member, e.g. storage.available), expectPlayers (the whole of MotionPad.players, each entry { player, group, cells }), expectSettled (storage calls settled since, in the order they settled: { as, ok: true, value } with value left out when it is undefined, or { as, ok: false, error: <the Error's name> }). A scenario ends with no settled call left unchecked.",
+ "scenarios": [
+  {
+   "name": "android: startup sync burst keeps the shortest round trip; edges map to page time; invalid messages are dropped",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "advance": 4
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 1,
+      "hostTimeUs": 10000000
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 2,
+       "now": 1004
+      }
+     ]
+    },
+    {
+     "advance": 2
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 2,
+      "hostTimeUs": 10003000
+     }
+    },
+    {
+     "advance": 10
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 3,
+      "hostTimeUs": 10020000
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 3,
+       "now": 1006
+      },
+      {
+       "t": "sync",
+       "n": 4,
+       "now": 1016
+      }
+     ]
+    },
+    {
+     "advance": 600
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 5,
+       "now": 1516
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 99,
+      "hostTimeUs": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectProps": {
+      "source": "mat"
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 1,
+      "strength": 0.5,
+      "hostTimeUs": 10010000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "1",
+       "cell": 1,
+       "strength": 0.5,
+       "t": 1012,
+       "seq": 1
+      }
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       1,
+       true
+      ],
+      [
+       2,
+       false
+      ]
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 1,
+      "strength": 0.5,
+      "hostTimeUs": 10011000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 10,
+      "strength": 0.5,
+      "hostTimeUs": 10011000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 2,
+      "strength": 2,
+      "hostTimeUs": 10011000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 2,
+      "strength": 0.5,
+      "hostTimeUs": 1.5
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": "2",
+      "strength": 0.5,
+      "hostTimeUs": 10011000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "hold",
+      "cell": 2,
+      "strength": 0.5,
+      "hostTimeUs": 10011000
+     }
+    },
+    {
+     "deliver": {
+      "t": "bogus"
+     }
+    },
+    {
+     "deliver": "not json"
+    },
+    {
+     "deliver": "[1]"
+    },
+    {
+     "deliver": {
+      "t": "status",
+      "state": "connected"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "x",
+      "layout": {
+       "id": "x",
+       "groups": []
+      },
+      "seats": [
+       0
+      ]
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "up",
+      "cell": 1,
+      "strength": 0,
+      "hostTimeUs": 10020000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "up",
+      "cell": 1,
+      "strength": 0,
+      "hostTimeUs": 10021000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "up",
+       "player": 0,
+       "key": "1",
+       "cell": 1,
+       "t": 1022,
+       "seq": 2
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "status",
+      "state": "listening"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "status",
+       "state": "listening"
+      }
+     ]
+    },
+    {
+     "advance": 4400
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 6,
+       "now": 6000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "android: pause sends up for every held cell first, drops edges while paused, resume redoes the sync burst",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 1,
+      "hostTimeUs": 1000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 2,
+      "strength": 1,
+      "hostTimeUs": 1000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 7,
+      "strength": 0.25,
+      "hostTimeUs": 1001000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 1,
+       "key": "front",
+       "cell": 2,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      },
+      {
+       "type": "down",
+       "player": 0,
+       "key": "left",
+       "cell": 7,
+       "strength": 0.25,
+       "t": 1001,
+       "seq": 2
+      }
+     ]
+    },
+    {
+     "advance": 5
+    },
+    {
+     "deliver": {
+      "t": "pause"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "up",
+       "player": 1,
+       "key": "front",
+       "cell": 2,
+       "t": 1005,
+       "seq": 3
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "left",
+       "cell": 7,
+       "t": 1005,
+       "seq": 4
+      },
+      {
+       "type": "pause"
+      }
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       2,
+       false
+      ]
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 1006000
+     }
+    },
+    {
+     "deliver": {
+      "t": "pause"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      },
+      {
+       "t": "sync",
+       "n": 2,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "resume"
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 3,
+       "now": 1005
+      }
+     ]
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "resume"
+      }
+     ]
+    },
+    {
+     "advance": 6
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 3,
+      "hostTimeUs": 2000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 4,
+      "strength": 1,
+      "hostTimeUs": 2000500
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 1,
+       "key": "left",
+       "cell": 4,
+       "strength": 1,
+       "t": 1008.5,
+       "seq": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "android: a source change releases held cells",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 1,
+      "hostTimeUs": 1000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 6,
+      "strength": 1,
+      "hostTimeUs": 1000000
+     }
+    },
+    {
+     "advance": 3
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "6",
+       "cell": 6,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "6",
+       "cell": 6,
+       "t": 1003,
+       "seq": 2
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "source": "demo"
+     }
+    }
+   ]
+  },
+  {
+   "name": "android: before any clock reply, edges take the time they arrive",
+   "mode": "android",
+   "startMs": 700,
+   "steps": [
+    {
+     "advance": 3
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 8,
+      "strength": 1,
+      "hostTimeUs": 99000000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "8",
+       "cell": 8,
+       "strength": 1,
+       "t": 703,
+       "seq": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ios: messages go to webkit.messageHandlers.__mpHost, arrive through __mpDeliver",
+   "mode": "ios",
+   "startMs": 50000,
+   "steps": [
+    {
+     "advance": 2
+    },
+    {
+     "deliver": {
+      "t": "clock",
+      "n": 1,
+      "hostTimeUs": 3000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 9,
+      "strength": 1,
+      "hostTimeUs": 3000250
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "9",
+       "cell": 9,
+       "strength": 1,
+       "t": 50001.25,
+       "seq": 1
+      }
+     ]
+    },
+    {
+     "call": [
+      "setRoute",
+      "menu"
+     ]
+    },
+    {
+     "call": [
+      "ready"
+     ]
+    },
+    {
+     "call": [
+      "ready"
+     ]
+    },
+    {
+     "call": [
+      "exit"
+     ]
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 50000
+      },
+      {
+       "t": "sync",
+       "n": 2,
+       "now": 50002
+      },
+      {
+       "t": "route",
+       "route": "menu"
+      },
+      {
+       "t": "ready"
+      },
+      {
+       "t": "exit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "menu route drops a second down on the same cell within 200 ms, and its up",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "steps": [
+    {
+     "call": [
+      "setRoute",
+      "menu"
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 2000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "up",
+      "cell": 3,
+      "strength": 0,
+      "hostTimeUs": 2050000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 2150000
+     }
+    },
+    {
+     "expectHeld": [
+      [
+       3,
+       false
+      ]
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "up",
+      "cell": 3,
+      "strength": 0,
+      "hostTimeUs": 2180000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 2250000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "3",
+       "cell": 3,
+       "strength": 1,
+       "t": 2000,
+       "seq": 1
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "3",
+       "cell": 3,
+       "t": 2050,
+       "seq": 2
+      },
+      {
+       "type": "down",
+       "player": 0,
+       "key": "3",
+       "cell": 3,
+       "strength": 1,
+       "t": 2250,
+       "seq": 3
+      }
+     ]
+    },
+    {
+     "call": [
+      "setRoute",
+      "game"
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "up",
+      "cell": 3,
+      "strength": 0,
+      "hostTimeUs": 2260000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 2270000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "up",
+       "player": 0,
+       "key": "3",
+       "cell": 3,
+       "t": 2260,
+       "seq": 4
+      },
+      {
+       "type": "down",
+       "player": 0,
+       "key": "3",
+       "cell": 3,
+       "strength": 1,
+       "t": 2270,
+       "seq": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "keyboard: Q W E / A S D / Z X C and the keypad, repeats and modifiers ignored, blur releases; a layout decides whose cell a key is",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "source": "keyboard"
+     }
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyQ"
+     ]
+    },
+    {
+     "advance": 10
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyQ",
+      {
+       "repeat": true
+      }
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "Numpad7"
+     ]
+    },
+    {
+     "key": [
+      "keyup",
+      "KeyQ"
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       1,
+       true
+      ],
+      [
+       "1",
+       true,
+       0
+      ],
+      [
+       "1",
+       false,
+       "0"
+      ],
+      [
+       "1",
+       false,
+       0.5
+      ],
+      [
+       "1",
+       false,
+       -1
+      ]
+     ]
+    },
+    {
+     "advance": 5
+    },
+    {
+     "key": [
+      "keyup",
+      "Numpad7"
+     ]
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "1",
+       "cell": 1,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "1",
+       "cell": 1,
+       "t": 1015,
+       "seq": 2
+      }
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyC"
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyS"
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyU"
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyW",
+      {
+       "ctrlKey": true
+      }
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "Space"
+     ]
+    },
+    {
+     "advance": 1
+    },
+    {
+     "blur": true
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "9",
+       "cell": 9,
+       "strength": 1,
+       "t": 1015,
+       "seq": 3
+      },
+      {
+       "type": "down",
+       "player": null,
+       "key": null,
+       "cell": 5,
+       "strength": 1,
+       "t": 1015,
+       "seq": 4
+      },
+      {
+       "type": "up",
+       "player": null,
+       "key": null,
+       "cell": 5,
+       "t": 1016,
+       "seq": 5
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "9",
+       "cell": 9,
+       "t": 1016,
+       "seq": 6
+      }
+     ]
+    },
+    {
+     "key": [
+      "keyup",
+      "KeyC"
+     ]
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectHeld": [
+      [
+       5,
+       false
+      ],
+      [
+       9,
+       false
+      ]
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "keyboard",
+      "host": "studio",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyQ"
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyC"
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyD"
+     ]
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "front",
+       "cell": 1,
+       "strength": 1,
+       "t": 1016,
+       "seq": 7
+      },
+      {
+       "type": "down",
+       "player": 0,
+       "key": "back",
+       "cell": 9,
+       "strength": 1,
+       "t": 1016,
+       "seq": 8
+      },
+      {
+       "type": "down",
+       "player": 1,
+       "key": "right",
+       "cell": 6,
+       "strength": 1,
+       "t": 1016,
+       "seq": 9
+      }
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       6,
+       true
+      ],
+      [
+       "right",
+       true,
+       1
+      ],
+      [
+       "front",
+       true,
+       0
+      ],
+      [
+       "right",
+       false,
+       0
+      ],
+      [
+       "nope",
+       false,
+       1
+      ],
+      [
+       "front",
+       false,
+       5
+      ]
+     ]
+    },
+    {
+     "expectSent": []
+    }
+   ]
+  },
+  {
+   "name": "layouts: a config sets the layout and the seats taken; cells of an empty seat and shared cells come with player null",
+   "mode": "ios",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "layout": "full"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       2,
+       0
+      ]
+     }
+    },
+    {
+     "expectProps": {
+      "layout": "pairs4",
+      "source": "demo"
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 9,
+      "strength": 1,
+      "hostTimeUs": 5000000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 2,
+      "strength": 1,
+      "hostTimeUs": 5001000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 3,
+      "strength": 1,
+      "hostTimeUs": 5002000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "left",
+       "cell": 9,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      },
+      {
+       "type": "down",
+       "player": 1,
+       "key": "right",
+       "cell": 2,
+       "strength": 1,
+       "t": 1000,
+       "seq": 2
+      },
+      {
+       "type": "down",
+       "player": null,
+       "key": null,
+       "cell": 3,
+       "strength": 1,
+       "t": 1000,
+       "seq": 3
+      }
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       "left",
+       true,
+       0
+      ],
+      [
+       "right",
+       true,
+       1
+      ],
+      [
+       "left",
+       false,
+       1
+      ],
+      [
+       3,
+       true
+      ]
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "bad",
+       "groups": [
+        {
+         "cells": {
+          "a": 1
+         }
+        },
+        {
+         "cells": {
+          "b": 1
+         }
+        }
+       ]
+      },
+      "seats": [
+       0
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "bad",
+       "groups": [
+        {
+         "cells": {
+          "a": 5
+         }
+        }
+       ]
+      },
+      "seats": [
+       0
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "bad",
+       "groups": [
+        {
+         "cells": {
+          "a": 1
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "expectProps": {
+      "layout": "pairs4"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "mine",
+       "groups": [
+        {
+         "cells": {
+          "a": 1,
+          "b": 2
+         }
+        },
+        {
+         "cells": {
+          "a": 7
+         }
+        }
+       ]
+      },
+      "seats": [
+       1
+      ]
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "up",
+       "player": 1,
+       "key": "right",
+       "cell": 2,
+       "t": 1000,
+       "seq": 4
+      },
+      {
+       "type": "up",
+       "player": null,
+       "key": null,
+       "cell": 3,
+       "t": 1000,
+       "seq": 5
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "left",
+       "cell": 9,
+       "t": 1000,
+       "seq": 6
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "layout": "mine"
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 7,
+      "strength": 1,
+      "hostTimeUs": 5003000
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 1,
+      "strength": 1,
+      "hostTimeUs": 5003000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "a",
+       "cell": 7,
+       "strength": 1,
+       "t": 1000,
+       "seq": 7
+      },
+      {
+       "type": "down",
+       "player": null,
+       "key": null,
+       "cell": 1,
+       "strength": 1,
+       "t": 1000,
+       "seq": 8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "players: group is the layout group a player stands on and follows the seat, player is the rank among the seated; events carry player only",
+   "mode": "ios",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 0,
+       "cells": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+       ]
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       1
+      ]
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 1,
+       "cells": [
+        3,
+        6
+       ]
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 6,
+      "strength": 1,
+      "hostTimeUs": 5000000
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "right",
+       "cell": 6,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 1,
+       "cells": [
+        3,
+        6
+       ]
+      },
+      {
+       "player": 1,
+       "group": 0,
+       "cells": [
+        1,
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       3,
+       2,
+       1,
+       0
+      ]
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 3,
+       "cells": [
+        7,
+        4
+       ]
+      },
+      {
+       "player": 1,
+       "group": 2,
+       "cells": [
+        9,
+        8
+       ]
+      },
+      {
+       "player": 2,
+       "group": 1,
+       "cells": [
+        3,
+        6
+       ]
+      },
+      {
+       "player": 3,
+       "group": 0,
+       "cells": [
+        1,
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1,
+       2,
+       3
+      ]
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 0,
+       "cells": [
+        1,
+        2
+       ]
+      },
+      {
+       "player": 1,
+       "group": 1,
+       "cells": [
+        3,
+        6
+       ]
+      },
+      {
+       "player": 2,
+       "group": 2,
+       "cells": [
+        9,
+        8
+       ]
+      },
+      {
+       "player": 3,
+       "group": 3,
+       "cells": [
+        7,
+        4
+       ]
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "layout": {
+       "id": "bad",
+       "groups": [
+        {
+         "cells": {
+          "a": 1
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 0,
+       "cells": [
+        1,
+        2
+       ]
+      },
+      {
+       "player": 1,
+       "group": 1,
+       "cells": [
+        3,
+        6
+       ]
+      },
+      {
+       "player": 2,
+       "group": 2,
+       "cells": [
+        9,
+        8
+       ]
+      },
+      {
+       "player": 3,
+       "group": 3,
+       "cells": [
+        7,
+        4
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "language: a host that never sends one leaves it null",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "language": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "language": null,
+      "source": "mat"
+     }
+    }
+   ]
+  },
+  {
+   "name": "language: config and language messages set it, a change fires languagechange, the same value or an invalid one does nothing, the host's case is kept",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "language": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "zh-Hant"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "en"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en-a"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en-ab-cd-ef-gh"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "english"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "e"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en_US"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": ""
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": 42
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": [
+       "ja"
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "language"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "bogus",
+      "host": "test",
+      "language": "ja"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "language": "en",
+      "source": "mat"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "language": 7
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "language": "en",
+      "source": "demo"
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "EN-gb"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "EN-gb"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "zh-Hans-CN"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "zh-Hans-CN"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "language": "zh-Hans-CN"
+     }
+    }
+   ]
+  },
+  {
+   "name": "language: in keyboard mode a preview delivers it through __mpDeliver",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "language": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "ja"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "ja"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "language": "ja"
+     }
+    }
+   ]
+  },
+  {
+   "name": "storage: unavailable until the host's config says so; requests then reject Unavailable without a message",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "set",
+      "best",
+      1
+     ],
+     "as": "before"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "before",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": "yes"
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": false
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "off"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "off",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    },
+    {
+     "expectSent": []
+    }
+   ]
+  },
+  {
+   "name": "storage: set, get, keys, remove and clear go to the host as storage messages and settle on its storageResult",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "storage": [
+      "set",
+      "best",
+      {
+       "score": 12,
+       "name": "\u5c0f\u660e",
+       "stages": [
+        1,
+        2.5,
+        true,
+        null
+       ]
+      }
+     ],
+     "as": "set"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 1,
+       "op": "set",
+       "key": "best",
+       "value": "{\"score\":12,\"name\":\"\u5c0f\u660e\",\"stages\":[1,2.5,true,null]}"
+      }
+     ]
+    },
+    {
+     "expectSettled": []
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 1,
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "set",
+       "ok": true
+      }
+     ]
+    },
+    {
+     "storage": [
+      "get",
+      "best"
+     ],
+     "as": "get"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 2,
+       "op": "get",
+       "key": "best"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 2,
+      "ok": true,
+      "value": "{\"score\":12,\"name\":\"\u5c0f\u660e\",\"stages\":[1,2.5,true,null]}"
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "get",
+       "ok": true,
+       "value": {
+        "score": 12,
+        "name": "\u5c0f\u660e",
+        "stages": [
+         1,
+         2.5,
+         true,
+         null
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "storage": [
+      "get",
+      "missing"
+     ],
+     "as": "missing"
+    },
+    {
+     "storage": [
+      "get",
+      "nothing"
+     ],
+     "as": "null"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 3,
+       "op": "get",
+       "key": "missing"
+      },
+      {
+       "t": "storage",
+       "id": 4,
+       "op": "get",
+       "key": "nothing"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 4,
+      "ok": true,
+      "value": "null"
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 3,
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "null",
+       "ok": true,
+       "value": null
+      },
+      {
+       "as": "missing",
+       "ok": true
+      }
+     ]
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 5,
+       "op": "keys"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 5,
+      "ok": true,
+      "keys": [
+       "best",
+       "slot.1"
+      ]
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "keys",
+       "ok": true,
+       "value": [
+        "best",
+        "slot.1"
+       ]
+      }
+     ]
+    },
+    {
+     "storage": [
+      "get",
+      "long"
+     ],
+     "as": "long"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 6,
+       "op": "get",
+       "key": "long"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 6,
+      "ok": true,
+      "value": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "long",
+       "ok": true,
+       "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     ]
+    },
+    {
+     "storage": [
+      "remove",
+      "best"
+     ],
+     "as": "remove"
+    },
+    {
+     "storage": [
+      "clear"
+     ],
+     "as": "clear"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 7,
+       "op": "remove",
+       "key": "best"
+      },
+      {
+       "t": "storage",
+       "id": 8,
+       "op": "clear"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 8,
+      "ok": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 7,
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "clear",
+       "ok": true
+      },
+      {
+       "as": "remove",
+       "ok": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a bad key or value rejects InvalidKey or InvalidValue before anything is sent",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "storage": [
+      "set",
+      "",
+      1
+     ],
+     "as": "empty"
+    },
+    {
+     "storage": [
+      "set",
+      "a b",
+      1
+     ],
+     "as": "space"
+    },
+    {
+     "storage": [
+      "set",
+      "\u00e9",
+      1
+     ],
+     "as": "accent"
+    },
+    {
+     "storage": [
+      "set",
+      "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      1
+     ],
+     "as": "65"
+    },
+    {
+     "storage": [
+      "get",
+      5
+     ],
+     "as": "number"
+    },
+    {
+     "storage": [
+      "remove"
+     ],
+     "as": "none"
+    },
+    {
+     "storage": [
+      "set",
+      "ok"
+     ],
+     "as": "undefined"
+    },
+    {
+     "expectSent": []
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "empty",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "space",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "accent",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "65",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "number",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "none",
+       "ok": false,
+       "error": "InvalidKey"
+      },
+      {
+       "as": "undefined",
+       "ok": false,
+       "error": "InvalidValue"
+      }
+     ]
+    },
+    {
+     "storage": [
+      "set",
+      "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      0
+     ],
+     "as": "64"
+    },
+    {
+     "storage": [
+      "set",
+      "A-z_0.9",
+      false
+     ],
+     "as": "chars"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 1,
+       "op": "set",
+       "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+       "value": "0"
+      },
+      {
+       "t": "storage",
+       "id": 2,
+       "op": "set",
+       "key": "A-z_0.9",
+       "value": "false"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 1,
+      "ok": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 2,
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "64",
+       "ok": true
+      },
+      {
+       "as": "chars",
+       "ok": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a host error is passed on by name, anything else is Failed; unknown and repeated ids are ignored",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "storage": [
+      "set",
+      "a",
+      1
+     ],
+     "as": "quota"
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 1,
+      "ok": false,
+      "error": "QuotaExceeded"
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "quota",
+       "ok": false,
+       "error": "QuotaExceeded"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 1,
+      "ok": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 99,
+      "ok": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": "2",
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": []
+    },
+    {
+     "storage": [
+      "set",
+      "b",
+      1
+     ],
+     "as": "odd"
+    },
+    {
+     "storage": [
+      "get",
+      "c"
+     ],
+     "as": "notjson"
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "badkeys"
+    },
+    {
+     "storage": [
+      "get",
+      "d"
+     ],
+     "as": "notstring"
+    },
+    {
+     "storage": [
+      "remove",
+      "e"
+     ],
+     "as": "nook"
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 1,
+       "op": "set",
+       "key": "a",
+       "value": "1"
+      },
+      {
+       "t": "storage",
+       "id": 2,
+       "op": "set",
+       "key": "b",
+       "value": "1"
+      },
+      {
+       "t": "storage",
+       "id": 3,
+       "op": "get",
+       "key": "c"
+      },
+      {
+       "t": "storage",
+       "id": 4,
+       "op": "keys"
+      },
+      {
+       "t": "storage",
+       "id": 5,
+       "op": "get",
+       "key": "d"
+      },
+      {
+       "t": "storage",
+       "id": 6,
+       "op": "remove",
+       "key": "e"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 2,
+      "ok": false,
+      "error": "Disk full"
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 3,
+      "ok": true,
+      "value": "{not json"
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 4,
+      "ok": true,
+      "keys": [
+       "ok",
+       "not ok"
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 5,
+      "ok": true,
+      "value": 5
+     }
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 6,
+      "ok": "true"
+     }
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "odd",
+       "ok": false,
+       "error": "Failed"
+      },
+      {
+       "as": "notjson",
+       "ok": false,
+       "error": "Failed"
+      },
+      {
+       "as": "badkeys",
+       "ok": false,
+       "error": "Failed"
+      },
+      {
+       "as": "notstring",
+       "ok": false,
+       "error": "Failed"
+      },
+      {
+       "as": "nook",
+       "ok": false,
+       "error": "Failed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a request the host never answers rejects Failed after 10 s, and a late answer is ignored",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "storage": [
+      "set",
+      "k",
+      1
+     ],
+     "as": "late"
+    },
+    {
+     "advance": 9999
+    },
+    {
+     "expectSettled": []
+    },
+    {
+     "advance": 1
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "late",
+       "ok": false,
+       "error": "Failed"
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "storageResult",
+      "id": 1,
+      "ok": true
+     }
+    },
+    {
+     "expectSettled": []
+    },
+    {
+     "expectSent": [
+      {
+       "t": "storage",
+       "id": 1,
+       "op": "set",
+       "key": "k",
+       "value": "1"
+      },
+      {
+       "t": "sync",
+       "n": 2,
+       "now": 1500
+      },
+      {
+       "t": "sync",
+       "n": 3,
+       "now": 2000
+      },
+      {
+       "t": "sync",
+       "n": 4,
+       "now": 2500
+      },
+      {
+       "t": "sync",
+       "n": 5,
+       "now": 3000
+      },
+      {
+       "t": "sync",
+       "n": 6,
+       "now": 6000
+      },
+      {
+       "t": "sync",
+       "n": 7,
+       "now": 11000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: keyboard mode without a storage path in __mpBoot keeps no data, even when a config asks for it",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "keyboard",
+      "host": "preview",
+      "storage": true
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "get",
+      "k"
+     ],
+     "as": "get"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "get",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    },
+    {
+     "expectSent": []
+    }
+   ]
+  },
+  {
+   "name": "storage: keyboard mode with a same-origin storage path in __mpBoot has storage, and a config cannot turn it off",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "keyboard",
+      "host": "preview",
+      "storage": false
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": true
+     }
+    },
+    {
+     "expectSent": []
+    }
+   ]
+  },
+  {
+   "name": "storage: a storage entry in __mpBoot that is an absolute address leaves storage off",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "storage": {
+     "url": "http://127.0.0.1:5000/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "keys",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a storage entry in __mpBoot that is a protocol-relative address leaves storage off",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "storage": {
+     "url": "//example.com/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "keys",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a storage entry in __mpBoot that is a path with a .. segment leaves storage off",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "storage": {
+     "url": "/__motionpad/../storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "keys",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a storage entry in __mpBoot that is not an object leaves storage off",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "storage": true
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "keys",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "storage: a host app ignores the storage path in __mpBoot and waits for its config",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "storage.available": false
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectProps": {
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "language: __mpBoot.language is there before the game's first line, without an event; a config with the same value fires none",
+   "mode": "ios",
+   "startMs": 1000,
+   "boot": {
+    "language": "zh-Hant"
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "language": "zh-Hant"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "deliver": {
+      "t": "language",
+      "language": "en"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "en"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "language": "en"
+     }
+    }
+   ]
+  },
+  {
+   "name": "language: an __mpBoot.language that is not a tag is ignored",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "language": "english"
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "language": null
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+// What the screens do with a step: the rules know the ring, this file knows the menus. The
+// captain (the first player to step) runs the course choice and the results page; everyone ticks
+// the "ready" page for themselves; during a run every step is a push. No DOM, no clock of its
+// own: it follows the game clock, so a pause stops the menu timers too.
+import { createMenu, presetSeats, seatGroups } from './menu.js'
+
+export const COURSE_IDS = Object.freeze(['course0', 'course1', 'course2'])
+export const RESULT_IDS = Object.freeze(['again', 'next', 'title'])
+const MENU_MODES = new Set(['title', 'results', 'summary'])
+
+/**
+ * rules: the object from createRules. layout / players: MotionPad.layout and MotionPad.players.
+ * captain: a seat number when the host names one, otherwise the first seated stepper leads.
+ * hooks: { setRoute(route), leave(), wave(player), captain(event) }, all optional.
+ */
+export function createFlow({ rules, layout, players, captain = null, lang = 'en', hooks = {}, timings = {} }) {
+  const seats = []
+  const groups = []
+  const fill = (list) => { seats.length = 0; seats.push(...presetSeats(layout, list)); groups.length = 0; groups.push(...seatGroups(list)) }
+  fill(players)
+  const menu = createMenu({ seats, groups, options: COURSE_IDS, mode: 'choose', captain, lang, timings })
+  const st = rules.state()
+  let lastMode = null
+  let lastClock = null
+
+  const lockFor = () => (st.mode === 'title' ? 0.6 : st.mode === 'results' ? 2.4 : st.mode === 'summary' ? 3 : 0)
+  const readyPage = () => st.mode === 'intro' && !st.introShort
+
+  // The menu follows the game's mode, so a page change by any route (a confirm, a finished run, a
+  // test that jumps straight to a course) lands the menu on the right page.
+  function sync() {
+    if (st.mode === lastMode && !(readyPage() && menu.mode !== 'ready')) return
+    lastMode = st.mode
+    if (st.mode === 'title') menu.setPage({ options: COURSE_IDS, mode: 'choose' })
+    else if (st.mode === 'results') menu.setPage({ options: RESULT_IDS, mode: 'choose' })
+    else if (st.mode === 'summary') menu.setPage({ options: ['title'], mode: 'choose' })
+    else if (readyPage()) menu.setPage({ options: [], mode: 'ready' })
+    hooks.setRoute?.(MENU_MODES.has(st.mode) || readyPage() ? 'menu' : 'game')
+  }
+
+  function act(events) {
+    for (const e of events) {
+      if (e.type === 'wave') hooks.wave?.(e.player)
+      else if (e.type === 'captain') hooks.captain?.(e)
+      else if (e.type === 'allReady') rules.startCountdown()
+      else if (e.type === 'confirm') choose(e.id)
+      else if (e.type === 'back' && st.mode === 'results') rules.toTitle()
+      else if (e.type === 'leave') hooks.leave?.()
+    }
+    sync()
+    return events
+  }
+
+  function choose(id) {
+    if (st.mode === 'title') {
+      const index = COURSE_IDS.indexOf(id)
+      if (index >= 0 && index < rules.courses.length) rules.openCourse(index)
+    } else if (st.mode === 'results') {
+      if (id === 'again') rules.openCourse(st.courseIndex)
+      else if (id === 'next') {
+        if (st.courseIndex + 1 < rules.courses.length) rules.openCourse(st.courseIndex + 1)
+        else rules.toSummary()
+      } else if (id === 'title') rules.toTitle()
+    } else if (st.mode === 'summary') rules.toTitle()
+  }
+
+  sync()
+
+  return {
+    menu,
+    get page() { return readyPage() ? 'ready' : MENU_MODES.has(st.mode) ? st.mode : null },
+    get locked() { return MENU_MODES.has(st.mode) && st.modeT < lockFor() },
+    /** A MotionPad down or up event. Menus take it from the captain; a run takes every step as a push. */
+    feed(e) {
+      if (MENU_MODES.has(st.mode)) return st.modeT < lockFor() ? [] : act(menu.feed(e))
+      rules.feed(e)
+      return readyPage() ? act(menu.feed(e)) : []
+    },
+    /** Advance to game time t (ms): the rules, then the menu by the time the rules really advanced. */
+    tick(t) {
+      rules.tick(t)
+      const now = rules.clockMs()
+      const moved = st.paused || lastClock === null ? 0 : Math.min(now - lastClock, 250)
+      lastClock = now
+      const out = moved > 0 ? act(menu.tick(moved)) : []
+      sync()
+      return out
+    },
+    /** A touch on an option (or on the start button of the ready page): anyone, any time. */
+    pointer(id) { return act(menu.pointer(id)) },
+    /** A hand picked a captain. */
+    setCaptain(player) { return act(menu.setCaptain(player)) },
+    /** The seated players changed (someone left, someone joined). */
+    setPlayers(list) {
+      fill(list)
+      if (menu.captain !== null && !menu.seated.includes(menu.captain)) menu.setCaptain(null)
+      rules.setSeats(list)
+    },
+    setLang(next) { menu.setLang(next) },
+  }
+}

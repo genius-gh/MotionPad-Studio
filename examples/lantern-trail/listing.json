@@ -1,0 +1,19 @@
+{
+  "format": "motionpad-listing",
+  "formatVersion": 1,
+  "texts": {
+    "zh-Hant": {
+      "title": "燈火小徑",
+      "summary": "兩個小英雄並肩闖三段小路，把燈火帶回家。",
+      "description": "一到兩人的橫向捲軸冒險。每位玩家用地墊上自己那組四格操作一位小英雄：左右兩格走路，前格跳躍，後格出拳。\n\n一路上打倒可愛的小怪物、收集星星，走到燈籠就過關；兩人一起打同一隻怪會有合力一擊。三段小路加一場頭目戰，一趟大約五分鐘。怪物出手前都有明顯的預備動作，掉進淺水坑只扣一點分數，每一趟都會走到終點。\n\n一個人玩時，第二位英雄會跟著你一起戰鬥。適合親子或朋友一起玩。",
+      "updateNotes": "首次發布。"
+    },
+    "en": {
+      "title": "Lantern Trail",
+      "summary": "Two little heroes walk three trails side by side and carry the light home.",
+      "description": "A side-scrolling adventure for one or two players. Each player steers a little hero with four squares of the mat: the left and right squares walk, the front square jumps, the back square punches.\n\nKnock out friendly little monsters, collect stars and reach the lantern; hit the same monster together for a team strike. Three short trails and a boss, about five minutes in all. Every monster winds up before it moves, a shallow puddle only costs a few points, and every trip reaches the end.\n\nPlaying alone, a second hero follows you and joins in. Made for a parent and child or two friends.",
+      "updateNotes": "First release."
+    }
+  },
+  "rating": "all"
+}

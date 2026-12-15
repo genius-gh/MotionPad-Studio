@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>滑水道 Water Slide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="1440" height="810"></canvas>
+  <div id="hud" data-mode="boot">
+    <div id="topbar">
+      <div id="coursename"></div>
+      <div id="progress"><div id="pfill"></div><div id="pmark"></div><div id="pend"></div></div>
+      <div id="stats"><span id="statstars"></span><span id="stattime"></span></div>
+    </div>
+    <div id="pop"></div>
+    <div id="tip"></div>
+    <div id="count"></div>
+    <div id="cardhint"></div>
+    <div id="cards"></div>
+
+    <section id="title" class="panel">
+      <div class="logo" id="logo"></div>
+      <div class="sub" id="sub"></div>
+      <div class="pick" id="pick"></div>
+      <div id="loadbar"><div id="loadfill"></div></div>
+    </section>
+
+    <section id="intro" class="panel">
+      <div class="head" id="introhead"></div>
+      <div class="sub" id="introsub"></div>
+      <div id="legend"></div>
+    </section>
+
+    <section id="pausebox" class="panel">
+      <div class="head" id="pausehead"></div>
+      <div class="sub" id="pausesub"></div>
+    </section>
+
+    <section id="results" class="panel">
+      <div class="res-left">
+        <div class="head" id="reshead"></div>
+        <div id="medals"></div>
+        <div id="rows"></div>
+      </div>
+      <div class="res-right">
+        <div class="cap" id="scorecap"></div>
+        <div id="score"></div>
+        <div id="best"></div>
+      </div>
+    </section>
+
+    <section id="summary" class="panel">
+      <div class="head" id="sumhead"></div>
+      <div id="sumrows"></div>
+      <div class="total"><span id="totalcap"></span><span id="total"></span></div>
+    </section>
+  </div>
+  <div id="menu" hidden></div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "id": "lantern-trail",
+  "title": "燈火小徑",
+  "version": "0.2.1",
+  "cover": "cover.webp",
+  "tags": [
+    "coop",
+    "quest"
+  ],
+  "languages": [
+    "zh-Hant",
+    "en"
+  ],
+  "entry": "index.html",
+  "kit": "webgl-2d",
+  "players": [
+    1,
+    2
+  ],
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "dist": "dist",
+  "build": {
+    "entries": [
+      "src/main.js"
+    ],
+    "static": "public"
+  },
+  "pad": {
+    "layouts": [
+      "cross2"
+    ],
+    "players": {
+      "min": 1,
+      "max": 2
+    },
+    "checkin": "host"
+  },
+  "lastSignedBy": "6f24 d740 3f59 a3d3 ece1 d71f 2d40 0ba0"
+}

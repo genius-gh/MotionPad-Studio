@@ -1,0 +1,9 @@
+lava-hop: third-party notices
+
+The game's code, art and sounds were made for this game and carry no third-party licence.
+It is built with Godot Engine; the engine's licence and third-party notices are in
+godot-engine.txt in this folder.
+
+It uses the Noto Sans TC font (a subset of it): Copyright 2014-2021 Adobe (http://www.adobe.com/),
+with Reserved Font Name 'Source'. Licensed under the SIL Open Font License 1.1; the full text is
+in noto-sans-tc-ofl.txt in this folder.

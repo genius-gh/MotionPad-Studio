@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest something Studio should do.
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do
+      description: The game or workflow you are working on, and where Studio gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: A command, a flag, a check or a skill change. If you have tried an alternative, say what it was.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Before you send
+      options:
+        - label: I looked at the existing issues and the README.
+          required: true

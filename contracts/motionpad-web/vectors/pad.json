@@ -1,0 +1,570 @@
+{
+ "about": "Judged by every implementation of the layout rules (src/core/pad.js here): same verdict for each. `pad` is the manifest field; a case without it means the field is absent.",
+ "cases": [
+  {
+   "name": "no pad field",
+   "ok": true
+  },
+  {
+   "name": "one preset",
+   "pad": {
+    "layouts": [
+     "full"
+    ]
+   },
+   "ok": true
+  },
+  {
+   "name": "all four presets",
+   "pad": {
+    "layouts": [
+     "full",
+     "cross2",
+     "pairs4",
+     "solo8"
+    ],
+    "players": {
+     "min": 1,
+     "max": 8
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "players within the smallest layout",
+   "pad": {
+    "layouts": [
+     "cross2",
+     "pairs4"
+    ],
+    "players": {
+     "min": 2,
+     "max": 4
+    },
+    "checkin": "game"
+   },
+   "ok": true
+  },
+  {
+   "name": "custom with a shared cell left out",
+   "pad": {
+    "layouts": [
+     {
+      "id": "duel",
+      "groups": [
+       {
+        "cells": {
+         "a": 1,
+         "b": 2,
+         "c": 3
+        }
+       },
+       {
+        "cells": {
+         "a": 7,
+         "b": 8,
+         "c": 9
+        }
+       }
+      ]
+     }
+    ],
+    "players": {
+     "min": 2,
+     "max": 2
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "custom beside a preset",
+   "pad": {
+    "layouts": [
+     "pairs4",
+     {
+      "id": "trio",
+      "groups": [
+       {
+        "cells": {
+         "step": 1
+        }
+       },
+       {
+        "cells": {
+         "step": 3
+        }
+       },
+       {
+        "cells": {
+         "step": 8
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": true
+  },
+  {
+   "name": "unknown keys are ignored",
+   "pad": {
+    "layouts": [
+     "full"
+    ],
+    "future": 1
+   },
+   "ok": true
+  },
+  {
+   "name": "not an object",
+   "pad": [],
+   "ok": false
+  },
+  {
+   "name": "no layouts",
+   "pad": {
+    "layouts": []
+   },
+   "ok": false
+  },
+  {
+   "name": "layouts missing",
+   "pad": {
+    "players": {
+     "min": 1,
+     "max": 1
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "unknown preset",
+   "pad": {
+    "layouts": [
+     "triple"
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "preset twice",
+   "pad": {
+    "layouts": [
+     "full",
+     "full"
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "nine layouts",
+   "pad": {
+    "layouts": [
+     "full",
+     "cross2",
+     "pairs4",
+     "solo8",
+     {
+      "id": "c0",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     },
+     {
+      "id": "c1",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     },
+     {
+      "id": "c2",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     },
+     {
+      "id": "c3",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     },
+     {
+      "id": "c4",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "custom id is a preset name",
+   "pad": {
+    "layouts": [
+     {
+      "id": "full",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "custom id with capitals",
+   "pad": {
+    "layouts": [
+     {
+      "id": "Duel",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "custom without groups",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": []
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "nine groups",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       },
+       {
+        "cells": {
+         "a": 2
+        }
+       },
+       {
+        "cells": {
+         "a": 3
+        }
+       },
+       {
+        "cells": {
+         "a": 4
+        }
+       },
+       {
+        "cells": {
+         "a": 6
+        }
+       },
+       {
+        "cells": {
+         "a": 7
+        }
+       },
+       {
+        "cells": {
+         "a": 8
+        }
+       },
+       {
+        "cells": {
+         "a": 9
+        }
+       },
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "group without cells",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {}
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "cell 5 has no sensor",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": 5
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "cell out of range",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": 10
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "cell not an integer",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": "1"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "cell in two groups",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": 1
+        }
+       },
+       {
+        "cells": {
+         "a": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "cell twice in one group",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "a": 1,
+         "b": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "position name with a space",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "left foot": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "position name too long",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "aaaaaaaaaaaaaaaaa": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "position name starting with an underscore",
+   "pad": {
+    "layouts": [
+     {
+      "id": "x",
+      "groups": [
+       {
+        "cells": {
+         "__proto__": 1
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false
+  },
+  {
+   "name": "min above max",
+   "pad": {
+    "layouts": [
+     "pairs4"
+    ],
+    "players": {
+     "min": 3,
+     "max": 2
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "min above a layout's seats",
+   "pad": {
+    "layouts": [
+     "cross2",
+     "pairs4"
+    ],
+    "players": {
+     "min": 3,
+     "max": 4
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "max above every layout's seats",
+   "pad": {
+    "layouts": [
+     "cross2"
+    ],
+    "players": {
+     "min": 1,
+     "max": 3
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "players zero",
+   "pad": {
+    "layouts": [
+     "full"
+    ],
+    "players": {
+     "min": 0,
+     "max": 1
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "players not integers",
+   "pad": {
+    "layouts": [
+     "pairs4"
+    ],
+    "players": {
+     "min": 1.5,
+     "max": 2
+    }
+   },
+   "ok": false
+  },
+  {
+   "name": "checkin unknown",
+   "pad": {
+    "layouts": [
+     "full"
+    ],
+    "checkin": "auto"
+   },
+   "ok": false
+  }
+ ]
+}

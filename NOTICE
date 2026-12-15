@@ -1,0 +1,19 @@
+MotionPad Studio
+Copyright 2026 Genius Holdings Co., Ltd. Taiwan Branch
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+It may be used, modified and distributed, including commercially, under that
+license.
+
+MotionPad Studio is a public tool for making motion games for MotionPad floor
+mats. It does not include the floor mat's sensing and transmission technology,
+and the Apache License grants no rights in it. That technology is protected by
+patents of Genius Holdings Co., Ltd. Taiwan Branch. The floor mat, its firmware
+and the MotionPad app are not part of this repository; they are covered by
+their own terms, which do not permit reverse engineering.
+
+"MotionPad" and "MotionPad Studio" are names used by Genius Holdings Co., Ltd.
+Taiwan Branch. The Apache License does not grant permission to use them, except
+to state that a work is compatible with MotionPad.
+
+This product includes third-party software; see THIRD_PARTY.md.

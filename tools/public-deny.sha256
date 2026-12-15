@@ -1,0 +1,9 @@
+# sha256 of lower-cased terms (one word, or two joined by '-'); add with: python3 tools/check-public.py --hash <term>
+29502250dd148e806f744dd11baf8ddfbb7b84bb27e8a79b6da4602b4434efc9  # added by --hash
+5d6141c15903b0b3ea4b85c9c43c13c56ab001b12ba885e1ea74a2010cd64ff8  # added by --hash
+28e07c8a42d50f50b9d9ba5c3fd68c2a8dc49ed938f3ba4b93cd7806d56fcb61  # added by --hash
+b78fa9e23f24485df417b9c889a157fec8307a7f0b46fb200757c38630f22b61  # added by --hash
+37209cef18174029407b8d39641653b4b85dc1e213d6f0fb40034b334d1e9445  # added by --hash
+576ba7c2e4abb7184ca409154dbbbd5306c1a80747fbce4148ea6271fd21e776  # added by --hash
+382a844665c7f6d31c07f9d6faa1c6e26c1b912bfa205c00e314db770905e441  # added by --hash
+1ccd68e416237b563b322ac2ff647e604795e87d4b1c8a2964bc3207c94d99f1  # added by --hash

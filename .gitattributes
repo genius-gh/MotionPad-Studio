@@ -1,0 +1,10 @@
+# Contract pins are sha256 of the bytes, and tests compare text with ^ and $: a checkout must not turn LF into CRLF.
+* text=auto eol=lf
+*.wav binary
+*.m4a binary
+*.png binary
+*.webp binary
+*.ttf binary
+*.woff2 binary
+*.res binary
+*.zip binary

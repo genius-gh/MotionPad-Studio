@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "motionpad-studio": {
+      "type": "stdio",
+      "command": "mpstudio-mcp",
+      "args": ["--root", "."]
+    }
+  }
+}

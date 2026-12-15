@@ -1,0 +1,5 @@
+{{title}}: third-party notices
+
+The game's code was made from the MotionPad Studio Godot starter (Apache License 2.0).
+It is built with Godot Engine; the engine's licence and third-party notices are in
+godot-engine.txt in this folder. Add a line here for every font, image or sound you bring in.

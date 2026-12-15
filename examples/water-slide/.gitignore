@@ -1,0 +1,4 @@
+dist/
+.mpstudio/
+node_modules/
+*.mpsg

@@ -1,0 +1,163 @@
+// The build of a Godot web game: headless import, the project's own prepare and test scripts, the
+// single-threaded web export, then the output folder assembled with the project's own page.
+// The engine's default page starts the game from an inline script, which the package policy
+// blocks, so the page and boot script of the project's shell folder replace it and the engine
+// configuration Godot generated is written into boot.js.
+import { startBlockedNote } from './hint.js'
+import { execFile } from 'node:child_process'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { confineProject } from './confine.js'
+import { STAMP, assertOwned, prepareOutput } from './output-folder.js'
+
+const run = promisify(execFile)
+
+// The files of an export that the game needs; everything else the export writes is dropped.
+const ENGINE_FILES = new Set(['index.js', 'index.wasm', 'index.pck', 'index.audio.worklet.js', 'index.audio.position.worklet.js'])
+const CONFIG_MARK = '/*GODOT_CONFIG*/null'
+const LICENSE_SCRIPT = fileURLToPath(new URL('./godot-licenses.gd', import.meta.url))
+const TESTED_LINE = '4.7'
+const EXPORT_TIMEOUT_MS = 15 * 60 * 1000
+
+export const godotBinary = () => process.env.MPSTUDIO_GODOT || 'godot'
+
+/** The engine's version string, or null when there is no usable binary. */
+export async function godotVersion() {
+  try {
+    return (await run(godotBinary(), ['--version'], { timeout: 20000 })).stdout.trim()
+  } catch {
+    return null
+  }
+}
+
+async function godot(project, args, what) {
+  try {
+    const { stdout, stderr } = await run(godotBinary(), ['--headless', '--path', project, ...args], { timeout: EXPORT_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 })
+    return `${stdout}${stderr}`
+  } catch (error) {
+    const out = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim().split('\n').slice(-25).join('\n')
+    throw new Error(`${what} failed (godot exit ${error.code})${startBlockedNote(error)}:\n${out}`)
+  }
+}
+
+// Godot exits 0 when a --script file does not parse (4.7 prints "SCRIPT ERROR: Parse Error: ..." and
+// "Failed to load script ... with error "Parse error""), so the exit code alone passes a broken test.
+const SCRIPT_ERROR = /SCRIPT ERROR|Parse Error|Failed to load script/
+
+/** Runs a prepare or test script; it fails on a non-zero exit and on Godot's script error lines. */
+async function godotScript(project, script) {
+  const out = await godot(project, ['--script', script], script)
+  if (SCRIPT_ERROR.test(out)) {
+    throw new Error(`${script} failed (godot printed a script error but exited 0):\n${out.trim().split('\n').slice(-25).join('\n')}`)
+  }
+}
+
+const isDir = (path) => stat(path).then(s => s.isDirectory(), () => false)
+
+function scriptList(spec, key) {
+  const list = spec[key] ?? []
+  if (!Array.isArray(list) || list.some(s => typeof s !== 'string')) throw new Error(`game.json: build.${key} must be a list of res:// script paths`)
+  return list
+}
+
+// Godot's web runtime copies a sample's whole AudioBuffer each time the sample starts, the music on
+// every loop included. Nothing in the runtime writes to a sample's buffer and Web Audio lets many
+// sources play one buffer, so each copy is only garbage; on phones the page grew by tens of MB a
+// minute while a game played (iOS WebContent about 120 MB a minute with lava-hop).
+const SAMPLE_COPY = 'getAudioBuffer(){return this._duplicateAudioBuffer()}'
+const SAMPLE_SHARE = 'getAudioBuffer(){return this._audioBuffer}'
+const SAMPLE_COPY_WARNING = 'the Godot web runtime no longer has the sample-copy code Studio removes; sound starts may copy each sample again (check memory on a phone)'
+
+/** The runtime with sample buffers shared instead of copied per start, or null if the code is not there once. */
+export function shareSampleBuffers(js) {
+  const at = js.indexOf(SAMPLE_COPY)
+  if (at < 0 || js.indexOf(SAMPLE_COPY, at + 1) >= 0) return null
+  return js.slice(0, at) + SAMPLE_SHARE + js.slice(at + SAMPLE_COPY.length)
+}
+
+/**
+ * config: from readProjectConfig, with config.build.type === "godot". Fields of build:
+ *   project  the Godot project folder (default "project")
+ *   shell    the folder with index.html and boot.js (default "shell")
+ *   preset   the export preset name (default "Web")
+ *   prepare  scripts run before the export (font baking, asset checks); one that fails stops the build
+ *   tests    scripts run after prepare; one that fails stops the build
+ *   static   a folder copied into the output as it is (cover, licence texts)
+ *   engineLicenses  output path for the engine's licence text, written by a script of the core
+ * Returns { built, files, warnings }. The output folder is replaced only after the export worked.
+ */
+export async function buildGodotProject(config) {
+  const spec = config.build
+  await confineProject(config.projectDir, config)
+  const root = await realpath(resolve(config.projectDir))
+  const project = join(root, spec.project ?? 'project')
+  const shell = join(root, spec.shell ?? 'shell')
+  const dist = join(root, relative(resolve(config.projectDir), resolve(config.distDir)))
+  if (dist === root || relative(root, dist).startsWith('..')) throw new Error(`"dist" must be a folder inside the project (got ${config.distDir})`)
+  await assertOwned(dist, config.dist ?? 'dist')
+  if (!(await isDir(project))) throw new Error(`game.json: build.project ${spec.project ?? 'project'} is not a folder`)
+  for (const name of ['index.html', 'boot.js']) {
+    if (!(await stat(join(shell, name)).then(s => s.isFile(), () => false))) throw new Error(`the shell folder needs ${name} (${shell})`)
+  }
+  const warnings = []
+  const version = await godotVersion()
+  if (!version) throw new Error(`Godot was not found. Install Godot ${TESTED_LINE}.x with its web export templates and put it on the PATH, or set MPSTUDIO_GODOT to its path.`)
+  if (!version.startsWith(`${TESTED_LINE}.`)) warnings.push(`Godot ${version} is not the tested ${TESTED_LINE} line; trust \`check\`, not the build`)
+
+  await godot(project, ['--import'], 'godot import')
+  const prepare = scriptList(spec, 'prepare')
+  for (const script of prepare) await godotScript(project, script)
+  if (prepare.length > 0) await godot(project, ['--import'], 'godot import after prepare')
+  for (const script of scriptList(spec, 'tests')) await godotScript(project, script)
+
+  const work = await mkdtemp(join(tmpdir(), 'mpstudio-godot-'))
+  try {
+    const page = join(work, 'index.html')
+    await godot(project, ['--export-release', spec.preset ?? 'Web', page], `export preset "${spec.preset ?? 'Web'}" (are the web export templates installed?)`)
+    const match = (await readFile(page, 'utf8')).match(/const GODOT_CONFIG = (\{.*?\});/s)
+    if (!match) throw new Error('GODOT_CONFIG was not found in the exported page; is this a Godot web export?')
+    const names = await readdir(work)
+    const missing = [...ENGINE_FILES].filter(n => !names.includes(n))
+    if (missing.length > 0) throw new Error(`the export did not write ${missing.join(', ')}`)
+
+    await prepareOutput(dist, config.dist ?? 'dist')
+    for (const name of ENGINE_FILES) await cp(join(work, name), join(dist, name))
+    const runtime = await readFile(join(dist, 'index.js'), 'utf8')
+    const shared = shareSampleBuffers(runtime)
+    if (shared === null) warnings.push(SAMPLE_COPY_WARNING)
+    else await writeFile(join(dist, 'index.js'), shared)
+    await cp(join(shell, 'index.html'), join(dist, 'index.html'))
+    const boot = await readFile(join(shell, 'boot.js'), 'utf8')
+    if (!boot.includes(CONFIG_MARK)) throw new Error(`${join(shell, 'boot.js')} must contain ${CONFIG_MARK} where the engine configuration goes`)
+    await writeFile(join(dist, 'boot.js'), boot.replace(CONFIG_MARK, () => match[1]))
+    if (spec.static !== undefined) {
+      const from = resolve(root, spec.static)
+      if (await isDir(from)) await cp(from, dist, { recursive: true })
+    }
+    if (spec.engineLicenses !== undefined) {
+      const out = join(dist, spec.engineLicenses)
+      await mkdir(join(out, '..'), { recursive: true })
+      // Something copied from `static` could be a link out of dist; the script must write inside it.
+      const realDist = await realpath(dist)
+      const realOut = await realpath(join(out, '..'))
+      if (realOut !== realDist && !realOut.startsWith(realDist + sep)) throw new Error(`game.json: build.engineLicenses "${spec.engineLicenses}" resolves outside the output folder`)
+      await godot(project, ['--script', LICENSE_SCRIPT, '--', out], 'writing the engine licence text')
+    }
+  } finally {
+    await rm(work, { recursive: true, force: true })
+  }
+
+  const files = []
+  async function walk(sub) {
+    for (const e of await readdir(join(dist, sub), { withFileTypes: true })) {
+      const rel = sub ? `${sub}/${e.name}` : e.name
+      if (e.isDirectory()) await walk(rel)
+      else if (rel !== STAMP) files.push(rel)
+    }
+  }
+  await walk('')
+  return { built: true, files: files.sort(), warnings }
+}

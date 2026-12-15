@@ -1,0 +1,212 @@
+<div align="center">
+
+<h1>MotionPad Studio</h1>
+
+<p><b>Your AI agent builds a floor-mat web game, tests it, and hands you a signed game package.</b></p>
+
+<p>
+<a href="https://github.com/genius-gh/MotionPad-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/genius-gh/MotionPad-Studio/actions/workflows/ci.yml/badge.svg"></a>
+<a href="LICENSE"><img alt="licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-green"></a>
+<img alt="Node 24 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2024-339933">
+<img alt="works with Claude Code · Codex" src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex-d97757">
+</p>
+
+<p><b>English</b> · <a href=".github/README.zh-Hant.md">繁體中文</a> · <a href=".github/README.zh-Hans.md">简体中文</a> · <a href=".github/README.ja.md">日本語</a></p>
+
+<img src=".github/media/hero.jpg" alt="Six screens from the example games and the page Studio opens for a phone scan: a rhythm game on a nine-cell grid, a water slide, a side-scroller, a hopping game, a kart race and a QR code" width="100%">
+
+</div>
+
+**MotionPad Studio** is a toolkit for a coding agent (Claude Code, Codex) to make web games that are played with the feet on a 3x3 floor mat. You describe the game; the agent scaffolds it from a kit (plain WebGL, three.js or Godot 4), plays it in a headless browser, checks it against the rules a game app applies, and exports a signed `.mpsg` game package. A game reads the mat only through `window.MotionPad`; on your computer the keyboard stands in for the mat. When a step needs you (a scan with your phone, a passphrase) Studio opens a page in your browser and waits.
+
+The command and package names (`mpstudio`, `motionpad-studio`) are **provisional** and nothing is published yet. Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
+
+## Prompts for your agent
+
+Paste these to your coding agent (Claude Code, Codex or any agent that can run commands), one at a time. Replace the part in angle brackets with your own idea.
+
+**1. Install and start a game**
+
+```text
+Install MotionPad Studio for me and start a floor-mat game.
+1. Check that Node.js is version 24 or newer. If it is not, tell me how to upgrade it; do not install it yourself.
+2. Ask me first, then run: npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+3. Run `mpstudio doctor` (on Windows, `mpstudio.cmd doctor`) and tell me in plain words what this computer lacks.
+4. In this folder run `mpstudio init . --mcp`, then do what it prints next.
+5. Read the output of `mpstudio skill motionpad-game` and follow it. Make the game in a new folder inside this one: <your idea, for example "two players race to stomp the falling stars">. Ask me at most three questions, build a first playable version and open it for me.
+Never type a passphrase for me and do not upload anything.
+```
+
+**2. Continue in a folder that already has a game** (Studio installed)
+
+```text
+This folder is a MotionPad floor-mat game. Run `mpstudio init .` to connect the rules, then read `mpstudio skill motionpad-game` and carry on.
+```
+
+No release is published yet: until there is one, install from a clone (see [Install](#install)) and tell the agent to leave out step 2.
+
+**3. Finish and try it on a phone**
+
+```text
+Check the game, fix what fails, and export a signed package. If a step needs me (a passphrase or a QR code), open the page and tell me what to do there. When it is done, tell me where the file is and how to get it onto my phone.
+```
+
+Along the way, say what you want in your own words. Some examples and what they lead to:
+
+| You say | What happens |
+|---|---|
+| "Two players: one runs, one jumps. Use three.js." | `mat-game-design` picks a layout and the position names for each player; `webgl-game` builds it on the `webgl-3d` kit. Godot 4 is the other route (`godot-game`). |
+| "Players keep missing the tiles." | `technique-picker` offers forgiveness and wider windows from its list, records what was chosen in `DESIGN-CHOICES.md`, and `playtest` runs again. |
+| "Add a title screen and a level select we can step through." | Menus run by the first player to step (the captain), also touchable; the kits ship the menu module. |
+| "Add music." | `game-audio` prepares sound that clears the mat; `check --session-audio` measures everything the game plays. |
+| "Is it ready?" | `check` runs a static scan, a headless session per mat layout and the sound measurement, and the agent quotes PASS or each finding with what to do. |
+| "Export it." | `export` builds, checks and signs `<id>.mpsg`. If it says `waiting-for-person`, the agent tells you what the page asks and waits. |
+| "Let me try it on my phone." | `pair` opens a scan page; a phone with a compatible app scans it and downloads the package once. |
+| "I do not code. Where do things stand?" | `dashboard` opens a read-only page with the project, the mat, results and tutorials. |
+
+## Install
+
+You need Node.js 24 or newer and Google Chrome (or `MPSTUDIO_BROWSER` pointing at a Chrome or Chromium executable) for `check`, `playtest` and `export`. Godot 4.7 and its web export templates are needed only for Godot games.
+
+Each release carries the package as one file with a fixed name, so one line installs or upgrades to the latest release, with no npm account and no Git:
+
+```sh
+npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+mpstudio doctor      # what this computer has and lacks
+mpstudio init .      # in a game folder: connects your agent to the skills (add --mcp for the MCP server)
+```
+
+No release is published yet, so that line does not work today; until then install from a clone. A particular release is `releases/download/v<version>/motionpad-studio.tgz`. The package is not on the npm registry: install only from the full address above, never by the bare name, which could belong to someone else. Without a global install, run each command as `npx -y -p <the same address> mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
+
+From a clone (also the way to change Studio itself; you need Git):
+
+```sh
+git clone https://github.com/genius-gh/MotionPad-Studio
+cd MotionPad-Studio
+npm ci
+npm link             # puts mpstudio and mpstudio-mcp on your PATH; without it run node <clone>/src/cli/mpstudio.mjs
+```
+
+On Windows, type `mpstudio.cmd` in PowerShell: PowerShell picks the `mpstudio.ps1` shim first, and Windows blocks scripts unless they were allowed.
+
+The skills come with the tools, at the same version: an agent reads one with `mpstudio skill <name>` (`mpstudio skill` lists them), so nothing points at a folder that moves when you upgrade. `mpstudio init` writes that rule into the game folder's `AGENTS.md`, between two `motionpad` marker lines it alone manages, and a `CLAUDE.md` that imports it; with `--mcp` it also adds the MCP server to the folder's `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex), next to whatever servers are there. Your own text in those files is never touched; `mpstudio init --remove` takes Studio's part out again. In a clone, [`AGENTS.md`](AGENTS.md) points an agent at the same skills. For Claude Code or Codex the `plugin/` folder packages the skills and the MCP server; [`plugin/README.md`](plugin/README.md) says how to load it from the clone and what was and was not verified.
+
+This repository is also a plugin marketplace for Claude Code and Codex, so the agent can get the skills and the MCP server entry without a path to the clone. The plugin does not hold the tools: its server entry starts `mpstudio-mcp` from your PATH, so install the tools as above as well.
+
+```sh
+claude plugin marketplace add genius-gh/MotionPad-Studio      # Claude Code
+claude plugin install motionpad-studio@motionpad-studio
+codex plugin marketplace add genius-gh/MotionPad-Studio       # Codex
+codex plugin add motionpad-studio@motionpad-studio
+```
+
+Each release raises one version number, the one in `package.json`, which the plugin manifests copy. Claude Code updates the plugin only when that number changes: run `claude plugin marketplace update motionpad-studio` and `claude plugin update motionpad-studio@motionpad-studio`, or turn on auto-update for the marketplace under `/plugin` (it is off by default). In Codex run `codex plugin marketplace upgrade motionpad-studio`. Update the tools by running the same `npm install -g` line again, or in a clone with `git pull` and `npm ci`. A game project is updated with `mpstudio upgrade <dir>`: it prints a plan, writes with `--apply`, and never overwrites a file you changed. `mpstudio doctor` says which of the tools, the skills and the project is behind, and [CHANGELOG.md](CHANGELOG.md) says what changed and what an older project should do.
+
+## Quickstart
+
+```sh
+mpstudio create my-game --kit webgl-2d --title "My Game"   # kits: webgl-2d, webgl-3d, godot
+mpstudio preview my-game --open        # play it; keys Q W E / A S D / Z X C are cells 1 to 9
+mpstudio playtest my-game              # one headless session, screenshot saved
+mpstudio check my-game                 # must end with PASS
+mpstudio export my-game                # signed my-game/my-game.mpsg
+mpstudio pair my-game/my-game.mpsg     # a page with a QR code for your phone
+```
+
+The first `export` makes your author key if you have none, without a passphrase, and tells you to back it up. An existing `.mpsg` is never replaced (the next is `my-game-2.mpsg`).
+
+## How it works
+
+An idea becomes a prototype you can play within minutes, then the loop repeats until the checks pass.
+
+| Step | What runs | What you get |
+|---|---|---|
+| Idea | `mat-game-design`, `technique-picker` | `CONCEPT.md`, `DESIGN-CHOICES.md`, a layout |
+| Prototype | `create`, `build`, `preview` | a game you play with the keyboard |
+| Playtest | `playtest` | screenshots at chosen game states |
+| Check | `check` | static scan, a headless session per layout, sound measurement |
+| Export | `export` | a signed `.mpsg`, read back with the importer's rules before it is written |
+
+The mat is nine cells in a 3x3 square, stepped on with the feet, for one to eight players at once; a layout shares the cells out between the players, and the game sees steps and who made them through `window.MotionPad`. [docs/game-package.md](docs/game-package.md) has the package, the layouts and the `players` setting in `game.json`.
+
+A pass on the computer is not a pass on a phone: the desktop browser is not the phone's web view, and no real mat is involved. The skills have the agent say so every time.
+
+## What needs you
+
+- **Scanning with the phone**, for `pair` (and `preview --sensor`, where the phone acts as the mat). Studio opens a page with a QR code and waits.
+- **A passphrase**, only if your author key has one. You type it on a page that opens in your browser; it never passes through the agent.
+- **Backing up the key.** `mpstudio key backup` opens a page where you type a backup passphrase and your browser downloads the encrypted backup (or run `mpstudio key export <file>` in a terminal). It is yours to do: the agent never sees the passphrase or the file. After an export, the done page also has a "back up the key" button and, while the key has no passphrase, a "set a passphrase" button. If the key is lost, games you already shared cannot be updated as the same author.
+- **Publishing.** Studio never uploads. Upload the `.mpsg` yourself on a compatible publishing service, or try it on a phone with `pair`.
+
+<p align="center"><img src=".github/media/person-steps.jpg" alt="The three pages Studio opens for a person: the scan page with a QR code, the passphrase page, and the done page with the two ways on (sample values)" width="100%"></p>
+
+An agent can also start the key steps (`key protect`, `key unprotect`, `key backup`, `key import`, `keygen --force`): Studio then opens a page where you type the passphrases, choose the backup file or confirm, and the agent gets only the result. Run in a terminal of your own, they ask there instead, except `key backup`, which always opens the page (`key export <file>` is the terminal form). A backup made on the page is recorded only after you confirm there that the file was saved. With the `CI` environment variable set they refuse at once, as does anything else that would wait for a person on a page. To sign several games with one passphrase, run `mpstudio export <dir> <dir>...` (or the MCP tool `export_many`): one page lists every game and asks once (at most 50 games at a time).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `create` · `build` · `clean` | New project from a kit; bundle (or Godot export) into `dist/`; remove build output. |
+| `preview` · `playtest` | Play in a browser; one headless session with screenshots (`--shots` for chosen states). |
+| `check` · `verify` · `review` | The whole gate; read a package with the importer's rules; read a review report file. |
+| `status` · `doctor` · `tags` · `listing` · `history` | Where the project stands; this computer; the tag list; the listing texts packed with the game (`listing.json`); recorded exports. |
+| `export` · `pair` | Signed package; offer it once to a phone. A page opens when a person is needed. |
+| `keygen` · `key` | The author key. `key backup`, `protect`, `unprotect`, `export`, `import` ask in a terminal, or open a page when an agent runs them. |
+| `dashboard` · `mcp` | The read-only page; the stdio MCP server. |
+| `init` · `skill` | Connect a folder to the skills (and the MCP server with `--mcp`); print a skill. |
+
+Every option, exit code and limit: [docs/commands.md](docs/commands.md).
+
+## Use with AI agents
+
+- **Skills** (`skills/`): plain files an agent reads with `mpstudio skill <name>`, entry point `motionpad-game`. They cover design, the stacks, sound, playtest and check, and export, and say which tool runs at each step. They work with or without the plugin.
+- **MCP** (`src/mcp/`): the same tools over stdio, including `export`, `pair`, `dashboard`, `keygen`, `key_show`, `init` and `skill`. `mpstudio init --mcp` adds it to a game folder. A tool that needs a person answers `waiting-for-person`, and the agent calls `handoff_status` after you say you are done. See [docs/mcp.md](docs/mcp.md).
+- **Plugin** (`plugin/`): both together for Claude Code and Codex, loaded from the clone.
+
+A project is trusted input: building it runs its scripts. Do not point an agent at a project you did not write or read.
+
+## Examples
+
+Five finished games in [`examples/`](examples/README.md), each with its own README and `DESIGN-CHOICES.md`. Build one with `mpstudio build examples/<name>`.
+
+<table>
+<tr>
+<td width="33%"><a href="examples/neon-grid/"><img src=".github/media/example-neon-grid.jpg" alt="Neon Grid: a ring closes on a lit cell of a nine-cell grid" width="100%"></a><br><b>Neon Grid</b>: one-player rhythm on the nine cells (three.js).</td>
+<td width="33%"><a href="examples/water-slide/"><img src=".github/media/example-water-slide.jpg" alt="Water Slide: two players beside a swim ring on a slide" width="100%"></a><br><b>Water Slide</b>: two to four players push one swim ring (three.js).</td>
+<td width="33%"><a href="examples/lantern-trail/"><img src=".github/media/example-lantern-trail.jpg" alt="Lantern Trail: two heroes in a night forest" width="100%"></a><br><b>Lantern Trail</b>: a co-op side-scroller (WebGL 2D).</td>
+</tr>
+<tr>
+<td width="33%"><a href="examples/lava-hop/"><img src=".github/media/example-lava-hop.jpg" alt="Lava Hop: choosing a difficulty and board size" width="100%"></a><br><b>Lava Hop</b>: hop across cracking slabs (Godot 4).</td>
+<td width="33%"><a href="examples/pedal-pals/"><img src=".github/media/example-pedal-pals.jpg" alt="Pedal Pals: choosing a track for the kart race" width="100%"></a><br><b>Pedal Pals</b>: alternate feet to pedal a kart (Godot 4).</td>
+<td width="33%"></td>
+</tr>
+</table>
+
+## Documentation
+
+| Page | What is in it |
+|---|---|
+| [docs/commands.md](docs/commands.md) | Every command, option, limit and exit code |
+| [docs/game-package.md](docs/game-package.md) | The package, the mat, layouts and players in `game.json` |
+| [docs/mcp.md](docs/mcp.md) | The MCP server and the waiting-for-person protocol |
+| [docs/security.md](docs/security.md) | What Studio protects and what it does not |
+| [docs/keys.md](docs/keys.md) | The author key, passphrase, backup, lock |
+| [docs/tags-and-listing.md](docs/tags-and-listing.md) | Tags, the listing texts (`listing.json`), export history |
+| [docs/review-report.md](docs/review-report.md) | The review report file format (proposal) |
+| [skills/README.md](skills/README.md) · [plugin/README.md](plugin/README.md) · [examples/README.md](examples/README.md) | Skills, plugin, examples |
+
+<p align="center"><img src=".github/media/dashboard.jpg" alt="The dashboard: the project at a glance and what to do next" width="80%"></p>
+
+## Security
+
+- Export builds and checks first and signs exactly the bytes it checked; the author key stays in your home folder, never in a project.
+- A key without a passphrase can be used by anything that runs as you, an agent included; add a passphrase with `mpstudio key protect` if a signature must need you.
+- Studio never uploads; pairing is plain HTTP for a network you trust. Details and limits: [docs/security.md](docs/security.md); report a problem through [SECURITY.md](SECURITY.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) (test tiers, the public-content check) and the [code of conduct](CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+MotionPad Studio is open source under the Apache License 2.0 and may be used commercially. It does not include, and grants no rights in, the floor mat's sensing and transmission technology, which is protected by patents of Genius Holdings Co., Ltd. Taiwan Branch. The floor mat, its firmware and the MotionPad app are covered by their own terms, which do not permit reverse engineering. The licence does not grant the name "MotionPad", though your work may say it is compatible with MotionPad. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,262 @@
+class_name Flow
+extends RefCounted
+## The order of the screens: title, track choice, warm-up on the grid, countdown, race, finish,
+## podium. It owns the RaceSim of the moment and the MatMenu that runs the menu screens, and
+## decides nothing about drawing. step() is called once per RaceSim.DT.
+##
+## Who steps what: the title and the grid are "everyone ready" pages (every seated player's step
+## ticks them, and the karts still roll). The track choice and the podium are choose-one menus run
+## by the captain, the first player to step: one tile moves the focus, both tiles together confirm
+## it; the others' steps only wave. The race is play.
+
+enum S { TITLE, SELECT, GRID, COUNT, RACE, FINISH, PODIUM }
+
+const SELECT_MAX := 15.0
+const SELECT_GRACE := 1.0
+const GRID_MIN := 4.0
+const GRID_MAX := 10.0
+const GRID_WAIT_LIMIT := 40.0
+const GRID_READY_STROKES := 6
+const COUNT_TIME := 3.0
+const FINISH_TIME := 3.2
+const PODIUM_PROMPT := 2.5
+const OPT_AGAIN := "again"
+const OPT_PICK := "pick"
+const PODIUM_IDLE := 60.0
+const NOBODY_LIMIT := 15.0
+
+var state := S.TITLE
+var t := 0.0
+var players := 4
+var seed_base := 1
+var round_no := 0
+var choice := 0
+var clock := 0.0
+var menu: MatMenu
+var groups: Array[int] = [] ## the mat group of each player; see MP.groups_by_player()
+var waves := {} ## seat -> flow clock of its latest wave
+var sim: RaceSim
+var events: Array[Dictionary] = []
+var results: Array[Dictionary] = []
+var last_track := -1
+var _count_shown := -1
+var _select_age := 0.0
+
+
+## `seated` lists the seat numbers of the people on the mat; empty means seats 0 to player_count - 1.
+func _init(player_count: int, seed_value: int, seated: Array[int] = [], player_groups: Array[int] = []) -> void:
+	players = clampi(player_count, 1, 4)
+	seed_base = seed_value
+	groups = player_groups
+	var seats: Array[int] = seated
+	if seats.is_empty():
+		for i in players:
+			seats.append(i)
+	menu = MatMenu.new(MatMenu.preset_seats("pairs4", seats, groups), [], "ready")
+	menu.groups = groups
+	_enter_title()
+
+
+func take_events() -> Array[Dictionary]:
+	var out := events
+	events = []
+	return out
+
+
+func track_id() -> String:
+	return sim.track.id if sim != null else TrackData.IDS[choice]
+
+
+func feed(e: Dictionary) -> void:
+	var down: bool = e.get("type", "") == "down"
+	var player: int = e.get("player", -1)
+	match state:
+		S.TITLE:
+			sim.feed(e)
+			_act(menu.feed(_menu_event(e)))
+		S.GRID:
+			sim.feed(e)
+			# A seat ticks the warm-up once it has pedalled enough to have the idea.
+			if not down or (player >= 0 and player < sim.racers.size() and sim.racers[player].strokes >= GRID_READY_STROKES):
+				_act(menu.feed(_menu_event(e)))
+		S.COUNT, S.RACE, S.FINISH:
+			sim.feed(e)
+		S.SELECT:
+			if not down or _select_age >= SELECT_GRACE:
+				_act(menu.feed(_menu_event(e)))
+		S.PODIUM:
+			if not down or t >= PODIUM_PROMPT:
+				_act(menu.feed(_menu_event(e)))
+
+
+## A touch or click on a menu option, or on the page itself where it is an "everyone ready" page.
+func pointer(id: String) -> void:
+	match state:
+		S.TITLE:
+			_act(menu.pointer(id))
+		S.GRID:
+			if sim.awake_count() > 0:
+				_act(menu.pointer(id))
+		S.SELECT:
+			if _select_age >= SELECT_GRACE:
+				_act(menu.pointer(id))
+		S.PODIUM:
+			if t >= PODIUM_PROMPT:
+				_act(menu.pointer(id))
+
+
+## A hand picked a captain (a touch on that player's badge).
+func set_captain(seat: int) -> void:
+	_act(menu.set_captain(seat))
+
+
+## The hint bar's two lines: Traditional Chinese, then English, written from the captain's scheme.
+func hint_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var before := menu.lang
+	for lang in ["zh-TW", "en"]:
+		menu.lang = lang
+		lines.append(menu.idle_text() if menu.idle_hint() else menu.hint())
+	menu.lang = before
+	return lines
+
+
+## The hint bar as entries (MatMenu.hint_items): Traditional Chinese, then English. Each entry
+## carries the captain's own tiles with the ones to step lit.
+func hint_rows() -> Array:
+	var rows: Array = []
+	var before := menu.lang
+	for lang in ["zh-TW", "en"]:
+		menu.lang = lang
+		if menu.idle_hint():
+			var text := menu.idle_text()
+			rows.append([{ "key": "", "glyph": {}, "word": text, "text": text }])
+		else:
+			rows.append(menu.hint_items())
+	menu.lang = before
+	return rows
+
+
+func _menu_event(e: Dictionary) -> Dictionary:
+	return { "type": e.get("type", ""), "player": e.get("player", -1), "key": str(e.get("key", "")) }
+
+
+func _act(menu_events: Array[Dictionary]) -> void:
+	for e in menu_events:
+		match e["type"]:
+			"wave":
+				waves[e["player"]] = clock
+				events.append({ "kind": "wave", "seat": e["player"] })
+			"captain":
+				events.append({ "kind": "captain", "seat": e["player"], "changed": e["changed"] })
+			"move":
+				choice = menu.focus_index if state == S.SELECT else choice
+				events.append({ "kind": "choose" })
+			"confirm":
+				if state == S.SELECT:
+					choice = TrackData.IDS.find(e["id"])
+					_enter_grid()
+				elif state == S.PODIUM and e["id"] == OPT_AGAIN:
+					choice = last_track
+					_enter_grid()
+				elif state == S.PODIUM:
+					choice = (last_track + 1) % TrackData.IDS.size()
+					_enter_select()
+				return
+			"allReady":
+				if state == S.TITLE:
+					_enter_select()
+					return
+				if state == S.GRID and sim.awake_count() > 0 and (t >= GRID_MIN or e["forced"]):
+					_goto(S.COUNT)
+					return
+
+
+func step() -> void:
+	t += RaceSim.DT
+	clock += RaceSim.DT
+	_act(menu.tick(RaceSim.DT * 1000.0))
+	if sim != null and state != S.SELECT and state != S.PODIUM:
+		sim.step()
+		for e in sim.take_events():
+			events.append(e)
+	match state:
+		S.TITLE:
+			pass
+		S.SELECT:
+			_select_age += RaceSim.DT
+			if _select_age >= SELECT_MAX:
+				_enter_grid()
+		S.GRID:
+			var awake := sim.awake_count()
+			var ready := awake > 0
+			for r in sim.racers:
+				if r.awake and r.strokes < GRID_READY_STROKES:
+					ready = false
+			if (ready and t >= GRID_MIN) or (awake > 0 and t >= GRID_MAX):
+				_goto(S.COUNT)
+			elif awake == 0 and t >= GRID_WAIT_LIMIT:
+				_enter_title()
+		S.COUNT:
+			var n := 3 - int(floor(t))
+			if n != _count_shown and n >= 1:
+				_count_shown = n
+				events.append({ "kind": "count", "n": n })
+			if t >= COUNT_TIME:
+				sim.go()
+				for e in sim.take_events():
+					events.append(e)
+				_goto(S.RACE)
+		S.RACE:
+			if sim.mode == RaceSim.Mode.DONE:
+				_finish_results()
+				_goto(S.FINISH)
+			elif sim.awake_count() == 0 and sim.time >= NOBODY_LIMIT:
+				_enter_title()
+		S.FINISH:
+			if t >= FINISH_TIME:
+				_enter_podium()
+		S.PODIUM:
+			if t >= PODIUM_IDLE:
+				_enter_title()
+
+
+func _goto(next: S) -> void:
+	state = next
+	t = 0.0
+
+
+func _enter_title() -> void:
+	sim = RaceSim.new("meadow", seed_base, players, true, groups)
+	menu.set_page([], "ready")
+	_goto(S.TITLE)
+
+
+func _enter_select() -> void:
+	_select_age = 0.0
+	menu.set_page(TrackData.IDS.duplicate(), "choose", choice)
+	_goto(S.SELECT)
+
+
+func _enter_podium() -> void:
+	menu.set_page([OPT_AGAIN, OPT_PICK], "choose", 0)
+	_goto(S.PODIUM)
+
+
+func _enter_grid() -> void:
+	round_no += 1
+	last_track = choice
+	sim = RaceSim.new(TrackData.IDS[choice], seed_base + round_no * 7919, players, false, groups)
+	_count_shown = -1
+	menu.set_page([], "ready")
+	_goto(S.GRID)
+
+
+func _finish_results() -> void:
+	results = []
+	var place := 0
+	for seat in sim.ranking():
+		var r := sim.racers[seat]
+		results.append({ "seat": seat, "group": r.group, "place": place, "time": r.finish_time if r.finished else -1.0,
+			"finished": r.finished, "awake": r.awake })
+		place += 1

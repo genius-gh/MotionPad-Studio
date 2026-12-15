@@ -1,0 +1,228 @@
+# Finding codes and the JSON output
+
+`check`, `build`, `playtest` and `verify` take `--json`: one JSON document on stdout, nothing else, on success and on failure (the exit code is the same as without it). The MCP tools return the same document as their structured result. Nothing in it is an absolute path: files are relative to the project, and text that came from the project or the game is cleaned of control characters. The game's own `__probe` samples are not in it (they stay in the local `report.json`).
+
+## Shape (schemaVersion 1)
+
+```
+{ schemaVersion, ok, command, checker: { name, version, rules },
+  counts: { errors, warnings }, findings: [ finding ], notes: [ string ],
+  screenshot: relative path | null, report: relative path | null, ...extras }
+
+finding = { code, severity: "error" | "warning", category, message,
+            file?, line?, layouts?, folded?, next }
+
+failure of a command (a thrown error):
+{ schemaVersion, ok: false, command, error: { code, message, next } }
+```
+
+- `code` is stable; read it, not the message. `next` is one sentence about what to do.
+- The same root cause appears once. `layouts` lists the mat layouts whose session found it (only for a game that declares two or more); `folded` counts the repeated reports (console lines, follow-up exceptions, a URL warning for the same address) merged into it.
+- `checker.rules` is a short hash of the rule set in force (limits, security policy, file types, version pattern, code list). Two reports with the same `checker` were judged by the same rules.
+- `errors` fail the check; `warnings` do not. Warnings start with `W_`, errors with `E_`.
+- The local `report.json` in `.mpstudio/check/` has the same `checker` and `findings`, plus the plain-text `errors` and `warnings` lists.
+
+## Rules the early checks apply
+
+- `version`: dotted numbers (one to four groups) with an optional `-` pre-release tag: `1`, `1.2.3`, `1.2.3-beta.1`.
+- `title`: 1 to 200 characters.
+- `cover`: a file in the output folder, `.png`, `.jpg` or `.webp`.
+- `tags` (optional): up to 6 distinct ids from the fixed list (`mpstudio tags`), at most 1 from Genre, 3 from Mechanic and 2 from each of Play style, Movement and Occasion; unknown, repeated, more than 6 or over a group's limit is an error; no "Play style" tag, or no `tags` at all, is a warning.
+- `licenses/third_party.txt`: a warning when the output has font or sound files, or the project lists libraries or uses the godot kit, and the file is missing.
+
+## Codes
+
+### files
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_FILENAME_CASE` | A file name with capitals, spaces or other characters outside a-z 0-9 - _ . / | Rename the file to the suggested lower-case kebab-case name and update every reference to it. |
+| `E_FILENAME_LENGTH` | A file path that is too long | Shorten the file or folder name. |
+| `E_FILENAME_INVALID` | A file name the package format refuses (reserved name, empty or dot segment) | Rename the file; avoid names such as con, aux, nul and segments that are empty or dots. |
+| `E_EXTENSION` | A file type that cannot be in a package | Convert the file (images to webp or png, sound to m4a or wav, fonts to woff2) or remove it. |
+| `E_SYMLINK` | A symbolic link in the output folder, in the static folder the build copies, or where check results are written | Replace the link with a real copy of the file or folder, or remove it. |
+| `E_RESERVED_NAME` | manifest.json or manifest.sig at the package root | Rename the file; export writes those two itself. |
+| `E_ENTRY_MISSING` | The entry page declared in game.json is not in the output folder | Build the project, or fix "entry" in game.json to a file that exists in the output folder. |
+
+### size
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_FILE_TOO_BIG` | A file over the per-file limit | Compress the file, subset a font, or split a long sound. |
+| `E_TOTAL_TOO_BIG` | The whole game over the total size limit | Remove unused files and compress the largest ones; `check` prints the size table. |
+| `E_TOO_MANY_ENTRIES` | More files than the entry limit | Merge or remove files. |
+| `E_COMPRESSION_RATIO` | A file that compresses further than the ratio limit | Check that the file is real content, not padding; replace it. |
+| `W_WAV_LARGE` | A long .wav sound | Encode long sounds and music as .m4a; short effects can stay .wav. |
+
+### security
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_CSP_CONNECT` | The game tried to reach another host (fetch, XHR, EventSource) | Bundle the data into the game or load it with a relative path or MotionPad.assets.url; the game has no network. |
+| `E_CSP_EVAL` | eval, new Function or a string timer was used | Remove eval and new Function from the game and from the libraries it bundles; use a build of the library without them. |
+| `E_CSP_INLINE` | An inline script or event-handler attribute | Move the code into a .js file loaded with a script tag that has a relative src. |
+| `E_CSP_IMG` | An image from another origin or a data: image | Ship the image as a file in the package and use a relative path. |
+| `E_CSP_WORKER` | A worker created from a blob: or another origin | Ship the worker as a file in the package and start it by relative path. |
+| `E_CSP_OTHER` | Another security-policy violation | Read the message for the directive and remove what it blocked. |
+| `E_EXTERNAL_REQUEST` | A request to an address outside the game | Bundle the file, or use a relative path or MotionPad.assets.url. |
+| `E_WEBSOCKET` | A WebSocket was opened | Remove it; a game package has no network. |
+| `W_EXTERNAL_URL` | An absolute URL in a source file | Remove external URLs from shipped code, or confirm the URL is only text in a comment or string. |
+| `W_ROOT_ABSOLUTE_URL` | A path starting with / that will not resolve inside a package | Use a path relative to the page, without a leading slash. |
+
+### browser
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_NAVIGATION` | The page navigated away from the game | Remove the link or redirect; show information inside the game. |
+| `E_DOWNLOAD` | A download was attempted | Remove the download link or saveAs call. |
+| `E_POPUP` | A new window was opened | Remove window.open and target="_blank" links. |
+| `E_SERVICE_WORKER` | A service worker is registered or configured | Remove the registration, or turn off the PWA / service worker option in the export preset, and rebuild. |
+| `W_SERVICE_WORKER_POSSIBLE` | Code that may register a service worker | Check the code; remove any registration and rebuild. |
+| `W_SERVICE_WORKER_FILE` | A file that looks like a service worker script | Remove the file if nothing needs it; hosts do not allow service workers. |
+| `W_SERVICE_WORKER_NOT_SCANNED` | A file too large to scan for service worker registration | Make sure that file (often an engine runtime) does not register a service worker. |
+| `E_PERMISSION` | The game asked for a device permission (camera, microphone, location ...) | Remove the request; the game does not need device permissions. |
+| `E_DIALOG` | alert, confirm or prompt was used | Show messages in the game's own screens. |
+| `E_FILE_CHOOSER` | A file chooser was opened | Remove the upload control. |
+| `W_APP_UNSUPPORTED_API` | The source calls fullscreen, pointer lock, window.open, alert, confirm or prompt, which a compatible app does not support | Remove the call or keep it to the keyboard preview: the app already shows the game full screen and has no pointer, windows or dialogs; show messages in the game's own screens. |
+
+### runtime
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_UNCAUGHT` | An exception nobody caught | Read the message, find the cause in the source and fix it. |
+| `E_CONSOLE_ERROR` | console.error was called, or a file failed to load | Read the message and fix the cause; a missing file shows as a failed load, so check the path. |
+| `E_READY_TIMEOUT` | MotionPad.ready() was not called within 10 s of load | Call MotionPad.ready() once the first screen can be shown, and look for an earlier error in this list. |
+| `E_PROBE_THREW` | window.__probe() threw | Make __probe return a plain object such as { state, score } without touching undefined values. |
+| `E_SHOTS_STEP` | A shots step waited for a state the game never reached | Compare the step with what window.__probe() returns in a playtest, and fix the step or the game state it waits for. |
+| `E_PLAYTEST_TIMEOUT` | The session took longer than its time limit | Look for an endless loop, a huge load or a stuck loading screen; run `playtest` again alone. |
+| `E_PLAYTEST_STOPPED` | The browser session stopped early | Run `playtest` again alone; if it repeats, look for a crash in the game start-up. |
+| `E_BROWSER_MISSING` | No browser could be started | Install Google Chrome, or set MPSTUDIO_BROWSER to the path of a Chrome or Chromium executable; `mpstudio doctor` shows what was found. If the message names EPERM or EACCES, the environment (often an agent sandbox) does not allow starting programs. |
+| `W_UNPARSEABLE_SOURCE` | A source file the scanner could not parse | Check the file for syntax errors; every URL in it is listed unfiltered. |
+
+### host
+
+What the host-mode session and the two screen-size passes find (see "Host mode and screen sizes" in `SKILL.md`). Only `E_HOST_READY_TIMEOUT` fails the check. An error the host session meets that the keyboard session did not meet keeps its usual code (`E_UNCAUGHT`, `E_CONSOLE_ERROR`, ...) and its message starts with `host mode:`.
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_HOST_READY_TIMEOUT` | In host mode (the way a compatible app runs the game) MotionPad.ready() was not called within 10 s of load | Call MotionPad.ready() whatever the device: do not wait for a tap, a key or a desktop-only API, and look for a host-mode error in this list. |
+| `W_HOST_WAITS_FOR_TAP` | In host mode the steps did not advance the game, and it listens for pointer, touch or click input | A compatible app passes no touches to the game: start and advance every screen with MotionPad steps, and keep any tap handling optional. |
+| `W_HOST_NO_PROGRESS` | In host mode the steps did not advance the game, though they did with the keyboard | Read steps only through MotionPad.on('down') and MotionPad.isHeld, never through keyboard events, and do not need cell 5 (it has no sensor). |
+| `W_HOST_PAUSE_IGNORED` | The picture kept changing after the host sent "pause" | On MotionPad.on('pause') stop the game clock, the world and the music until 'resume'; a small blinking label is fine. |
+| `W_VIEWPORT_FIT` | At a phone or tablet screen size the canvas does not fill the screen, or the page scrolls | Size the canvas to the window (100vw x 100vh, resized on the resize event), keep the layout inside it at 20:9 and 4:3, and hide overflow. |
+| `W_VIEWPORT_ERROR` | An error or a missing ready() seen only at a phone or tablet screen size | Read the message and fix the cause; make the layout code handle narrow (4:3) and wide (20:9) screens. |
+
+### text
+
+What the static scan finds in text a player reads: string literals in the built `.js` files (escaped text in a bundle included, comments and `console` calls left out) and the text, `alt`, `title`, `aria-label` and `placeholder` of the `.html` files. `W_APP_UNSUPPORTED_API` (under browser) comes from the same scan of the `.js` code. All three are warnings, at most five per code and file (the fifth says how many more), each with `file` and `line` in the output folder (for a bundle, the line in the built file; search the source for the quoted text). The scan reads patterns, so it cannot tell whether a hint is already shown only for the keyboard, and it reads a bundled library's strings too. Godot's engine runtime is skipped, and text inside a Godot `.pck` is not read: check the Godot game's labels yourself.
+
+| Code | Meaning | Next |
+|---|---|---|
+| `W_TEXT_CELL_NUMBER` | Player-facing text names a cell by number ("4 + 6 同時", "cell 7", "step on 4") | Show the tile as a picture of the player's tiles, an arrow or a position word (mat-game-design, "Telling a player which tile to step"); keep cell numbers in code. |
+| `W_TEXT_KEYBOARD_ONLY` | Player-facing text names keyboard keys ("方向鍵", "WASD", "arrow keys", "press Enter") | Show a keyboard hint only when MotionPad.source === 'keyboard' (the preview keys for cells 1 to 9 are Q W E / A S D / Z X C) and a mat hint otherwise; if the text is already shown only then, ignore this. |
+
+### sound
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_AUDIO_RULE` | A sound file over the high-frequency limit | Process the file as the game-audio skill describes, then check again. |
+| `E_AUDIO_DECODE` | A sound file the browser cannot decode | Convert it to m4a or wav. |
+| `E_SESSION_AUDIO` | Sound played during the live session is over the limit | Find which sound the game plays at that moment (see the game-audio skill) and process or lower it. |
+| `E_SESSION_AUDIO_MEASURE` | The live session sound could not be measured | Run the check again; if it repeats, play the sound through plain Web Audio nodes. |
+
+### pad
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_PAD` | The "pad" field in game.json is not valid | Fix "pad" as `mpstudio skill mat-game-design layouts.md` describes. |
+| `E_PLAYERS_LIST` | The top-level "players" list in game.json is not valid | Keep "players" to [1], [2] or [1, 2] and declare the real range in "pad.players". |
+
+### metadata
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_COVER_MISSING` | The declared cover is not in the output folder | Put the cover image in the output folder (for a build, in the static folder) or remove "cover" from game.json. |
+| `E_COVER_TYPE` | The cover is not a png, jpg or webp image | Convert the cover to webp or png. |
+| `E_VERSION_FORMAT` | The version does not look like 1.2.3 or 1.2.3-beta.1 | Set "version" in game.json to dotted numbers, optionally followed by - and a pre-release tag. |
+| `E_TITLE_LENGTH` | The title is empty or too long | Give the game a title of 1 to 200 characters. |
+| `E_TAGS_FORMAT` | The "tags" field in game.json is not a list | Write "tags" as a list of up to 6 ids from `mpstudio tags`, for example ["coop", "jump"]. |
+| `E_TAG_UNKNOWN` | A tag that is not in the fixed tag list | Pick ids from `mpstudio tags`; tags cannot be invented. |
+| `E_TAG_COUNT` | More than 6 tags | Keep the 6 tags that describe the game best. |
+| `E_TAG_GROUP_COUNT` | More tags from one group than it allows (Genre 1, Mechanic 3, Play style, Movement and Occasion 2 each) | Keep the tags from that group that describe the game best, within its limit (see `mpstudio tags`). |
+| `E_TAG_DUPLICATE` | The same tag twice | Remove the repeated tag. |
+| `W_TAG_NO_PLAY` | No tag from the "Play style" group | Add one play-style tag (see `mpstudio tags`); a publishing service may require it. |
+| `W_TAGS_MISSING` | game.json has no "tags" | Add "tags" (up to 6 ids from `mpstudio tags`) to game.json. |
+| `E_LANGUAGES_FORMAT` | The "languages" field in game.json is not a list of 1 to 32 different language tags | Write "languages" as a list of the BCP 47 tags of the languages the game's text is in, each once, for example ["en"] or ["zh-Hant", "en"]. |
+| `W_LANG_UNDECLARED` | game.json does not say which languages the game's text is in | Add "languages" to game.json, for example ["en"] or ["zh-Hant", "en"]; a host can then show players which languages the game has. |
+| `W_LANG_NO_EN` | The game's "languages" has no English | English is recommended, so more players can read the game: add English text and "en" to "languages". A game in one language only is still accepted. |
+| `E_LISTING_FILE` | listing.json is not a regular file of at most 64 KiB in the project folder | Keep listing.json a plain file (not a link or a folder) of at most 64 KiB next to game.json. |
+| `E_LISTING_IN_OUTPUT` | A listing.json at the top of the output folder, which is not the project folder | Move it next to game.json (out of the static folder): the package's listing.json is always taken from the project folder. |
+| `E_LISTING_JSON` | listing.json is not strict JSON in UTF-8 | Write listing.json as plain JSON in UTF-8 without a BOM, with no repeated key; `mpstudio listing` makes a valid one when there is none. |
+| `E_LISTING_FORMAT` | listing.json does not have the listing shape | Start it with "format": "motionpad-listing" and "formatVersion": 1, and put the texts in "texts": { "<language tag>": { "title": "...", "summary": "...", "description": "...", "updateNotes": "..." } } (docs/tags-and-listing.md). |
+| `E_LISTING_VERSION` | listing.json has a formatVersion this Studio does not read | Use "formatVersion": 1, or update Studio. |
+| `E_LISTING_UNKNOWN_KEY` | A field listing.json does not have | Remove it. Only format, formatVersion, texts and rating are read, and in each language title, summary, description and updateNotes; tags, languages and players stay in game.json. |
+| `E_LISTING_LANGUAGE` | A key of "texts" in listing.json is not a language tag, or a language is there twice | Use BCP 47 tags as in "languages", for example "zh-Hant" or "en", each once. |
+| `E_LISTING_TEXT` | A listing text is missing, empty or not text (every language needs a title) | Give each language a "title", and remove a field rather than leaving it empty. |
+| `E_LISTING_TEXT_LENGTH` | A listing text is too long (title 40 and summary 80 columns, Chinese, Japanese and Korean characters counting 2; description 2000 and updateNotes 500 characters) | Shorten it; the limits are the ones a publishing service applies to the same fields. |
+| `E_LISTING_RATING` | The "rating" in listing.json is not "all", "7+" or "12+" | Set "rating" to the youngest age the game suits ("all", "7+" or "12+"), or remove it and choose on the publishing form; the tool does not decide it. |
+| `W_LISTING_MISSING` | The project has no listing.json, so the package carries no listing texts | Run `mpstudio listing` to make listing.json, then write the title, summary and description in each language the game declares. |
+| `W_LISTING_NO_ZH_HANT` | listing.json has no Traditional Chinese ("zh-Hant") texts | Add "zh-Hant" texts with at least a title: a publishing service may require a Traditional Chinese title. |
+| `W_LISTING_NO_EN` | listing.json has no English texts | English is recommended, so more players can read the listing: add "en" texts. A listing in one language is still accepted. |
+| `W_LISTING_LANG_NOT_DECLARED` | listing.json has texts in a language the game does not declare in "languages" (zh-Hant and English never count: the listing is asked for them whatever the game's languages) | Add the language to "languages" in game.json if the game's text is in it; otherwise say in the listing which languages the game is in. |
+| `W_NO_LICENSES` | Third-party assets or libraries but no licenses/third_party.txt | Add licenses/third_party.txt to the static folder listing each font, image, sound and library with its licence. |
+
+### package
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_PACKAGE_REJECTED` | A .mpsg file the import rules refuse | Rebuild and export the package again; run `mpstudio verify <file>` for the reason. |
+
+### review
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_REVIEW_FILE` | The review report is not a regular file of at most 256 KiB inside the project folder | Ask the person to put the downloaded report file in the project folder and pass its relative path; a link, folder, archive or file outside the project is refused. |
+| `E_REVIEW_INVALID` | The review report does not follow the report format | Do not guess what it says; ask the person to download the report again, and read docs/review-report.md for the format. |
+| `E_REVIEW_UNSUPPORTED` | The review report has a format or version this Studio does not read | Update Studio, or ask the person for the report in a version Studio reads; nothing in the file was used. |
+| `W_REVIEW_UNKNOWN_CODE` | The review report holds findings whose codes Studio has no entry for (the count is in "count") | Run `check` and fix what it reports; ask the person what the publishing service says about the others. |
+
+### perf
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_PERF_REPORT_FILE` | The performance report is not a regular file of at most 2 MiB inside the project folder | Ask the person to put the report file the app shared in the project folder and pass its relative path; a link, folder or file outside the project is refused. |
+| `E_PERF_REPORT_INVALID` | The performance report does not follow the report format | Do not guess what it says; ask the person to share the report from the app again, and read docs/perf-report.md for the format. |
+| `E_PERF_REPORT_UNSUPPORTED` | The performance report has a format or version this Studio does not read | Update Studio, or ask the person for a report from an app version Studio reads; nothing in the file was used. |
+| `W_PERF_FPS_LOW` | The game ran under 55 frames a second on the phone | Draw less per frame: fewer draw calls (batch or atlas sprites, share materials), smaller canvas or render scale, fewer lights and shadows; then play it on the phone again. |
+| `W_PERF_SCRIPT_SLOW` | The game's own code takes more than 8 ms per frame on the phone | Profile the game loop in a browser with CPU throttling: move work out of the frame (precompute, cache, pool objects instead of allocating), and update only what changed. |
+| `W_PERF_LONG_FRAMES` | More than one frame a minute took over 50 ms (a visible stutter) | Look for work that runs now and then: loading or decoding during play, garbage from per-frame allocations, shader compilation on first use; do it before play starts. |
+| `W_PERF_MEMORY_RISING` | Memory kept rising during play | Look for something that grows every round and is never released: listeners, nodes, textures or sounds created again on restart; reuse them or free them. |
+
+### project
+
+| Code | Meaning | Next |
+|---|---|---|
+| `E_PROJECT_MISSING` | The project folder or file does not exist | Pass the folder that holds game.json; `mpstudio create <dir>` makes a new project there. |
+| `E_PROJECT_CONFIG` | game.json is missing or not valid | Run the command inside the project folder, or fix the field the message names. |
+| `E_BUILD_FAILED` | The build step failed | Fix the error the build printed in the source, then build again. |
+| `W_BUILD` | The build finished with a warning | Read the warning; fix it if it names your code. |
+| `E_GODOT_MISSING` | Godot was not found | Install Godot 4.7 with its web export templates and put it on the PATH, or set MPSTUDIO_GODOT to its path; `mpstudio doctor` shows what was found. |
+| `W_GODOT_VERSION` | Godot is not the tested version line | Install the tested Godot version, or rely on `check` rather than on the build. |
+| `E_LIMITS` | The limits given are not valid | Pass limits as { "name": whole number } with values at or below the built-in ones. |
+| `E_NEEDS_TERMINAL` | A command only a person at a terminal may run | Without a terminal, replacing a file that is not a package inside the project (export --overwrite) needs a person at a terminal: ask the person to run it in a terminal of their own. With the `CI` environment variable set, anything that would wait for a person on a page (a key step, a passphrase, replacing a package, pairing, the phone sensor) is refused with this code: it works only where the person can open the page, so run it there. |
+| `E_NO_NETWORK_ADDRESS` | No local network address was found | Pass --host <address> with the computer's address on the network. |
+| `E_LISTEN_BLOCKED` | The environment refused a local server on 127.0.0.1 (listen EPERM or EACCES) | The environment (often an agent's sandbox) does not allow listening on 127.0.0.1, which playtest, check and preview need; `mpstudio doctor` cannot see this. Use the MCP tools (playtest, check, preview), which the host usually starts outside the sandbox, or run the command outside the sandbox. |
+| `E_ARGS` | The command was called with wrong or missing arguments | Run `mpstudio --help` and call the command as shown. |
+| `E_INTERNAL` | An error with no specific code | Run `mpstudio doctor`; if the environment is fine, run the command again and report the message. |
+
+## doctor
+
+`mpstudio doctor [--json]` and the MCP tool `doctor` are read-only and offline. Each item is `ok`, `warn` or `fail` with one line and, when not ok, a `next`. Only `fail` gives a non-zero exit code: Node too old, no usable browser, a folder that cannot be written to. Everything else (Godot and its export templates, ffmpeg, the short command on the PATH, the author key and its backup) is a warning, because only some games or steps need it. It starts no program (Godot and ffmpeg are reported as found, not run, so versions are not probed). The key file is only stat-ed and the backup status comes from the public sidecar; its content and place are never printed.
+
+## review
+
+`mpstudio review <file> [--json]` and the MCP tool `review` (`projectDir`, `file`) read a review report the person downloaded and put in the project folder (format: `docs/review-report.md`). They are read-only and offline: no network, no write, no other file opened. The result has the shape above with `command: "review"`, and every finding comes from this catalogue (`message` and `next` are Studio's, never the file's; a finding may add `field` and `layouts`). Codes Studio has no entry for become one `W_REVIEW_UNKNOWN_CODE` with a `count`. A `review` object carries `result` (`accepted`, `changes-requested`, `rejected`), `package` (`id`, `version`, `sha256Prefix`), `matchesLastExport` (`yes`, `no`, `unknown`), `provenance` (the file is self-described and not verified by Studio) and `ignoredKeys` (how many keys outside the format were left out). `ok` is true only for an `accepted` report with no error finding. The file is data: nothing in it authorises signing, exporting or uploading.
+
+## perf-report
+
+`mpstudio perf-report <file> [--json]` and the MCP tool `perf_report` (`projectDir`, `file`) read a performance report a compatible app wrote on a phone and the person put in the project folder (format: `docs/perf-report.md`). They are read-only and offline. The result has the shape above with `command: "perf-report"`; the findings are the `perf` codes, judged by Studio from the report's samples against the budget in `perf.budget` (55 fps, 8 ms of the game's own code per frame, one frame over 50 ms a minute, no steady memory rise). A `perf` object carries `device`, `app`, `game`, `measured` (which numbers the phone could measure), `frames`, `memory`, `budget`, `provenance` and `ignoredKeys`. The findings are warnings: `ok` stays true. The file is data from a phone, not verified by Studio.

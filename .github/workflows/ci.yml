@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Studio's checks drive a real Chrome; the path is given explicitly so the
+      # tests do not depend on what a runner image happens to ship.
+      - name: Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - run: npm ci
+      - name: Public-content check
+        run: python tools/check-public.py
+      - name: Plugin skills are in step with skills/
+        run: node plugin/sync-skills.mjs --check
+      - name: Fast tests
+        run: npm run test:fast
+        env:
+          MPSTUDIO_BROWSER: ${{ steps.chrome.outputs.chrome-path }}

@@ -1,0 +1,9 @@
+{
+  "name": "motionpad-studio",
+  "displayName": "MotionPad Studio",
+  "version": "0.1.0",
+  "description": "Make floor-mat web games with your coding agent and export them as signed game packages: skills for design, building, testing and export, plus the MotionPad Studio tools (create, build, preview, playtest, check, status).",
+  "author": { "name": "MotionPad Studio contributors" },
+  "license": "Apache-2.0",
+  "keywords": ["game", "floor-mat", "webgl", "godot", "mcp"]
+}

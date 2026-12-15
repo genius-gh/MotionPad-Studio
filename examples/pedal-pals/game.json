@@ -1,0 +1,50 @@
+{
+  "id": "pedal-pals",
+  "title": "踏踏小車隊",
+  "version": "0.2.1",
+  "tags": [
+    "race",
+    "alternate"
+  ],
+  "languages": [
+    "zh-Hant",
+    "en"
+  ],
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "kit": "godot",
+  "players": [
+    2
+  ],
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "dist": "dist",
+  "pad": {
+    "layouts": [
+      "pairs4"
+    ],
+    "players": {
+      "min": 2,
+      "max": 4
+    },
+    "checkin": "host"
+  },
+  "build": {
+    "type": "godot",
+    "project": "project",
+    "shell": "shell",
+    "prepare": [
+      "res://dev/check_glyphs.gd",
+      "res://dev/bake_fonts.gd"
+    ],
+    "tests": [
+      "res://test/run.gd"
+    ],
+    "static": "public",
+    "engineLicenses": "licenses/godot-engine.txt"
+  },
+  "lastSignedBy": "6f24 d740 3f59 a3d3 ece1 d71f 2d40 0ba0"
+}

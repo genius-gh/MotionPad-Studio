@@ -1,0 +1,22 @@
+{
+  "status": "proposal",
+  "note": "These files are this project's proposal for the game-side contract, not a copy of a published upstream version. Do not edit them here; changes come from upstream or are proposed to it.",
+  "source": {
+    "project": "upstream contracts",
+    "path": "motionpad-web/"
+  },
+  "files": [
+    {
+      "path": "motionpad-web/motionpad.js",
+      "sha256": "b85ac407bfd4a722d09fe86ce62faeab86c5a79c63f1c3dfe8ee18f79e5a95d1"
+    },
+    {
+      "path": "motionpad-web/vectors/pad.json",
+      "sha256": "62d890e052b016a9aba3dcec5e244a88e879c914f9081ba5c4c54ae0c5b215f3"
+    },
+    {
+      "path": "motionpad-web/vectors/runtime-events.json",
+      "sha256": "17a15c9619e3b15f9cc14e42cf1d4e6bc22225c5fbebe6eb81ec6e848084091c"
+    }
+  ]
+}

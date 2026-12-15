@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>霓虹九宮格</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" class="boot">
+  <div id="topbar">
+    <div id="section-label"></div>
+    <div id="timebar"><div id="timefill"></div><div class="tick t1"></div><div class="tick t2"></div></div>
+  </div>
+  <div id="combo-box">
+    <div class="cap">COMBO</div>
+    <div id="combo">0</div>
+    <div id="mult">×1</div>
+  </div>
+  <div id="score-box">
+    <div class="cap">SCORE</div>
+    <div id="score">0</div>
+  </div>
+  <div id="judges">
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+    <div class="judge"><div class="pop"><div class="word"></div><div class="side"></div></div></div>
+  </div>
+  <div id="hint">光圈收到<b>最小</b>的那一刻踩</div>
+  <div id="banner"></div>
+
+  <div id="title" class="panel">
+    <div class="logo">霓虹九宮格</div>
+    <div class="logo-sub">NEON&nbsp;GRID</div>
+    <div id="load"><div id="load-fill"></div></div>
+    <div id="load-text">載入中…</div>
+    <div id="start-hint"><span class="pulse">踩任一格開始</span></div>
+  </div>
+
+  <div id="howto" class="panel">
+    <div class="howto-head">光圈收到中心，就踩那一格</div>
+    <div class="howto-body">站在中間原位，踩向亮起的格子　·　兩格同時亮，兩腳一起踩</div>
+    <div id="howto-wait"><div id="howto-fill"></div></div>
+    <div id="howto-go"><span class="pulse">踩任一格開始</span></div>
+  </div>
+
+  <div id="count"></div>
+
+  <div id="pause" class="panel">
+    <div class="pause-word">暫停</div>
+  </div>
+
+  <div id="results" class="panel">
+    <div class="res-left">
+      <div class="cap">RANK</div>
+      <div id="rank-wrap"><div id="rank-flash"></div><div id="rank">S</div></div>
+      <div id="coach"><div id="coach-head"></div></div>
+    </div>
+    <div class="res-right">
+      <div class="cap">SCORE</div>
+      <div id="res-score">0</div>
+      <div class="res-row"><span>最大連擊</span><b id="res-combo">0</b></div>
+      <div class="res-row"><span>準確率</span><b id="res-acc">0%</b></div>
+      <div class="chips">
+        <div class="chip perfect"><b id="res-p">0</b><span>PERFECT</span></div>
+        <div class="chip good"><b id="res-g">0</b><span>GOOD</span></div>
+        <div class="chip miss"><b id="res-m">0</b><span>MISS</span></div>
+      </div>
+    </div>
+    <div id="coach-tip"></div>
+    <div class="res-actions">
+      <div class="act replay"><span class="key">↻</span>踩其他任一格再玩</div>
+      <div class="act leave"><span class="key">↖</span>長踩左上 2 秒離開<div id="hold-bar"><div id="hold-fill"></div></div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

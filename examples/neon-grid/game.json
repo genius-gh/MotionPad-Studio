@@ -1,0 +1,50 @@
+{
+  "id": "neon-grid",
+  "title": "霓虹九宮格",
+  "version": "0.1.0",
+  "tags": [
+    "rhythm",
+    "step"
+  ],
+  "languages": [
+    "zh-Hant"
+  ],
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "kit": "webgl-3d",
+  "players": [
+    1
+  ],
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "assets": {
+    "groups": {
+      "boot": [
+        "assets/title.wav",
+        "assets/select.wav"
+      ],
+      "stage": [
+        "assets/track.m4a",
+        "assets/hit-perfect.wav",
+        "assets/hit-good.wav",
+        "assets/miss.wav",
+        "assets/tap.wav",
+        "assets/count.wav",
+        "assets/go.wav",
+        "assets/results.wav"
+      ]
+    }
+  },
+  "dist": "dist",
+  "build": {
+    "entries": [
+      "src/main.js"
+    ],
+    "static": "public",
+    "minify": true
+  },
+  "lastSignedBy": "6f24 d740 3f59 a3d3 ece1 d71f 2d40 0ba0"
+}

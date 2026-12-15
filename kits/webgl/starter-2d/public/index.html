@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>{{title}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101418; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; touch-action: none; }
+  #menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vh; background: rgba(11, 13, 20, 0.78); color: #f3f5fa; font-family: system-ui, sans-serif; user-select: none; }
+  #menu[hidden] { display: none; }
+  #menu h1 { margin: 0; font-size: clamp(32px, 7vh, 84px); }
+  #menu .sub { margin: 0; font-size: clamp(20px, 3.6vh, 40px); color: #c4cbe0; min-height: 1.2em; }
+  #menu .options { list-style: none; margin: 1vh 0 0; padding: 0; display: flex; flex-direction: column; gap: 2vh; width: min(70vw, 900px); }
+  #menu .option { position: relative; display: flex; align-items: center; justify-content: center; padding: 2.4vh 2vw; border: 0.6vh solid #3a4668; border-radius: 2vh; background: #1a2238; font-size: clamp(28px, 5.4vh, 64px); font-weight: 700; overflow: hidden; cursor: pointer; touch-action: none; }
+  #menu .option.focus { border-color: var(--seat, #fff); background: #26335a; }
+  #menu .tag { position: absolute; left: 1.2vw; display: inline-flex; align-items: center; gap: 0.6vw; padding: 0.4vh 1vw; border-radius: 99px; background: var(--seat); color: #0b0d14; font-size: clamp(22px, 4vh, 48px); }
+  #menu .tag[hidden] { display: none; }
+  #menu svg { height: 1em; width: 1.5em; fill: currentColor; }
+  #menu .seats { display: flex; gap: 1.4vw; min-height: 6vh; }
+  #menu .badge { display: inline-flex; align-items: center; gap: 0.5vw; padding: 0.6vh 1.4vw; border: 0.5vh solid var(--seat); border-radius: 99px; background: #151b2e; color: #f3f5fa; font: 700 clamp(22px, 4vh, 44px) system-ui, sans-serif; cursor: pointer; }
+  #menu svg.shape { width: 1em; }
+  #menu .shape .ring { fill: #151b2e; }
+  #menu .badge.on .shape .ring, #menu .tag .shape .ring { fill: var(--seat); }
+  #menu .badge svg { color: var(--seat); }
+  #menu .badge.on svg { color: #0b0d14; }
+  #menu .badge.on { background: var(--seat); color: #0b0d14; }
+  #menu .badge.wave { transform: translateY(-1.2vh) rotate(-6deg); }
+  #menu .banner { min-height: 1.2em; font-size: clamp(22px, 4vh, 44px); color: #ffd23f; }
+  #menu .hint { position: fixed; left: 0; right: 0; bottom: 0; padding: 2vh 3vw 2.6vh; background: #05070d; border-top: 0.4vh solid #3a4668; text-align: center; font-size: clamp(22px, 4.4vh, 52px); }
+  #menu .hint > span { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6em 1.4em; }
+  #menu .hint .step { display: inline-flex; align-items: center; gap: 0.35em; }
+  /* A glyph stands 1.5 times the text, read from a few metres; a one-row seat at half that, or its tiles would be huge. */
+  #menu .hint svg.pad { height: 1.5em; width: auto; }
+  #menu .hint svg.pad.row { height: 0.75em; }
+  #menu .hint .pad .tile { fill: none; stroke: #8a94b2; stroke-width: 1.2; }
+  #menu .hint .pad .lit { fill: var(--seat); }
+  #menu .hint .pad .home { fill: #ffffff; opacity: 0.12; }
+  #menu .hint i { position: absolute; left: 0; top: 0; height: 0.6vh; width: 0; background: #ff5d73; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1280" height="720"></canvas>
+<div id="menu" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "water-slide",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Water Slide: a co-op floor-mat example game for MotionPad Studio",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'",
+    "synth": "node tools/synth.mjs",
+    "build": "node ../../src/cli/mpstudio.mjs build .",
+    "check": "node ../../src/cli/mpstudio.mjs check . --session-audio"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

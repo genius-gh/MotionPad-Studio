@@ -1,0 +1,1 @@
+# path glob<TAB>exact matched text, one exception per line

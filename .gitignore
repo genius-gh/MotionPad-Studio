@@ -1,0 +1,11 @@
+node_modules/
+lib/
+dist/
+.DS_Store
+__pycache__/
+CLAUDE.local.md
+.env
+.env.*
+.mpstudio/
+*.mpsg
+.godot/

@@ -1,0 +1,5 @@
+project/.godot/
+project/fonts/*.res
+dist/
+.mpstudio/
+*.mpsg

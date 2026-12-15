@@ -1,0 +1,16 @@
+[
+  { "tags": ["sandbox", "gather", "build", "coop", "jump", "family"], "ok": true },
+  { "tags": ["vehicle", "codrive", "roam", "stations", "coop", "race"], "ok": true },
+  { "tags": ["coop", "balance", "sync"], "ok": true },
+  { "tags": ["puzzle", "step"], "ok": true },
+  { "tags": ["rush", "carry", "assembly", "stations", "coop", "race", "step"], "ok": false, "code": "E_TAG_COUNT" },
+  { "tags": ["vehicle", "rush", "coop"], "ok": false, "code": "E_TAG_GROUP_COUNT" },
+  { "tags": ["coop", "roam", "carry", "build", "gather"], "ok": false, "code": "E_TAG_GROUP_COUNT" },
+  { "tags": ["coop", "versus", "race"], "ok": false, "code": "E_TAG_GROUP_COUNT" },
+  { "tags": ["coop", "step", "jump", "dodge"], "ok": false, "code": "E_TAG_GROUP_COUNT" },
+  { "tags": ["coop", "family", "party", "learn"], "ok": false, "code": "E_TAG_GROUP_COUNT" },
+  { "tags": ["coop", "flying"], "ok": false, "code": "E_TAG_UNKNOWN" },
+  { "tags": ["coop", "jump", "coop"], "ok": false, "code": "E_TAG_DUPLICATE" },
+  { "tags": ["tethered", "balance", "sync"], "ok": true, "code": "W_TAG_NO_PLAY" },
+  { "tags": [], "ok": true, "code": "W_TAG_NO_PLAY" }
+]

@@ -1,0 +1,13 @@
+{
+  "name": "motionpad-studio",
+  "description": "MotionPad Studio: make floor-mat web games with your coding agent and export them as signed game packages.",
+  "owner": { "name": "MotionPad Studio contributors" },
+  "plugins": [
+    {
+      "name": "motionpad-studio",
+      "source": "./plugin",
+      "description": "Skills for designing, building, testing and exporting floor-mat games, plus the MotionPad Studio MCP tools.",
+      "category": "development"
+    }
+  ]
+}

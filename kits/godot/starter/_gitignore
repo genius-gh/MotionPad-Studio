@@ -1,0 +1,4 @@
+project/.godot/
+dist/
+.mpstudio/
+*.mpsg

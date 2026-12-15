@@ -1,0 +1,50 @@
+{
+  "id": "lava-hop",
+  "title": "熔岩跳格",
+  "version": "0.2.3",
+  "tags": [
+    "reflex",
+    "dodge"
+  ],
+  "languages": [
+    "zh-Hant"
+  ],
+  "entry": "index.html",
+  "cover": "cover.webp",
+  "kit": "godot",
+  "players": [
+    1,
+    2
+  ],
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "dist": "dist",
+  "pad": {
+    "layouts": [
+      "cross2"
+    ],
+    "players": {
+      "min": 1,
+      "max": 2
+    },
+    "checkin": "host"
+  },
+  "build": {
+    "type": "godot",
+    "project": "project",
+    "shell": "shell",
+    "prepare": [
+      "res://dev/check_glyphs.gd",
+      "res://dev/bake_fonts.gd"
+    ],
+    "tests": [
+      "res://dev/run_tests.gd"
+    ],
+    "static": "public",
+    "engineLicenses": "licenses/godot-engine.txt"
+  },
+  "lastSignedBy": "6f24 d740 3f59 a3d3 ece1 d71f 2d40 0ba0"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "water-slide",
+  "title": "滑水道 Water Slide",
+  "version": "0.2.1",
+  "tags": [
+    "coop",
+    "sync"
+  ],
+  "languages": [
+    "zh-Hant",
+    "en"
+  ],
+  "entry": "index.html",
+  "players": [
+    2
+  ],
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "dist": "dist",
+  "build": {
+    "entries": [
+      "src/main.js"
+    ],
+    "static": "public",
+    "minify": true
+  },
+  "pad": {
+    "layouts": [
+      "cross2",
+      "pairs4"
+    ],
+    "players": {
+      "min": 2,
+      "max": 4
+    },
+    "checkin": "host"
+  },
+  "assets": {
+    "groups": {
+      "boot": [
+        "fonts/ui.woff2"
+      ],
+      "stage": [
+        "assets/push0.wav",
+        "assets/push1.wav",
+        "assets/push2.wav",
+        "assets/push3.wav",
+        "assets/sync.wav",
+        "assets/bump.wav",
+        "assets/scrape.wav",
+        "assets/star.wav",
+        "assets/boost.wav",
+        "assets/count.wav",
+        "assets/go.wav",
+        "assets/finish.wav",
+        "assets/select.wav",
+        "assets/splash.wav",
+        "assets/results.wav",
+        "assets/track.m4a"
+      ]
+    }
+  },
+  "cover": "cover.webp",
+  "lastSignedBy": "6f24 d740 3f59 a3d3 ece1 d71f 2d40 0ba0"
+}

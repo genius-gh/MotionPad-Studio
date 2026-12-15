@@ -1,0 +1,3 @@
+interface:
+  display_name: "MotionPad game"
+  short_description: "Make a floor-mat web game and export it as a signed package"
