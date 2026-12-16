@@ -72,7 +72,8 @@ function request(dash, path, { method = 'GET', headers = {}, token = dash.token,
 }
 const getJson = async (dash, path) => JSON.parse((await request(dash, path)).body)
 const within = (promise, ms, what) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what} did not finish in ${ms} ms`)), ms).unref())])
-const hasMkfifo = spawnSync('mkfifo', ['--help']).error === undefined
+// Windows has no FIFOs in the file system: an MSYS mkfifo on the PATH exits 0, but Node never sees a FIFO.
+const hasMkfifo = process.platform !== 'win32' && spawnSync('mkfifo', ['--help']).error === undefined
 
 // ---- 1. screenshots are bytes read once, not paths read per request
 
@@ -126,7 +127,7 @@ test('the whole project folder swapped for another one after start-up makes the 
 
 // ---- 2. malicious files cannot hang or exhaust start-up
 
-test('a FIFO as a screenshot does not hold start-up or reload', { skip: !hasMkfifo && 'no mkfifo' }, async () => {
+test('a FIFO as a screenshot does not hold start-up or reload', { skip: !hasMkfifo && 'no FIFOs (Windows) or no mkfifo' }, async () => {
   const { dir, state } = await sample()
   assert.equal(spawnSync('mkfifo', [join(state, 'screenshot-pipe.png')]).status, 0)
   assert.equal(spawnSync('mkfifo', [join(state, 'shots', 'pipe.png')]).status, 0)
@@ -136,7 +137,7 @@ test('a FIFO as a screenshot does not hold start-up or reload', { skip: !hasMkfi
   assert.equal((await within(request(dash, '/api/reload'), 5000, 'reload with FIFOs')).status, 200)
 })
 
-test('a FIFO as the report is refused at once, never opened for a wait', { skip: !hasMkfifo && 'no mkfifo' }, async () => {
+test('a FIFO as the report is refused at once, never opened for a wait', { skip: !hasMkfifo && 'no FIFOs (Windows) or no mkfifo' }, async () => {
   const { dir, state } = await sample({ report: null })
   assert.equal(spawnSync('mkfifo', [join(state, 'report.json')]).status, 0)
   const { dash } = await within(start(dir), 5000, 'start-up with a FIFO report')

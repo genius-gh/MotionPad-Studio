@@ -28,6 +28,11 @@ test('status names the kit and what builds it', () => {
   assert.match(b.stdout, /not built, built by godot/)
 })
 
+// Windows PowerShell 5.1 refuses `&&`, and PowerShell runs the blocked .ps1 shim for a bare `mpstudio`.
+const NEXT = process.platform === 'win32'
+  ? /^next: cd \S+, then mpstudio\.cmd preview \.   \(or: mpstudio\.cmd build \., then mpstudio\.cmd check \.\)$/
+  : /^next: cd \S+ && mpstudio preview \.   \(or: mpstudio build \. && mpstudio check \.\)$/
+
 test('create prints next steps with the command name, never a path or npm link, and leaves the rules block and the CLAUDE.md import', async () => {
   const { chmodSync, mkdirSync, readFileSync, writeFileSync } = await import('node:fs')
   const { STUDIO_ROOT } = await import('./kit-helpers.mjs')
@@ -36,7 +41,7 @@ test('create prints next steps with the command name, never a path or npm link, 
   const a = run(['create', join(temp('hint-a'), 'g'), '--kit', 'webgl-2d'], { PATH: empty })
   assert.equal(a.status, 0, a.stderr)
   const line = a.stdout.split('\n').find((l) => l.startsWith('next:'))
-  assert.match(line, /&& mpstudio(\.cmd)? preview \./)
+  assert.match(line, NEXT)
   assert.match(a.stdout, /not on your PATH/)
   assert.ok(!a.stdout.includes(root), 'no Studio path printed')
   assert.doesNotMatch(a.stdout, /npm link|clone/)
@@ -47,7 +52,7 @@ test('create prints next steps with the command name, never a path or npm link, 
   chmodSync(join(bin, 'mpstudio'), 0o755)
   const projectDir = join(temp('hint-b'), 'g')
   const b = run(['create', projectDir, '--kit', 'webgl-2d'], { PATH: bin })
-  assert.match(b.stdout.split('\n').find((l) => l.startsWith('next:')), /&& mpstudio preview \./)
+  assert.match(b.stdout.split('\n').find((l) => l.startsWith('next:')), NEXT)
   assert.match(b.stdout, /mpstudio skill motionpad-game/)
   assert.doesNotMatch(b.stdout, /not on your PATH/)
 

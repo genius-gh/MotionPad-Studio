@@ -4,7 +4,7 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { staticChecks, summaryLines } from '../src/core/check.js'
+import { killBrowser, staticChecks, summaryLines } from '../src/core/check.js'
 import { categoryCounts, makeFinding } from '../src/core/findings.js'
 import { startGameServer } from '../src/core/server.js'
 import { chrome, cleanProject, run } from './helpers.mjs'
@@ -147,4 +147,17 @@ test('sizes: a table by extension as pack will store it, and a warning only for 
   assert.equal(large.warnings.length, 1)
   assert.match(large.warnings[0], /^m\.wav: 300 KB of \.wav/)
   assert.deepEqual(large.errors, [])
+})
+
+test('on Windows the browser tree is ended with taskkill, with no shell, since a process group cannot be killed there', () => {
+  let seen
+  const spawnFn = (command, args, options) => {
+    seen = [command, args, options]
+    return { on() {} }
+  }
+  killBrowser(4321, { platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, spawnFn })
+  assert.equal(seen[0], 'C:\\Windows\\System32\\taskkill.exe')
+  assert.deepEqual(seen[1], ['/pid', '4321', '/T', '/F'])
+  assert.ok(!seen[2].shell)
+  assert.doesNotThrow(() => killBrowser(4321, { platform: 'win32', env: {}, spawnFn: () => { throw new Error('spawn EPERM') } }))
 })

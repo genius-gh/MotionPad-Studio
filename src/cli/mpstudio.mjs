@@ -193,7 +193,9 @@ async function cmdCreate(dir, values) {
   }
   for (const line of initLines(made.init).filter(l => !l.startsWith('next:'))) say(`init: ${line}`)
   const cmd = process.platform === 'win32' ? 'mpstudio.cmd' : 'mpstudio'
-  say(`next: cd ${dir} && ${cmd} preview .   (or: ${cmd} build . && ${cmd} check .)`)
+  // Windows PowerShell 5.1, where a person types mpstudio.cmd, refuses `&&`.
+  const then = process.platform === 'win32' ? ', then ' : ' && '
+  say(`next: cd ${dir}${then}${cmd} preview .   (or: ${cmd} build .${then}${cmd} check .)`)
   say('agents: the rules block in AGENTS.md (and CLAUDE.md, which imports it) tells yours to start with `mpstudio skill motionpad-game`')
   if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${RELEASE_URL}\`, or put \`npx -y -p ${RELEASE_URL}\` before each command`)
   return 0

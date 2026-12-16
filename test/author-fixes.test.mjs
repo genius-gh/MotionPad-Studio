@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { STAMP } from '../src/core/output-folder.js'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -35,8 +35,15 @@ test('a game for 2 to 4 players declares [2] plus pad.players and the check path
   assert.equal(bad.status, 1)
   assert.match(bad.stdout, /game\.json: "players" is \[2,3,4\]/)
   writeFileSync(join(dir, 'game.json'), JSON.stringify({ ...config, players: [2], pad: { layouts: ['pairs4'], players: { min: 2, max: 4 } } }))
+  const started = Date.now()
   const good = run(['check', dir])
-  assert.equal(good.status, 0, good.stdout + good.stderr)
+  // Which passes finished, and when each file was written, for a failure seen only on another system.
+  const passes = () => {
+    const state = join(dir, '.mpstudio', 'check')
+    const files = readdirSync(state).map(f => `${f} +${((statSync(join(state, f)).mtimeMs - started) / 1000).toFixed(1)} s`)
+    try { const r = JSON.parse(readFileSync(join(state, 'report.json'), 'utf8')); return `${files.join(', ')}\n${JSON.stringify({ host: r.host, screens: r.screens })}` } catch (e) { return `${files.join(', ')}\nno report: ${e.message}` }
+  }
+  assert.equal(good.status, 0, `${good.stdout}${good.stderr}\n${good.status === 0 ? '' : passes()}`)
 })
 
 test('a file name with capitals or spaces fails with its name and a kebab-case spelling', async () => {

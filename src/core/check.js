@@ -2,7 +2,8 @@
 // rule on every audio file.
 import { startBlockedNote } from './hint.js'
 import { mkdir, readdir, readlink, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { dirname, join, win32 } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { transform } from 'esbuild-wasm'
 import { AUDIO_PARAMS, measureAudio } from './audio-measure.js'
@@ -468,11 +469,24 @@ export async function holdings(browser) {
   }
 }
 
+/**
+ * Ends the browser process and every process it started. Windows has no process groups (a negative
+ * pid only fails there), so taskkill ends the tree; without it each close waits for Chrome's own
+ * shutdown.
+ */
+export function killBrowser(pid, { platform = process.platform, env = process.env, spawnFn = spawn } = {}) {
+  if (platform === 'win32') {
+    try {
+      spawnFn(win32.join(env.SystemRoot ?? env.windir ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => {})
+    } catch { /* the browser's own close still runs */ }
+    return
+  }
+  try { process.kill(-pid, 'SIGKILL') } catch { /* already gone */ }
+}
+
 export async function closeBrowser(browser, held) {
   const closing = browser.close().catch(() => {})
-  if (held.pid !== undefined) {
-    try { process.kill(-held.pid, 'SIGKILL') } catch { /* already gone */ }
-  }
+  if (held.pid !== undefined) killBrowser(held.pid)
   await Promise.race([closing, new Promise(r => setTimeout(r, 15000).unref())])
   if (held.lockFolder) {
     const left = await readdir(held.lockFolder).catch(() => [])
