@@ -151,7 +151,15 @@ const probeValue = (page) => page.evaluate(() => {
 async function hostSession(browser, served, { layout, seats, outDir, keyboardAdvanced, scratch }) {
   const c = collector()
   const out = { layout: layout.id, probes: [], received: [], pointer: [], notes: [], extra: [], screenshot: null }
-  const { page, received, deliver, clock } = await openHosted(browser, served, { viewport: { width: 1280, height: 720 }, layout, seats, add: c.add, addEcho: c.addEcho })
+  const { context, page, received, deliver, clock } = await openHosted(browser, served, { viewport: { width: 1280, height: 720 }, layout, seats, add: c.add, addEcho: c.addEcho })
+  try {
+    return await hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboardAdvanced, scratch, c, out })
+  } finally {
+    await context.close().catch(() => {})
+  }
+}
+
+async function hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboardAdvanced, scratch, c, out }) {
   out.received = received
   out.clock = clock
   const ready = await waitFor(() => received.includes('{"t":"ready"}'), 10000)
@@ -219,7 +227,15 @@ async function hostSession(browser, served, { layout, seats, outDir, keyboardAdv
 async function screenPass(browser, served, { screen, layout, seats, outDir, readyMs }) {
   const c = collector()
   const viewport = { width: screen.width, height: screen.height }
-  const { page, received } = await openHosted(browser, served, { viewport, layout, seats, add: c.add, addEcho: c.addEcho })
+  const { context, page, received } = await openHosted(browser, served, { viewport, layout, seats, add: c.add, addEcho: c.addEcho })
+  try {
+    return await screenSteps({ page, received, screen, outDir, readyMs, c })
+  } finally {
+    await context.close().catch(() => {})
+  }
+}
+
+async function screenSteps({ page, received, screen, outDir, readyMs, c }) {
   const size = `${screen.width}x${screen.height}`
   const extra = []
   const ready = await waitFor(() => received.includes('{"t":"ready"}'), readyMs)
@@ -280,7 +296,8 @@ export async function devicePasses(served, { pad, layoutIds, outDir, keyboard = 
     const { layout, seats } = bootConfig(pad, { layoutId: layoutIds[0] })
     // After a host session that never got ready, a short wait is enough to see errors and the fit.
     const readyMs = host[0] && !host[0].received.includes('{"t":"ready"}') ? 2000 : 10000
-    const passes = await Promise.all(SCREENS.map(screen => screenPass(browser, served, { screen, layout, seats, outDir, readyMs })))
+    const passes = []
+    for (const screen of SCREENS) passes.push(await screenPass(browser, served, { screen, layout, seats, outDir, readyMs }))
     for (const p of passes) {
       // A game that never says ready in host mode is reported once, by the host session.
       if (seen.has('E_READY_TIMEOUT|ready') || findings.some(f => f.code === 'E_HOST_READY_TIMEOUT')) p.extra = p.extra.filter(f => f.key !== 'screen-ready')

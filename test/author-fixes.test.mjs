@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { staticChecks } from '../src/core/check.js'
 import { cleanProject } from '../src/core/clean.js'
+import { devicePasses } from '../src/core/host-session.js'
+import { folderSource, startGameServer } from '../src/core/server.js'
 import { createProject } from '../src/core/create.js'
 import { playersListProblem } from '../src/core/pad.js'
 import { listFiles } from '../src/core/package.js'
@@ -44,6 +46,23 @@ test('a game for 2 to 4 players declares [2] plus pad.players and the check path
     try { const r = JSON.parse(readFileSync(join(state, 'report.json'), 'utf8')); return `${files.join(', ')}\n${JSON.stringify({ host: r.host, screens: r.screens })}` } catch (e) { return `${files.join(', ')}\nno report: ${e.message}` }
   }
   assert.equal(good.status, 0, `${good.stdout}${good.stderr}\n${good.status === 0 ? '' : passes()}`)
+})
+
+test('the host-mode passes run one game page at a time, each closed before the next opens', { skip: chrome ? false : 'no system Chrome' }, async () => {
+  // Every page asks for a file named after its width ten times a second; the server logs each as a 404.
+  const dir = temp('one-page')
+  writeFileSync(join(dir, 'index.html'), '<!doctype html>\n<html><head><meta charset="utf-8"><title>p</title></head><body><script src="main.js"></script></body></html>')
+  writeFileSync(join(dir, 'main.js'), "setInterval(() => fetch('alive-' + innerWidth + '.txt').catch(() => {}), 100)\nMotionPad.ready()")
+  const lines = []
+  const served = await startGameServer({ source: folderSource(dir), manifest: () => Buffer.from('{}'), entry: 'index.html', log: (line) => lines.push(line) })
+  try {
+    await devicePasses(served, { pad: undefined, layoutIds: ['full'], outDir: temp('one-page-out'), keyboard: new Map([['full', { advanced: true, ids: [] }]]) })
+  } finally {
+    await served.close()
+  }
+  const widths = lines.map(l => /alive-(\d+)\.txt/.exec(l)?.[1]).filter(Boolean)
+  const order = widths.filter((w, i) => w !== widths[i - 1])
+  assert.deepEqual(order, ['1280', '915', '1024'], `the order the pages asked in: ${order.join(' ')}`)
 })
 
 test('a file name with capitals or spaces fails with its name and a kebab-case spelling', async () => {
