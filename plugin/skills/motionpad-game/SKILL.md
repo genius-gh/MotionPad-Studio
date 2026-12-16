@@ -18,7 +18,7 @@ Rules that hold for every step:
 
 ## First: are the tools, the skills and the project the same version?
 
-These skills are version 0.1.1. Before anything else, run `mpstudio doctor --skills-version 0.1.1` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.1.1`; over MCP, the `doctor` tool with `skillsVersion: "0.1.1"`). It compares, on this computer only, the tools, these skills and the project's kit, and says which one is behind:
+These skills are version 0.1.2. Before anything else, run `mpstudio doctor --skills-version 0.1.2` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.1.2`; over MCP, the `doctor` tool with `skillsVersion: "0.1.2"`). It compares, on this computer only, the tools, these skills and the project's kit, and says which one is behind:
 
 - `skills-version` or `project-kit` says the tools are older, or doctor refuses `--skills-version` (an unknown option) or the `skillsVersion` argument: the tools are older than these skills. Tell the person to update the tools (doctor's `next:` line: `npm install -g motionpad-studio@latest`, or the same `npm install -g` line they installed with from a release file) before you go on.
 - `skills-version` says the skills are older: tell the person how to update the plugin or the copied skills (its `next:` line), and that they should start a new session afterwards.

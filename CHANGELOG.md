@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version says what a project made with an earlier version should do. The version is the one in `package.json`; the plugin manifests and the entry skill carry the same number, and `mpstudio doctor` compares them with a project's.
 
+## [0.1.2] - 2026-12-16
+
+### What an older project should do
+
+No kit file changed. `mpstudio doctor <dir>` reports a project made with an earlier version as behind: run `mpstudio upgrade <dir>`, read the plan, and run it with `--apply`; it writes no kit file, refreshes the rules block and records 0.1.2 in `game.json`.
+
+### Changed
+
+- Releases are built by `.github/workflows/release.yml` when a GitHub release is published: it runs the checks and the fast tests, attaches `motionpad-studio.tgz` to the release and stages the same file on npm through trusted publishing, with provenance. A maintainer approves the staged version with 2FA before it can be installed (CONTRIBUTING.md, Releasing).
+
 ## [0.1.1] - 2026-12-16
 
 ### What an older project should do
