@@ -19,7 +19,7 @@
 
 **MotionPad Studio** is a toolkit for a coding agent (Claude Code, Codex) to make web games that are played with the feet on a 3x3 floor mat. You describe the game; the agent scaffolds it from a kit (plain WebGL, three.js or Godot 4), plays it in a headless browser, checks it against the rules a game app applies, and exports a signed `.mpsg` game package. A game reads the mat only through `window.MotionPad`; on your computer the keyboard stands in for the mat. When a step needs you (a scan with your phone, a passphrase) Studio opens a page in your browser and waits.
 
-The command and package names (`mpstudio`, `motionpad-studio`) are **provisional** and nothing is published yet. Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
+The command and package names (`mpstudio`, `motionpad-studio`) are **provisional**, and the package is not on the npm registry. Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
 
 ## Prompts for your agent
 
@@ -42,8 +42,6 @@ Never type a passphrase for me and do not upload anything.
 ```text
 This folder is a MotionPad floor-mat game. Run `mpstudio init .` to connect the rules, then read `mpstudio skill motionpad-game` and carry on.
 ```
-
-No release is published yet: until there is one, install from a clone (see [Install](#install)) and tell the agent to leave out step 2.
 
 **3. Finish and try it on a phone**
 
@@ -76,7 +74,7 @@ mpstudio doctor      # what this computer has and lacks
 mpstudio init .      # in a game folder: connects your agent to the skills (add --mcp for the MCP server)
 ```
 
-No release is published yet, so that line does not work today; until then install from a clone. A particular release is `releases/download/v<version>/motionpad-studio.tgz`. The package is not on the npm registry: install only from the full address above, never by the bare name, which could belong to someone else. Without a global install, run each command as `npx -y -p <the same address> mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
+A particular release is `releases/download/v<version>/motionpad-studio.tgz`. The package is not on the npm registry: install only from the full address above, never by the bare name, which could belong to someone else. Without a global install, run each command as `npx -y -p <the same address> mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
 
 From a clone (also the way to change Studio itself; you need Git):
 

@@ -19,7 +19,7 @@
 
 **MotionPad Studio** 是一套让编程智能体（Claude Code、Codex）制作网页游戏的工具，游戏用脚踩 3x3 地垫来玩。你描述想要的游戏；智能体用模板（纯 WebGL、three.js 或 Godot 4）创建项目，在无头浏览器里试玩，按游戏应用采用的规则检查，最后导出已签名的 `.mpsg` 游戏包。游戏只通过 `window.MotionPad` 读取地垫；在电脑上由键盘代替地垫。需要你出面的步骤（用手机扫码、输入口令），Studio 会在你的浏览器里打开一个页面并等你。
 
-命令与包名称（`mpstudio`、`motionpad-studio`）是**暂定**的，目前没有发布任何东西。Studio 没有账号，工具本身不收集任何数据，也不连接任何服务器（唯一的例外是你自己执行的 `npm install`：`create --kit webgl-3d` 会下载 three.js）。你到兼容的发布服务上传游戏包时，那个服务会收到游戏包和你的账号。
+命令与包名称（`mpstudio`、`motionpad-studio`）是**暂定**的，软件包也不在 npm 公共注册表上。Studio 没有账号，工具本身不收集任何数据，也不连接任何服务器（唯一的例外是你自己执行的 `npm install`：`create --kit webgl-3d` 会下载 three.js）。你到兼容的发布服务上传游戏包时，那个服务会收到游戏包和你的账号。
 
 ## 直接给 AI agent 的提示词
 
@@ -42,8 +42,6 @@
 ```text
 这个文件夹是 MotionPad 地垫游戏。执行 `mpstudio init .` 把规则接上，再读 `mpstudio skill motionpad-game` 接着做。
 ```
-
-目前还没有发布任何版本：在有之前，请从 clone 安装（见[安装](#安装)），并告诉智能体跳过第 2 步。
 
 **3. 完成并在手机上试玩**
 
@@ -76,7 +74,7 @@ mpstudio doctor      # 这台电脑有什么、缺什么
 mpstudio init .      # 在游戏文件夹里：把你的智能体接上技能（加 --mcp 接上 MCP 服务器）
 ```
 
-目前还没有发布任何版本，所以这一行现在还不能用；在那之前请从 clone 安装。指定版本的地址是 `releases/download/v<版本>/motionpad-studio.tgz`。软件包不在 npm 公共注册表上：只用上面的完整地址安装，绝不要只写包名，那个名字可能属于别人。不想全局安装的话，每个命令都写成 `npx -y -p <同一个地址> mpstudio <命令>`；因为每个命令都经过 npx，会比较慢（这时 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 写的服务器配置启动不了，所以不要加 `--mcp`）。
+指定版本的地址是 `releases/download/v<版本>/motionpad-studio.tgz`。软件包不在 npm 公共注册表上：只用上面的完整地址安装，绝不要只写包名，那个名字可能属于别人。不想全局安装的话，每个命令都写成 `npx -y -p <同一个地址> mpstudio <命令>`；因为每个命令都经过 npx，会比较慢（这时 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 写的服务器配置启动不了，所以不要加 `--mcp`）。
 
 从 clone 安装（也是修改 Studio 本身的方式；需要 Git）：
 
