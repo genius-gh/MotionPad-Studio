@@ -26,12 +26,12 @@ Every command is `mpstudio <name>` (installed as the README says; in Windows Pow
 | `mpstudio verify <file.mpsg> [--limits file.json] [--limit name=n]` | Read a package with the import rules and print `OK` or the rejection code. |
 | `mpstudio mcp` (also `mpstudio-mcp`) | The stdio MCP server, see [mcp.md](mcp.md). `mpstudio init --mcp` adds it to a game folder for Claude Code and Codex. |
 
-**Installing, and the prompts for an agent.** Each release carries the package as `motionpad-studio.tgz`, a file with a fixed name (the output of `npm pack`, renamed), so `npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` installs or upgrades to the latest release and `releases/download/v<version>/motionpad-studio.tgz` a particular one. No release is published yet, and the package is not on the npm registry: never install it by the bare name. Without a global install, `npx -y -p <that address> mpstudio <command>` runs one command (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`). A person starts with one of these prompts to their agent:
+**Installing, and the prompts for an agent.** The package is on the npm registry as `motionpad-studio`: `npm install -g motionpad-studio` installs it, and the same line or `npm install -g motionpad-studio@latest` upgrades it. Each GitHub release also carries the package as `motionpad-studio.tgz`, a file with a fixed name (the output of `npm pack`, renamed), for a computer that cannot reach the npm registry or to keep a particular file: `npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` installs the latest release and `releases/download/v<version>/motionpad-studio.tgz` a particular one. Without a global install, `npx -y -p motionpad-studio mpstudio <command>` runs one command (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`). A person starts with one of these prompts to their agent:
 
 ```text
 Install MotionPad Studio for me and start a floor-mat game.
 1. Check that Node.js is version 24 or newer. If it is not, tell me how to upgrade it; do not install it yourself.
-2. Ask me first, then run: npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+2. Ask me first, then run: npm install -g motionpad-studio
 3. Run `mpstudio doctor` (on Windows, `mpstudio.cmd doctor`) and tell me in plain words what this computer lacks.
 4. In this folder run `mpstudio init . --mcp`, then do what it prints next.
 5. Read the output of `mpstudio skill motionpad-game` and follow it. Make the game in a new folder inside this one: <your idea>. Ask me at most three questions, build a first playable version and open it for me.

@@ -19,7 +19,7 @@
 
 **MotionPad Studio** 是一套讓程式代理人（Claude Code、Codex）製作網頁遊戲的工具，遊戲用腳踩 3x3 地墊來玩。你說明想要的遊戲；代理人用範本（純 WebGL、three.js 或 Godot 4）建立專案，在無頭瀏覽器裡試玩，依遊戲 App 套用的規則檢查，最後匯出已簽章的 `.mpsg` 遊戲包。遊戲只透過 `window.MotionPad` 讀取地墊；在電腦上由鍵盤代替地墊。需要你出面的步驟（用手機掃描、輸入通行碼），Studio 會在你的瀏覽器開一個頁面並等你。
 
-指令與套件名稱（`mpstudio`、`motionpad-studio`）是**暫定**的，套件也不在 npm 的公開登錄上。Studio 沒有帳號，工具本身不收集任何資料，也不連任何伺服器（唯一的例外是你自己執行的 `npm install`：`create --kit webgl-3d` 會下載 three.js）。你到相容的發佈服務上傳遊戲包時，那個服務會收到遊戲包與你的帳號。
+Studio 沒有帳號，工具本身不收集任何資料，也不連任何伺服器（唯一的例外是你自己執行的 `npm install`：`create --kit webgl-3d` 會下載 three.js）。你到相容的發佈服務上傳遊戲包時，那個服務會收到遊戲包與你的帳號。
 
 ## 直接給 AI agent 的提示詞
 
@@ -30,7 +30,7 @@
 ```text
 幫我安裝 MotionPad Studio，並開始做一款地墊遊戲。
 1. 確認 Node.js 是 24 以上的版本。不夠的話告訴我怎麼升級，不要自己裝。
-2. 先問我，我同意後執行：npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+2. 先問我，我同意後執行：npm install -g motionpad-studio
 3. 執行 `mpstudio doctor`（Windows 上用 `mpstudio.cmd doctor`），用白話告訴我這台電腦缺什麼。
 4. 在這個資料夾執行 `mpstudio init . --mcp`，然後照它印出的下一步做。
 5. 讀 `mpstudio skill motionpad-game` 的輸出並照著做。在這個資料夾裡開一個新資料夾做遊戲：<你的點子，例如「兩個人比賽踩掉落下來的星星」>。最多問我三個問題，做出第一個能玩的版本，打開給我看。
@@ -66,15 +66,15 @@
 
 需要 Node.js 24 以上，以及 Google Chrome（或用 `MPSTUDIO_BROWSER` 指向 Chrome／Chromium 執行檔），供 `check`、`playtest` 與 `export` 使用。只有 Godot 遊戲才需要 Godot 4.7 與它的網頁匯出範本。
 
-每次發版都附上一個固定檔名的套件檔，所以一行就能安裝或升級到最新版，不需要 npm 帳號，也不需要 Git：
+套件在 npm 的公開登錄上，名稱是 `motionpad-studio`，所以一行就能安裝，不需要 npm 帳號，也不需要 Git：
 
 ```sh
-npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+npm install -g motionpad-studio
 mpstudio doctor      # 這台電腦有什麼、缺什麼
 mpstudio init .      # 在遊戲資料夾裡：把你的代理人接上技能（加 --mcp 接上 MCP 伺服器）
 ```
 
-指定版本的網址是 `releases/download/v<版本>/motionpad-studio.tgz`。套件不在 npm 的公開登錄上：只用上面的完整網址安裝，絕不要只打套件名稱，那個名稱可能屬於別人。不想全域安裝的話，每個指令都寫成 `npx -y -p <同一個網址> mpstudio <指令>`；因為每個指令都經過 npx，會比較慢（這時 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 寫的伺服器設定啟動不了，所以不要加 `--mcp`）。
+同一行也能升級到最新版（或用 `npm install -g motionpad-studio@latest`）。GitHub 上的每次發版也附上一個固定檔名的套件檔，給連不到 npm 登錄的電腦，或想留住某個特定檔案時用：`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` 安裝最新版，`releases/download/v<版本>/motionpad-studio.tgz` 是指定版本。不想全域安裝的話，每個指令都寫成 `npx -y -p motionpad-studio mpstudio <指令>`；因為每個指令都經過 npx，會比較慢（這時 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 寫的伺服器設定啟動不了，所以不要加 `--mcp`）。
 
 從 clone 安裝（也是要修改 Studio 本身的方式；需要 Git）：
 
@@ -98,7 +98,7 @@ codex plugin marketplace add genius-gh/MotionPad-Studio       # Codex
 codex plugin add motionpad-studio@motionpad-studio
 ```
 
-每次發版只調高一個版本號，就是 `package.json` 的那個，外掛的設定檔照抄它。Claude Code 只在這個號碼變了時更新外掛：執行 `claude plugin marketplace update motionpad-studio` 與 `claude plugin update motionpad-studio@motionpad-studio`，或在 `/plugin` 裡替這個市集打開自動更新（預設是關的）。Codex 執行 `codex plugin marketplace upgrade motionpad-studio`。工具的更新是再執行一次同一行 `npm install -g`；clone 則用 `git pull` 與 `npm ci`。遊戲專案用 `mpstudio upgrade <dir>` 更新：它先列出計畫，加上 `--apply` 才寫入，而且不會覆蓋你改過的檔案。`mpstudio doctor` 會說工具、技能、專案哪一層落後；[CHANGELOG.md](../CHANGELOG.md) 寫每版改了什麼、舊專案要怎麼改。
+每次發版只調高一個版本號，就是 `package.json` 的那個，外掛的設定檔照抄它。Claude Code 只在這個號碼變了時更新外掛：執行 `claude plugin marketplace update motionpad-studio` 與 `claude plugin update motionpad-studio@motionpad-studio`，或在 `/plugin` 裡替這個市集打開自動更新（預設是關的）。Codex 執行 `codex plugin marketplace upgrade motionpad-studio`。工具用 `npm install -g motionpad-studio@latest` 更新（從發版檔安裝的，再執行一次同一行 `npm install -g`）；clone 則用 `git pull` 與 `npm ci`。遊戲專案用 `mpstudio upgrade <dir>` 更新：它先列出計畫，加上 `--apply` 才寫入，而且不會覆蓋你改過的檔案。`mpstudio doctor` 會說工具、技能、專案哪一層落後；[CHANGELOG.md](../CHANGELOG.md) 寫每版改了什麼、舊專案要怎麼改。
 
 ## 快速開始
 

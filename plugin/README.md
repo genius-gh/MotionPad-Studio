@@ -17,7 +17,7 @@ The repository root is also a marketplace for both hosts: `.claude-plugin/market
 
 ## Install from the marketplace
 
-The plugin carries the skills and the MCP server entry, not the tools: install the tools first, from a clone (`npm ci` and `npm link`, below) or from npm when published on npm, so `mpstudio-mcp` is on your `PATH`.
+The plugin carries the skills and the MCP server entry, not the tools: install the tools first, from npm (`npm install -g motionpad-studio`) or from a clone (`npm ci` and `npm link`, below), so `mpstudio-mcp` is on your `PATH`.
 
 **Claude Code:**
 
@@ -41,11 +41,11 @@ One version number: `version` in the root `package.json`. `node plugin/sync-skil
 
 - Claude Code: `claude plugin marketplace update motionpad-studio`, then `claude plugin update motionpad-studio@motionpad-studio` (restart to apply). Background auto-update is off for a third-party marketplace until the person turns it on under **Marketplaces** in `/plugin`.
 - Codex: `codex plugin marketplace upgrade motionpad-studio` refreshes the marketplace copy.
-- The tools are updated where they were installed (`git pull` and `npm ci` in the clone). `mpstudio doctor` compares the tools, the skills and a project.
+- The tools are updated where they were installed: `npm install -g motionpad-studio@latest`, or `git pull` and `npm ci` in a clone. `mpstudio doctor` compares the tools, the skills and a project.
 
 ## Install from a clone (no marketplace)
 
-Nothing here is published. Do this once:
+To run the plugin from a clone, do this once:
 
 ```sh
 cd MotionPad-Studio

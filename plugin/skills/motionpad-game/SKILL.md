@@ -18,9 +18,9 @@ Rules that hold for every step:
 
 ## First: are the tools, the skills and the project the same version?
 
-These skills are version 0.1.0. Before anything else, run `mpstudio doctor --skills-version 0.1.0` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.1.0`; over MCP, the `doctor` tool with `skillsVersion: "0.1.0"`). It compares, on this computer only, the tools, these skills and the project's kit, and says which one is behind:
+These skills are version 0.1.1. Before anything else, run `mpstudio doctor --skills-version 0.1.1` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.1.1`; over MCP, the `doctor` tool with `skillsVersion: "0.1.1"`). It compares, on this computer only, the tools, these skills and the project's kit, and says which one is behind:
 
-- `skills-version` or `project-kit` says the tools are older, or doctor refuses `--skills-version` (an unknown option) or the `skillsVersion` argument: the tools are older than these skills. Tell the person to update the tools (doctor's `next:` line: the same `npm install -g` line they installed with) before you go on.
+- `skills-version` or `project-kit` says the tools are older, or doctor refuses `--skills-version` (an unknown option) or the `skillsVersion` argument: the tools are older than these skills. Tell the person to update the tools (doctor's `next:` line: `npm install -g motionpad-studio@latest`, or the same `npm install -g` line they installed with from a release file) before you go on.
 - `skills-version` says the skills are older: tell the person how to update the plugin or the copied skills (its `next:` line), and that they should start a new session afterwards.
 - `project-kit` says the project is older or has no kit record, or `project-rules` says its rules block is missing or older: offer `mpstudio upgrade <dir>` (it also refreshes the rules block). Run it without `--apply` first, show the person the plan (what would be updated, what would be added, and every conflict with its diff), and run it with `--apply` only when they agree. A conflict is a file the person or you changed: it is never overwritten; merge the kit's change by hand only if the person wants it. Then read the release notes (`CHANGELOG.md` in the Studio repository) for what else an older project should change.
 

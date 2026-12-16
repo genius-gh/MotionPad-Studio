@@ -30,7 +30,7 @@ import { buildAndCheck, buildAndPlaytest, installKitLibraries, startPreview } fr
 import { readPackage } from '../core/zip-read.js'
 import { checkerInfo } from '../core/check.js'
 import { errorResult, explainError, findingLines, machineResult, makeFinding, relativeInProject, SCHEMA_VERSION, StudioError } from '../core/findings.js'
-import { doctorLines, RELEASE_URL, runDoctor } from '../core/doctor.js'
+import { doctorLines, NPM_PACKAGE, runDoctor } from '../core/doctor.js'
 import { historyLines, historyReport } from '../core/history.js'
 import { listingLines, listingReport } from '../core/listing.js'
 import { tagLines, tagReport } from '../core/tags.js'
@@ -197,7 +197,7 @@ async function cmdCreate(dir, values) {
   const then = process.platform === 'win32' ? ', then ' : ' && '
   say(`next: cd ${dir}${then}${cmd} preview .   (or: ${cmd} build .${then}${cmd} check .)`)
   say('agents: the rules block in AGENTS.md (and CLAUDE.md, which imports it) tells yours to start with `mpstudio skill motionpad-game`')
-  if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${RELEASE_URL}\`, or put \`npx -y -p ${RELEASE_URL}\` before each command`)
+  if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${NPM_PACKAGE}\`, or put \`npx -y -p ${NPM_PACKAGE}\` before each command`)
   return 0
 }
 

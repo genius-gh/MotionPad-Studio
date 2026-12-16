@@ -1,8 +1,21 @@
 # Changelog
 
-All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version says what a project made with an earlier version should do. The version is the one in `package.json`; the plugin manifests and the entry skill carry the same number, and `mpstudio doctor` compares them with a project's. Nothing has been released yet; the package name and the command name are provisional.
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version says what a project made with an earlier version should do. The version is the one in `package.json`; the plugin manifests and the entry skill carry the same number, and `mpstudio doctor` compares them with a project's.
 
-## [0.1.0] - not released yet
+## [0.1.1] - 2026-12-16
+
+### What an older project should do
+
+No kit file changed. `mpstudio doctor <dir>` reports a project made with 0.1.0 as behind (`project-kit`, and `project-rules` because the rules block names the version): run `mpstudio upgrade <dir>`, read the plan, and run it with `--apply`; it writes no kit file, refreshes the rules block and records 0.1.1 in `game.json`.
+
+### Changed
+
+- The package is published on the npm registry as `motionpad-studio`: `npm install -g motionpad-studio` installs it and `npm install -g motionpad-studio@latest` upgrades it. The release file on GitHub (`motionpad-studio.tgz`) stays as the other way, for a computer without the npm registry or a particular file. The package and command names are no longer provisional.
+- `package.json` names the repository, the home page, the issue tracker and keywords, and publishes with public access; it is no longer marked private.
+- The install docs, the agent prompt in the READMEs and `docs/commands.md`, the entry skill, the plugin README, the hint `create` prints when `mpstudio` is not on the PATH, and `doctor`'s update hint name the npm install first; `npx -y -p motionpad-studio mpstudio <command>` runs one command without a global install.
+- The READMEs no longer say that nothing is published.
+
+## [0.1.0] - 2026-12-16
 
 ### What an older project should do
 

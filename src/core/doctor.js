@@ -31,8 +31,8 @@ export function compareVersions(a, b) {
   return x[4] < y[4] ? -1 : 1
 }
 
-export const RELEASE_URL = 'https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz'
-const UPDATE_TOOLS = `Update the tools: run \`npm install -g ${RELEASE_URL}\` again (in a clone of the Studio repository: \`git pull\` and \`npm ci\`).`
+export const NPM_PACKAGE = 'motionpad-studio'
+const UPDATE_TOOLS = `Update the tools: run \`npm install -g ${NPM_PACKAGE}@latest\` (installed from a release file: run the same \`npm install -g\` line again; in a clone of the Studio repository: \`git pull\` and \`npm ci\`).`
 const UPDATE_SKILLS = 'Update the skills: Claude Code `claude plugin marketplace update motionpad-studio` then `claude plugin update motionpad-studio@motionpad-studio` and restart; Codex `codex plugin marketplace upgrade motionpad-studio`; skills read with `mpstudio skill` always match the tools, so updating the tools updates them.'
 const SHOWN_VERSION = /^[0-9A-Za-z.+-]{1,40}$/
 const shown = (v) => (SHOWN_VERSION.test(String(v)) ? String(v) : '(unreadable)')

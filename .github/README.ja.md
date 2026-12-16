@@ -19,7 +19,7 @@
 
 **MotionPad Studio** は、コーディングエージェント（Claude Code、Codex）が、3x3 のフロアマットを足で踏んで遊ぶウェブゲームを作るためのツールキットです。作りたいゲームを伝えると、エージェントがテンプレート（素の WebGL、three.js、Godot 4）からプロジェクトを作り、ヘッドレスブラウザで試遊し、ゲームアプリが適用するルールで検査し、署名済みの `.mpsg` ゲームパッケージを書き出します。ゲームはマットを `window.MotionPad` からしか読みません。パソコンではキーボードがマットの代わりになります。あなたの出番が必要な手順（スマートフォンでのスキャン、パスフレーズの入力）では、Studio がブラウザにページを開いて待ちます。
 
-コマンド名とパッケージ名（`mpstudio`、`motionpad-studio`）は**仮の名前**で、パッケージは npm の公開レジストリにはありません。Studio にはアカウントがなく、ツール自体は何も収集せず、サーバーにも接続しません（唯一の例外は、あなた自身が実行する `npm install` です。`create --kit webgl-3d` は three.js を取得します）。対応する公開サービスにパッケージをアップロードすると、そのサービスはパッケージとあなたのアカウントを受け取ります。
+Studio にはアカウントがなく、ツール自体は何も収集せず、サーバーにも接続しません（唯一の例外は、あなた自身が実行する `npm install` です。`create --kit webgl-3d` は three.js を取得します）。対応する公開サービスにパッケージをアップロードすると、そのサービスはパッケージとあなたのアカウントを受け取ります。
 
 ## エージェントにそのまま渡すプロンプト
 
@@ -30,7 +30,7 @@
 ```text
 MotionPad Studio をインストールして、フロアマットのゲームを作り始めてください。
 1. Node.js が 24 以上か確認してください。足りなければ更新の方法を教えてください。自分ではインストールしないでください。
-2. 先に私に確認してから、次を実行してください：npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+2. 先に私に確認してから、次を実行してください：npm install -g motionpad-studio
 3. `mpstudio doctor`（Windows では `mpstudio.cmd doctor`）を実行し、このコンピューターに足りないものをわかりやすい言葉で教えてください。
 4. このフォルダーで `mpstudio init . --mcp` を実行し、表示された次の手順に従ってください。
 5. `mpstudio skill motionpad-game` の出力を読んで、それに従ってください。このフォルダーの中に新しいフォルダーを作ってゲームを作ってください：<あなたのアイデア。例：「二人で落ちてくる星を踏む速さを競う」>。質問は三つまでにして、最初に遊べる版を作り、開いて見せてください。
@@ -66,15 +66,15 @@ MotionPad Studio をインストールして、フロアマットのゲームを
 
 Node.js 24 以上と、`check`、`playtest`、`export` のための Google Chrome（または Chrome／Chromium の実行ファイルを指す `MPSTUDIO_BROWSER`）が必要です。Godot 4.7 とそのウェブ書き出しテンプレートは Godot のゲームにだけ必要です。
 
-リリースごとに、パッケージが決まった名前の一つのファイルとして付くので、一行で最新のリリースをインストールまたは更新できます。npm のアカウントも Git もいりません。
+パッケージは npm の公開レジストリに `motionpad-studio` として載っているので、一行でインストールできます。npm のアカウントも Git もいりません。
 
 ```sh
-npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+npm install -g motionpad-studio
 mpstudio doctor      # このコンピューターにあるもの、足りないもの
 mpstudio init .      # ゲームのフォルダーで：エージェントをスキルにつなぐ（--mcp で MCP サーバーも）
 ```
 
-特定のリリースは `releases/download/v<版>/motionpad-studio.tgz` です。パッケージは npm の公開レジストリにはありません。上の完全なアドレスからだけインストールし、パッケージ名だけでは決してインストールしないでください。その名前は他の誰かのものかもしれません。グローバルにインストールしない場合は、各コマンドを `npx -y -p <同じアドレス> mpstudio <コマンド>` として実行します。毎回 npx を通るので遅くなります（このとき `mpstudio-mcp` は PATH になく、`init --mcp` が書くサーバー設定は起動しないので、`--mcp` は付けないでください）。
+同じ行で最新版に更新できます（または `npm install -g motionpad-studio@latest`）。GitHub の各リリースにも、パッケージが決まった名前の一つのファイルとして付いています。npm のレジストリに届かないコンピューターや、特定のファイルを使い続けたいときのためです。`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` は最新のリリースを、`releases/download/v<版>/motionpad-studio.tgz` は特定のリリースをインストールします。グローバルにインストールしない場合は、各コマンドを `npx -y -p motionpad-studio mpstudio <コマンド>` として実行します。毎回 npx を通るので遅くなります（このとき `mpstudio-mcp` は PATH になく、`init --mcp` が書くサーバー設定は起動しないので、`--mcp` は付けないでください）。
 
 clone から（Studio 自体を変更する方法でもあります。Git が必要です）：
 
@@ -98,7 +98,7 @@ codex plugin marketplace add genius-gh/MotionPad-Studio       # Codex
 codex plugin add motionpad-studio@motionpad-studio
 ```
 
-リリースごとに上げる版番号は一つ、`package.json` のもので、プラグインのマニフェストはそれを写します。Claude Code はこの番号が変わったときだけプラグインを更新します。`claude plugin marketplace update motionpad-studio` と `claude plugin update motionpad-studio@motionpad-studio` を実行するか、`/plugin` でこのマーケットプレイスの自動更新をオンにします（既定ではオフ）。Codex では `codex plugin marketplace upgrade motionpad-studio` を実行します。ツールは同じ `npm install -g` の行をもう一度実行して更新します。clone では `git pull` と `npm ci` です。ゲームのプロジェクトは `mpstudio upgrade <dir>` で更新します。まず計画を表示し、`--apply` を付けたときだけ書き込み、あなたが変えたファイルは上書きしません。`mpstudio doctor` はツール、スキル、プロジェクトのどれが遅れているかを示し、[CHANGELOG.md](../CHANGELOG.md) には各版の変更と古いプロジェクトですることがあります。
+リリースごとに上げる版番号は一つ、`package.json` のもので、プラグインのマニフェストはそれを写します。Claude Code はこの番号が変わったときだけプラグインを更新します。`claude plugin marketplace update motionpad-studio` と `claude plugin update motionpad-studio@motionpad-studio` を実行するか、`/plugin` でこのマーケットプレイスの自動更新をオンにします（既定ではオフ）。Codex では `codex plugin marketplace upgrade motionpad-studio` を実行します。ツールは `npm install -g motionpad-studio@latest` で更新します（リリースのファイルからインストールした場合は、同じ `npm install -g` の行をもう一度実行します）。clone では `git pull` と `npm ci` です。ゲームのプロジェクトは `mpstudio upgrade <dir>` で更新します。まず計画を表示し、`--apply` を付けたときだけ書き込み、あなたが変えたファイルは上書きしません。`mpstudio doctor` はツール、スキル、プロジェクトのどれが遅れているかを示し、[CHANGELOG.md](../CHANGELOG.md) には各版の変更と古いプロジェクトですることがあります。
 
 ## クイックスタート
 

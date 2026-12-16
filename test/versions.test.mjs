@@ -60,7 +60,7 @@ test('doctor compares the project\'s kit record and points at upgrade, plan firs
   }
   const ahead = itemOf(await doctor({ projectDir: await project('999.0.0') }), 'project-kit')
   assert.match(ahead.message, /newer than these tools/)
-  assert.match(ahead.next, /Update the tools/)
+  assert.match(ahead.next, /Update the tools: run `npm install -g motionpad-studio@latest`/)
   assert.equal(itemOf(await doctor({ projectDir: temp('versions-empty') }), 'project-kit').status, 'warn')
 })
 

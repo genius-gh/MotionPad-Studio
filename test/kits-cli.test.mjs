@@ -42,7 +42,7 @@ test('create prints next steps with the command name, never a path or npm link, 
   assert.equal(a.status, 0, a.stderr)
   const line = a.stdout.split('\n').find((l) => l.startsWith('next:'))
   assert.match(line, NEXT)
-  assert.match(a.stdout, /not on your PATH/)
+  assert.match(a.stdout, /not on your PATH: install it with `npm install -g motionpad-studio`, or put `npx -y -p motionpad-studio` before each command/)
   assert.ok(!a.stdout.includes(root), 'no Studio path printed')
   assert.doesNotMatch(a.stdout, /npm link|clone/)
 

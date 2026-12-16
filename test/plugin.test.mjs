@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { skillsDifferences, versionDifferences } from '../plugin/sync-skills.mjs'
+import { NPM_PACKAGE } from '../src/core/doctor.js'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const PLUGIN = join(ROOT, 'plugin')
@@ -29,6 +30,22 @@ test('both manifests parse, share name and version with the package, and point a
   }
   // Claude Code finds skills/ and .mcp.json at the plugin root by default.
   assert.ok(existsSync(join(PLUGIN, 'skills')) && existsSync(join(PLUGIN, '.mcp.json')))
+})
+
+test('package.json can be published to the npm registry under the name the install hints print', () => {
+  assert.equal(pkg.name, NPM_PACKAGE)
+  assert.ok(!('private' in pkg), 'private would make npm refuse to publish')
+  assert.equal(pkg.publishConfig?.access, 'public')
+  assert.equal(pkg.repository?.type, 'git')
+  assert.equal(pkg.repository?.url, 'git+https://github.com/genius-gh/MotionPad-Studio.git')
+  assert.match(pkg.homepage, /^https:\/\/github\.com\/genius-gh\/MotionPad-Studio(#|$)/)
+  assert.match(pkg.bugs?.url ?? '', /^https:\/\/github\.com\/genius-gh\/MotionPad-Studio\/issues$/)
+  assert.ok(pkg.description.length > 20 && Array.isArray(pkg.keywords) && pkg.keywords.length > 0)
+  assert.ok(pkg.files.includes('npm-shrinkwrap.json'))
+  const shrinkwrap = json(join(ROOT, 'npm-shrinkwrap.json'))
+  assert.equal(shrinkwrap.version, pkg.version)
+  assert.equal(shrinkwrap.packages[''].version, pkg.version)
+  for (const host of ['.claude-plugin', '.codex-plugin']) assert.equal(json(join(PLUGIN, host, 'plugin.json')).version, pkg.version, host)
 })
 
 test('.mcp.json starts the server this package ships', () => {

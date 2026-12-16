@@ -19,7 +19,7 @@
 
 **MotionPad Studio** is a toolkit for a coding agent (Claude Code, Codex) to make web games that are played with the feet on a 3x3 floor mat. You describe the game; the agent scaffolds it from a kit (plain WebGL, three.js or Godot 4), plays it in a headless browser, checks it against the rules a game app applies, and exports a signed `.mpsg` game package. A game reads the mat only through `window.MotionPad`; on your computer the keyboard stands in for the mat. When a step needs you (a scan with your phone, a passphrase) Studio opens a page in your browser and waits.
 
-The command and package names (`mpstudio`, `motionpad-studio`) are **provisional**, and the package is not on the npm registry. Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
+Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
 
 ## Prompts for your agent
 
@@ -30,7 +30,7 @@ Paste these to your coding agent (Claude Code, Codex or any agent that can run c
 ```text
 Install MotionPad Studio for me and start a floor-mat game.
 1. Check that Node.js is version 24 or newer. If it is not, tell me how to upgrade it; do not install it yourself.
-2. Ask me first, then run: npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+2. Ask me first, then run: npm install -g motionpad-studio
 3. Run `mpstudio doctor` (on Windows, `mpstudio.cmd doctor`) and tell me in plain words what this computer lacks.
 4. In this folder run `mpstudio init . --mcp`, then do what it prints next.
 5. Read the output of `mpstudio skill motionpad-game` and follow it. Make the game in a new folder inside this one: <your idea, for example "two players race to stomp the falling stars">. Ask me at most three questions, build a first playable version and open it for me.
@@ -66,15 +66,15 @@ Along the way, say what you want in your own words. Some examples and what they 
 
 You need Node.js 24 or newer and Google Chrome (or `MPSTUDIO_BROWSER` pointing at a Chrome or Chromium executable) for `check`, `playtest` and `export`. Godot 4.7 and its web export templates are needed only for Godot games.
 
-Each release carries the package as one file with a fixed name, so one line installs or upgrades to the latest release, with no npm account and no Git:
+The package is on the npm registry as `motionpad-studio`, so one line installs it, with no npm account and no Git:
 
 ```sh
-npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz
+npm install -g motionpad-studio
 mpstudio doctor      # what this computer has and lacks
 mpstudio init .      # in a game folder: connects your agent to the skills (add --mcp for the MCP server)
 ```
 
-A particular release is `releases/download/v<version>/motionpad-studio.tgz`. The package is not on the npm registry: install only from the full address above, never by the bare name, which could belong to someone else. Without a global install, run each command as `npx -y -p <the same address> mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
+The same line upgrades to the latest version (or `npm install -g motionpad-studio@latest`). Each release on GitHub also carries the package as one file with a fixed name, for a computer that cannot reach the npm registry or to keep a particular file: `npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` installs the latest release, and `releases/download/v<version>/motionpad-studio.tgz` a particular one. Without a global install, run each command as `npx -y -p motionpad-studio mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
 
 From a clone (also the way to change Studio itself; you need Git):
 
@@ -98,7 +98,7 @@ codex plugin marketplace add genius-gh/MotionPad-Studio       # Codex
 codex plugin add motionpad-studio@motionpad-studio
 ```
 
-Each release raises one version number, the one in `package.json`, which the plugin manifests copy. Claude Code updates the plugin only when that number changes: run `claude plugin marketplace update motionpad-studio` and `claude plugin update motionpad-studio@motionpad-studio`, or turn on auto-update for the marketplace under `/plugin` (it is off by default). In Codex run `codex plugin marketplace upgrade motionpad-studio`. Update the tools by running the same `npm install -g` line again, or in a clone with `git pull` and `npm ci`. A game project is updated with `mpstudio upgrade <dir>`: it prints a plan, writes with `--apply`, and never overwrites a file you changed. `mpstudio doctor` says which of the tools, the skills and the project is behind, and [CHANGELOG.md](CHANGELOG.md) says what changed and what an older project should do.
+Each release raises one version number, the one in `package.json`, which the plugin manifests copy. Claude Code updates the plugin only when that number changes: run `claude plugin marketplace update motionpad-studio` and `claude plugin update motionpad-studio@motionpad-studio`, or turn on auto-update for the marketplace under `/plugin` (it is off by default). In Codex run `codex plugin marketplace upgrade motionpad-studio`. Update the tools with `npm install -g motionpad-studio@latest` (from a release file: the same `npm install -g` line again), or in a clone with `git pull` and `npm ci`. A game project is updated with `mpstudio upgrade <dir>`: it prints a plan, writes with `--apply`, and never overwrites a file you changed. `mpstudio doctor` says which of the tools, the skills and the project is behind, and [CHANGELOG.md](CHANGELOG.md) says what changed and what an older project should do.
 
 ## Quickstart
 

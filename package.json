@@ -1,10 +1,29 @@
 {
   "name": "motionpad-studio",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.1.1",
   "description": "Toolkit for building floor-mat web games with a coding agent and exporting them as signed game packages",
   "type": "module",
+  "keywords": [
+    "motionpad",
+    "floor-mat",
+    "web-games",
+    "game-development",
+    "coding-agent",
+    "mcp",
+    "claude-code",
+    "codex",
+    "webgl",
+    "godot"
+  ],
   "license": "Apache-2.0",
+  "homepage": "https://github.com/genius-gh/MotionPad-Studio#readme",
+  "bugs": {
+    "url": "https://github.com/genius-gh/MotionPad-Studio/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genius-gh/MotionPad-Studio.git"
+  },
   "engines": { "node": ">=24" },
   "files": [
     "src/",
@@ -30,6 +49,9 @@
     "test:fast": "node test/run-tier.mjs fast",
     "check:public": "python3 tools/check-public.py",
     "pack:release": "node tools/release-pack.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
