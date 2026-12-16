@@ -57,9 +57,10 @@ By contributing you agree that your contribution is licensed under the Apache Li
 
 1. Raise the version in `package.json` (`npm version <x.y.z> --no-git-tag-version`), run `node plugin/sync-skills.mjs` so the plugin manifests follow, and give the `CHANGELOG.md` entry its date. Merge that to `main`.
 2. Publish a GitHub release whose tag is `v<x.y.z>`, with no file attached.
-3. `.github/workflows/release.yml` checks that the tag matches `package.json`, runs the public-content check and the fast tests, attaches `motionpad-studio.tgz` to the release and publishes the same file to npm with provenance. npm accepts it through trusted publishing: the package's settings on npmjs.com name this repository, `release.yml` and the `npm` environment, and no npm token is stored anywhere.
+3. `.github/workflows/release.yml` checks that the tag matches `package.json`, runs the public-content check and the fast tests, attaches `motionpad-studio.tgz` to the release and stages the same file on npm with provenance. npm accepts it through trusted publishing: the package's settings on npmjs.com name this repository, `release.yml` and the `npm` environment, and no npm token is stored anywhere. The trusted publisher may only stage.
+4. A maintainer approves the staged version with 2FA on npmjs.com (or `npm stage approve`). Only then can anyone install it.
 
-A failed run publishes nothing to npm; fix the cause, delete the release and its tag, and publish it again.
+A failed run stages nothing; fix the cause, delete the release and its tag, and publish it again.
 
 ## Pull requests
 
