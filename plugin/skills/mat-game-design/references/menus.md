@@ -36,7 +36,7 @@ The rule looks at the captain's seat only, not at the layout's name, so custom l
 
 - The focused option has a clear frame and, when the marker is shown (two or more seated players), a **crown and the captain's seat number** in the captain's player colour and shape. The number, colour and shape come from the **mat group** the player stands on (`MotionPad.players[i].group`, falling back to `player` on a host that sends none), not from the order people arrived in: a lone player on the second group is `player 0, group 1` and is drawn as seat 2. The number is always printed: colour alone never says who is who.
 - A row of seat badges (number, crown on the captain's) when the marker is shown; a badge hops when that player steps; touching a badge makes that seat captain (a hand change).
-- A **fixed hint bar at the bottom**, in the same place in every screen, written from the captain's scheme so it is always true. It shows which tile does what without a cell number (`SKILL.md`, "Telling a player which tile to step"). The module generates the entries (English, Traditional Chinese, Simplified Chinese and Japanese); do not hand-write them. `hintItems` gives one entry per part, `{ key, glyph, word, text }`: `glyph` is the captain's own tiles with the one to step lit (`tileGlyph`; null for a custom layout's names, which are shown as words), `word` follows the glyph, and `text` says the same in words alone. The kits draw each entry as its glyph then its word, and put `hint` (the entries' `text` joined) in the bar's `aria-label`. The words (English):
+- A **fixed hint bar at the bottom**, in the same place in every screen, written from the captain's scheme so it is always true. It shows which tile does what without a cell number (`SKILL.md`, "Telling a player which tile to step"). The module generates the entries (English, Traditional Chinese, Simplified Chinese and Japanese); do not hand-write them. `hintItems` gives one entry per part, `{ key, glyph, word, text }`: `glyph` is the captain's own tiles with the one to step lit (`tileGlyph`; for a custom layout's names it is null and the name is shown as a word, unless the game gives the module the seats its `pad-setup.json` lays out: then it is those tiles as laid out, turned, see "Tile pictures of a custom layout"), `word` follows the glyph, and `text` says the same in words alone. The kits draw each entry as its glyph then its word, and put `hint` (the entries' `text` joined) in the bar's `aria-label`. The words (English):
 
   | Scheme | `hint` (English) |
   |---|---|
@@ -113,12 +113,98 @@ _act(menu.tick(delta * 1000.0))
 _act(menu.pointer("short")); _act(menu.set_captain(1)); menu.set_page([...], "choose")
 ```
 
+### Tile pictures of a custom layout
+
+A game with a `pad-setup.json` (`layouts.md`, "Set-up steps for a custom layout") can have the hint bar draw a custom layout's seats as players laid them out: `setupSeats(file, layoutId, MotionPad.players, table)` (GDScript `MatMenu.setup_seats(file, layout_id, MP.groups_by_player(), table)`) reads the file's last step for each seated player, and the menu's `setup` takes the result. `tileGlyph(names, key, seat)` (`tile_glyph`) then draws the captain's tiles where they lie, turned by the piece's angle (the glyph carries `turn`; the kits' hint bars draw it). Without a seat, or with one the file cannot place, the picture is the preset's or null, as before.
+
+`table` is the layout as `game.json` declares it, one `{ position name: cell }` per group: copy it from `game.json`. `MotionPad.players[p].cells` lists a player's cells without their names, and in an order of the runtime's own (a name that looks like a number comes first), so the names come from the table, never from that list. The same table gives the menu its seats. `setupSeat(file, layoutId, group, cells)` (`setup_seat`) does it for one group.
+
+The kits do not read the file: the game does, and only a game whose `game.json` names it (`"padSetup": "pad-setup.json"`), because anywhere else the request is a 404, which `check` reports. The package has the file at the top, next to the entry page.
+
+```js
+import { createMenu, pickLang, presetSeats, seatGroups, setupSeats } from './menu.js'
+
+// The custom layouts as game.json declares them: one { position name: cell } per group.
+const CUSTOM = {
+  diag2: [
+    { 'up-left': 1, 'up-right': 3, 'down-left': 7, 'down-right': 9 },
+    { 'up-left': 4, 'up-right': 2, 'down-left': 8, 'down-right': 6 },
+  ],
+}
+
+// game.json names pad-setup.json ("padSetup"), so the package has it next to the entry page.
+async function readPadSetup() {
+  try {
+    const res = await fetch('pad-setup.json')
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}
+
+const MP = window.MotionPad
+const groups = seatGroups(MP.players)
+const table = CUSTOM[MP.layout]
+const seats = table ? groups.map((g) => Object.keys(table[g])) : presetSeats(MP.layout, MP.players)
+const file = table ? await readPadSetup() : null
+const setup = file ? setupSeats(file, MP.layout, MP.players, table) : []
+const menu = createMenu({ seats, groups, options: ['normal', 'short'], lang: pickLang(MP.language ?? navigator.language), setup })
+```
+
+In Godot the web export reads the file through the page, and the pictures follow once it arrives (in `board.gd`, next to `_menu`):
+
+```gdscript
+## The custom layouts as game.json declares them: one { position name: cell } per group.
+const CUSTOM := {
+	"diag2": [
+		{ "up-left": 1, "up-right": 3, "down-left": 7, "down-right": 9 },
+		{ "up-left": 4, "up-right": 2, "down-left": 8, "down-right": 6 },
+	],
+}
+# JavaScriptBridge frees a callback as soon as GDScript stops referencing it.
+var _fetch_callbacks: Array[JavaScriptObject] = []
+
+# In _ready(), in place of the kit's two lines that make _menu:
+	var table: Array = CUSTOM.get(MP.layout_id(), [])
+	var seats := MatMenu.preset_seats(MP.layout_id(), MP.seated_players(), MP.groups_by_player())
+	if not table.is_empty():
+		seats = []
+		for group in MP.groups_by_player():
+			seats.append(table[group].keys())
+	_menu = MatMenu.new(seats, PAGES["title"]["options"])
+	_menu.groups = MP.groups_by_player()
+	if not table.is_empty():
+		_read_pad_setup()
+
+
+## game.json names pad-setup.json ("padSetup"), so the package has it next to the page.
+func _read_pad_setup() -> void:
+	if not OS.has_feature("web"):
+		return
+	var on_text := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		var file: Variant = JSON.parse_string(str(args[0]))
+		if file is Dictionary:
+			_use_pad_setup(file))
+	var on_response := JavaScriptBridge.create_callback(func(args: Array) -> void:
+		if args[0].ok:
+			args[0].text().then(on_text))
+	_fetch_callbacks.append_array([on_text, on_response])
+	JavaScriptBridge.get_interface("window").fetch("pad-setup.json").then(on_response)
+
+
+func _use_pad_setup(file: Dictionary) -> void:
+	_menu.setup = MatMenu.setup_seats(file, MP.layout_id(), MP.groups_by_player(), CUSTOM[MP.layout_id()])
+	queue_redraw()
+```
+
+Off the web (the editor, the rule tests) there is no page to read from, so the pictures stay the presets' there. `mpstudio playtest` and `check` serve the project's `pad-setup.json` where the package has it, so a screenshot of a menu shows the turned tiles.
+
 **Events** (dictionaries with a `type`): `move` (`dir` -1 or 1, `focus`), `confirm` (`id`), `back`, `leave`, `wave` (`player`), `ready` (`player`), `allReady` (`players`, `forced`), `captain` (`player`, `changed`).
 
 **State** to draw from: `captain`, `focus` (option id), `scheme` (`dpad`, `three`, `pair`, `tap`), `holdProgress`, `hint`, `hintItems`, `showMarker`, `changed`, `idleHint` (with `idleText`), `ticks`, `seated`, `options`. In GDScript these are properties or methods with snake_case names (`hold_progress()`, `show_marker()`, `hint_items()`).
 
 - The claiming step (the first step of a player when nobody leads yet) only makes them captain; they step again to act. With one seated player there is nothing to claim.
 - When the host exposes the captain, pass it as `captain` and call `setCaptain` on a change; it wins over the first stepper.
-- Position names must be the ones the layout declares (`layouts.md`). A custom layout has no preset: write the table from `game.json`.
+- Position names must be the ones the layout declares (`layouts.md`). A custom layout has no preset: write the table from `game.json`, and with a `pad-setup.json` give the module `setup` too (below).
 - Test your own screens with the same pattern as the module's tests: feed scripted steps and `tick`, assert the events.
 - Languages: Declare the languages your game's text is in as `languages` in `game.json` (BCP 47 tags, for example `["en"]` or `["zh-Hant", "en"]`). English is recommended so more players can read the game, but a game need not be multilingual: one language is fine, and `check` only warns. When the host gives `MotionPad.language` (proposed, not yet in the runtime), show the text in that language if the game has it; otherwise fall back to the game's own default language. `pickLang(tag)` (GDScript `MatMenu.pick_lang(tag)`) turns a tag into the menu's words (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO` give Traditional Chinese, other Chinese gives Simplified, `ja` Japanese, anything else English). Use the menu language only if the game's own text and font have it too. In Godot the kit's default font has no Chinese or Japanese glyphs, so the starter stays English until the game bundles a font that has them.

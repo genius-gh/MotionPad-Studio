@@ -195,21 +195,32 @@ function additive(fragmentShader, uniforms, vertexShader = TOP_VERT) {
   })
 }
 
-function labelTexture(text, color, size = 96, y = 132) {
+function labelTexture() {
   const c = document.createElement('canvas')
   c.width = 256
   c.height = 256
+  const t = new CanvasTexture(c)
+  t.colorSpace = SRGBColorSpace
+  return t
+}
+
+const LABEL_MAX_PX = 228
+
+/** Writes `text` into a label texture, shrunk to fit the tile when a language's word is long. */
+function drawLabel(texture, text, color, font, size, y) {
+  const c = texture.image
   const g = c.getContext('2d')
-  g.font = `900 ${size}px "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif`
+  g.clearRect(0, 0, c.width, c.height)
+  g.font = `900 ${size}px ${font}`
+  const width = g.measureText(text).width
+  if (width > LABEL_MAX_PX) g.font = `900 ${Math.floor(size * LABEL_MAX_PX / width)}px ${font}`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.shadowColor = color
   g.shadowBlur = 18
   g.fillStyle = '#ffffff'
   g.fillText(text, 128, y)
-  const t = new CanvasTexture(c)
-  t.colorSpace = SRGBColorSpace
-  return t
+  texture.needsUpdate = true
 }
 
 // Camera framing per screen: zoom backs the camera away, lookY moves the grid down the screen to
@@ -251,6 +262,7 @@ export class Stage {
     this.pulse = 0
     this.time = 0
     this.mode = 'title'
+    this.calm = false
     this.tmpColor = new Color()
 
     this.scene.add(new HemisphereLight(0x8fd8ff, 0x2a0b40, 0.9))
@@ -287,8 +299,9 @@ export class Stage {
     glowGeo.rotateX(-Math.PI / 2)
     const beamGeo = new CylinderGeometry(TILE * 0.36, TILE * 0.46, 3.2, 28, 1, true)
     beamGeo.translate(0, 1.6, 0)
-    const blank = labelTexture('', '#000')
-    this.labels = { 1: labelTexture('離開', '#ff8a3d'), 5: labelTexture('原位', '#6f8cff', 58, 196) }
+    const blank = labelTexture()
+    // The leave tile (results) and the rest square; their words come from setLabels.
+    this.labels = { 1: labelTexture(), 5: labelTexture() }
 
     this.tiles = []
     this.grid = new Group()
@@ -444,23 +457,36 @@ export class Stage {
     return out
   }
 
+  /** The words on the leave tile and the rest square, in the font of the language shown. */
+  setLabels(leave, home, font) {
+    drawLabel(this.labels[1], leave, '#ff8a3d', font, 96, 132)
+    drawLabel(this.labels[5], home, '#6f8cff', font, 58, 196)
+  }
+
+  /**
+   * Calm hits (the system's reduced-motion setting): no camera shake, softer tile flashes, no
+   * light beam and about a third of the sparks.
+   */
+  setCalm(calm) { this.calm = calm }
+
   /** The rank reveal: a shock wave and a burst from every outer tile. */
   celebrate(color) {
+    const sparks = this.calm ? 5 : 14
     for (const t of this.tiles) {
       if (t.home) continue
-      t.flash = 1
+      t.flash = this.calm ? 0.5 : 1
       t.topU.uFlashColor.value.copy(color)
       t.vy -= 3
       const x = t.group.position.x
       const z = t.group.position.z
       this.spawnShock(x, z, color, 1.6, 0.7)
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < sparks; i++) {
         const a = Math.random() * Math.PI * 2
         const sp = 1.5 + Math.random() * 3
         this.spawnParticle(x, 0.3, z, Math.cos(a) * sp, 3 + Math.random() * 5, Math.sin(a) * sp, i % 2 ? color : COLORS.white, 0.18 + Math.random() * 0.2, 0.7 + Math.random() * 0.5)
       }
     }
-    this.shake = Math.min(0.26, this.shake + 0.18)
+    if (!this.calm) this.shake = Math.min(0.26, this.shake + 0.18)
   }
 
   resize(width, height) {
@@ -524,24 +550,26 @@ export class Stage {
     const t = this.tiles[cell - 1]
     if (t.home) return
     t.vy -= 2.2 + 2.4 * strength
-    t.flash = Math.max(t.flash, 0.35)
+    t.flash = Math.max(t.flash, this.calm ? 0.2 : 0.35)
     t.topU.uFlashColor.value.copy(COLORS.white)
   }
 
   hit(cell, grade, strength) {
     const t = this.tiles[cell - 1]
     const color = grade === 'perfect' ? COLORS.perfect : grade === 'good' ? COLORS.good : COLORS.miss
-    t.flash = 1
+    t.flash = this.calm ? 0.45 : 1
     t.topU.uFlashColor.value.copy(color)
     if (grade === 'miss') return
     const s = 0.6 + 0.8 * strength
-    t.beamA = grade === 'perfect' ? 0.75 : 0.5
-    t.beamU.uColor.value.copy(color)
+    if (!this.calm) {
+      t.beamA = grade === 'perfect' ? 0.75 : 0.5
+      t.beamU.uColor.value.copy(color)
+    }
     const x = t.group.position.x
     const z = t.group.position.z
     this.spawnShock(x, z, color, 0.95 * s, 0.4)
-    if (grade === 'perfect') this.spawnShock(x, z, COLORS.idle, 1.35 * s, 0.5)
-    const count = Math.round((grade === 'perfect' ? 46 : 26) * s)
+    if (grade === 'perfect' && !this.calm) this.spawnShock(x, z, COLORS.idle, 1.35 * s, 0.5)
+    const count = Math.round((grade === 'perfect' ? 46 : 26) * s * (this.calm ? 0.35 : 1))
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2
       const sp = (1.8 + Math.random() * 3.6) * s
@@ -549,12 +577,11 @@ export class Stage {
       const c = i % 3 === 0 ? COLORS.white : i % 3 === 1 ? color : COLORS.idle
       this.spawnParticle(x, 0.3, z, Math.cos(a) * sp, up, Math.sin(a) * sp, c, 0.16 + Math.random() * 0.2 * s, 0.5 + Math.random() * 0.5)
     }
-    this.shake = Math.min(0.22, this.shake + 0.06 * s)
   }
 
   missFlash(cell) {
     const t = this.tiles[cell - 1]
-    t.flash = 0.9
+    t.flash = this.calm ? 0.45 : 0.9
     t.topU.uFlashColor.value.copy(COLORS.miss)
   }
 
@@ -665,12 +692,14 @@ export class Stage {
     const k = this.fit * this.zoom
     this.camBase.set(0, 8.4 * k, 7.6 * k)
     this.lookAt.y = -0.2 + this.lookY
-    // Idle camera drift plus a short shake on hits.
+    // Idle camera drift, plus a short shake at the rank reveal only: the board is what the player
+    // reads, so a hit never moves it. The shake follows two fast sines, not a new random offset
+    // every frame, which shimmers.
     this.shake = Math.max(0, this.shake - dt * 0.9)
-    const sh = this.shake * this.shake * 4
+    const sh = this.shake * this.shake * 2
     this.camera.position.set(
-      this.camBase.x + Math.sin(time * 0.23) * 0.35 + (Math.random() - 0.5) * sh,
-      this.camBase.y + Math.sin(time * 0.31) * 0.18 + (Math.random() - 0.5) * sh,
+      this.camBase.x + Math.sin(time * 0.23) * 0.35 + Math.sin(time * 37) * sh,
+      this.camBase.y + Math.sin(time * 0.31) * 0.18 + Math.sin(time * 43 + 1.3) * sh,
       this.camBase.z + Math.cos(time * 0.19) * 0.22,
     )
     this.camera.lookAt(this.lookAt)

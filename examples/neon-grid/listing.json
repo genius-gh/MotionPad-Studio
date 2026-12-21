@@ -1,0 +1,30 @@
+{
+  "format": "motionpad-listing",
+  "formatVersion": 1,
+  "texts": {
+    "zh-Hant": {
+      "title": "霓虹九宮格",
+      "summary": "在光圈收到最小的那一刻踩下去：一分鐘、三段越來越快的節奏遊戲。",
+      "description": "一人玩的節奏遊戲，用整塊地墊的九格來玩。光圈會收向某一格，在光圈收到最小的那一刻踩下去：PERFECT 和 GOOD 都能接上連擊，連擊越長，分數倍率越高。\n\n站在中間的休息格上，踩出去、再踩回來；兩格同時亮起時，兩腳一起踩。一首歌大約一分鐘，分成暖身、加速、全速三段，一段比一段快。\n\n開始前有一段腳印示範，看一次就知道怎麼踩。結束時給 S 到 D 的等級，告訴你再幾個 PERFECT 能升級，以及步子偏早還是偏晚。",
+      "updateNotes": "遊戲文字新增簡體中文、英文、日文。標題、教學與結算畫面也能用手點。命中時鏡頭不再晃動，格子更好看清楚；手機開啟減少動態效果的設定時，命中特效也會變柔和。換上新封面。"
+    },
+    "zh-Hans": {
+      "title": "霓虹九宫格",
+      "summary": "在光圈收到最小的那一刻踩下去：一分钟、三段越来越快的节奏游戏。",
+      "description": "单人节奏游戏，用整块地垫的九格来玩。光圈会收向某一格，在光圈收到最小的那一刻踩下去：PERFECT 和 GOOD 都能接上连击，连击越长，分数倍率越高。\n\n站在中间的休息格上，踩出去、再踩回来；两格同时亮起时，两脚一起踩。一首歌大约一分钟，分成热身、加速、全速三段，一段比一段快。\n\n开始前有一段脚印示范，看一次就知道怎么踩。结束时给出 S 到 D 的等级，告诉你再几个 PERFECT 能升级，以及步子偏早还是偏晚。",
+      "updateNotes": "游戏文字新增简体中文、英文和日文。标题、教学与结算画面也能用手点。命中时镜头不再晃动，格子更容易看清；手机开启减少动态效果的设置时，命中特效也会变柔和。换上新封面。"
+    },
+    "en": {
+      "title": "Neon Grid",
+      "summary": "Step as the ring closes: a one-minute rhythm game that speeds up in three parts.",
+      "description": "A one-player rhythm game on the nine squares of the whole mat. A ring closes on a square: step on it the moment the ring is smallest. PERFECT and GOOD both keep your combo going, and a longer combo raises your score multiplier.\n\nStand on the rest square in the middle, step out and step back; when two squares light up together, step with both feet. The song lasts about a minute in three parts, Warm-up, Faster and Full speed, each quicker than the last.\n\nBefore you start, glowing footprints show every move once. At the end you get a rank from S to D, how many more PERFECTs it takes to reach the next rank, and whether you stepped early or late.",
+      "updateNotes": "The game's text now also comes in Simplified Chinese, English and Japanese. The title, how-to and results screens can be tapped too. The camera no longer shakes on every hit, so the squares stay easy to read, and with your phone's reduce-motion setting on, the hit effects are calmer. New cover."
+    },
+    "ja": {
+      "title": "ネオングリッド",
+      "summary": "輪がいちばん小さくなった瞬間に踏む。1分間、3段階で速くなるリズムゲーム。",
+      "description": "マット全体の9マスで遊ぶ、1人用のリズムゲームです。輪がどれかのマスに向かって閉じていくので、いちばん小さくなった瞬間にそのマスを踏みましょう。PERFECT でも GOOD でもコンボがつながり、コンボが長いほど得点の倍率が上がります。\n\n中央の休憩マスに立ち、踏み出しては戻ります。2マスが同時に光ったら、両足で踏みます。曲は約1分。ウォームアップ、スピードアップ、フルスピードの3パートで、だんだん速くなります。\n\n始める前に、光る足あとが動きをひととおり見せてくれます。終わると S から D のランクが出て、次のランクまで PERFECT があと何回必要か、踏むのが早めか遅めかを教えてくれます。",
+      "updateNotes": "ゲーム内の文字が簡体字中国語、英語、日本語にも対応しました。タイトル、遊び方、結果の画面は手でタップしても操作できます。ヒットのたびに画面が揺れなくなり、マスが見やすくなりました。端末で動きを減らす設定をオンにしていると、ヒットの演出も控えめになります。カバー画像を新しくしました。"
+    }
+  }
+}

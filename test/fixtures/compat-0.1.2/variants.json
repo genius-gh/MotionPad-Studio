@@ -1,0 +1,310 @@
+{
+  "minimal, dist folder": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      }
+    ]
+  },
+  "flat": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      },
+      {
+        "path": "game.json",
+        "size": 94,
+        "sha256": "71867beb895f64fc6ed083e2128a930958d3d3053f67ed99bb379a9c1686b1bc"
+      }
+    ]
+  },
+  "preset layouts only": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "pad": {
+      "layouts": [
+        "cross2",
+        "pairs4"
+      ]
+    },
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      }
+    ]
+  },
+  "custom layout, no pad-setup.json": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1,
+      2
+    ],
+    "pad": {
+      "layouts": [
+        {
+          "id": "diag2",
+          "groups": [
+            {
+              "cells": {
+                "up-left": 1,
+                "up-right": 3,
+                "down-left": 7,
+                "down-right": 9
+              }
+            },
+            {
+              "cells": {
+                "up-left": 4,
+                "up-right": 2,
+                "down-left": 8,
+                "down-right": 6
+              }
+            }
+          ]
+        }
+      ],
+      "players": {
+        "min": 1,
+        "max": 2
+      }
+    },
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      }
+    ]
+  },
+  "flat, pad-setup.json at the top": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      },
+      {
+        "path": "game.json",
+        "size": 94,
+        "sha256": "71867beb895f64fc6ed083e2128a930958d3d3053f67ed99bb379a9c1686b1bc"
+      },
+      {
+        "path": "pad-setup.json",
+        "size": 10,
+        "sha256": "c86e460c6a8a6150fbf76eea433fcb3b15f6eb4c061c15c5f02def59e12d88be"
+      }
+    ]
+  },
+  "dist/pad-setup.json": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      },
+      {
+        "path": "pad-setup.json",
+        "size": 10,
+        "sha256": "c86e460c6a8a6150fbf76eea433fcb3b15f6eb4c061c15c5f02def59e12d88be"
+      }
+    ]
+  },
+  "pad-setup.json in the project folder, outside dist": {
+    "format": "motionpad-studio-game",
+    "formatVersion": 1,
+    "apiVersion": 1,
+    "id": "cmp",
+    "title": "Cmp",
+    "version": "1.0.0",
+    "players": [
+      1
+    ],
+    "orientation": "landscape",
+    "logicalSize": {
+      "width": 1920,
+      "height": 1080
+    },
+    "entry": "index.html",
+    "tags": [
+      "rhythm"
+    ],
+    "assets": {
+      "groups": {}
+    },
+    "studioVersion": "mpstudio 0.1.2",
+    "files": [
+      {
+        "path": "index.html",
+        "size": 46,
+        "sha256": "6120c8e3079c2a79618fe2dbeccf8d9a70d8432165eeab2a5c12f1ff3a3c6c46"
+      },
+      {
+        "path": "game.js",
+        "size": 18,
+        "sha256": "dfcdd45f82f4c58460b8130c513ed9a761deb9ee64a1b40aea929248a1851dc5"
+      }
+    ]
+  }
+}

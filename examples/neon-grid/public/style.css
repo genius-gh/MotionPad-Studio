@@ -8,7 +8,12 @@
   --lime: #8dff6a;
   --red: #ff4766;
   --ink: #eaf6ff;
+  /* main.js sets both from src/strings.js for the language shown; these are the defaults. */
   --font: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Source Han Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  --font-logo: var(--font);
+  /* Numbers and the English game words (COMBO, PERFECT, BPM) keep one font in every language,
+     so their widths do not change with it: the score column is sized for these. */
+  --font-num: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Source Han Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
 }
 
 html, body {
@@ -246,6 +251,7 @@ html, body {
 #title { text-align: center; }
 .logo {
   margin-top: 56px;
+  font-family: var(--font-logo);
   animation: float 5s ease-in-out infinite;
   font-size: 180px;
   font-weight: 900;
@@ -323,7 +329,7 @@ html, body {
 
 #howto { text-align: center; }
 .howto-head {
-  margin-top: 70px;
+  margin-top: 50px;
   font-size: 110px;
   font-weight: 900;
   letter-spacing: 0.06em;
@@ -331,8 +337,9 @@ html, body {
   text-shadow: 0 0 24px var(--magenta), 0 0 60px rgba(255, 63, 216, 0.6);
 }
 .howto-body {
-  margin-top: 26px;
-  font-size: 54px;
+  margin-top: 18px;
+  font-size: 50px;
+  line-height: 1.22;
   font-weight: 700;
   color: rgba(225, 240, 255, 0.92);
   text-shadow: 0 2px 12px #000;
@@ -542,10 +549,14 @@ html, body {
   display: flex;
   justify-content: center;
   gap: 70px;
+  transform-origin: 50% 100%;
   transition: opacity 400ms;
 }
+/* The two results buttons can also be touched (main.js); the rest of the HUD lets touches through. */
 .act {
   position: relative;
+  pointer-events: auto;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -555,6 +566,9 @@ html, body {
   font-weight: 900;
   background: rgba(4, 3, 12, 0.7);
   overflow: hidden;
+  /* One line each: main.js scales the row down when the pair is wider than the screen. */
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .act .key {
   display: inline-flex;
@@ -587,3 +601,26 @@ html, body {
   box-shadow: 0 0 20px #ff8a3d;
 }
 #results.locked .res-actions { opacity: 0.35; }
+
+/* The system's reduced-motion setting: no white flash behind the rank, and the rank fades in
+   instead of slamming down (the 3D side is calmed in scene.js). */
+@media (prefers-reduced-motion: reduce) {
+  #results.revealed #rank { animation: fade-in 400ms ease-out both; }
+  #results.revealed #rank-flash { animation: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- per language ---------------------------------------------------------------------------- */
+
+.cap, #combo, #mult, #score, .judge .word, #banner small, #count, #rank, #res-score,
+.res-row b, .chip, #coach-head .perfect, #coach-head .next { font-family: var(--font-num); }
+/* Latin text runs wider than the same line in Chinese or Japanese: smaller, less letter-spaced. */
+:lang(en) .howto-head { font-size: 92px; }
+:lang(en) #start-hint, :lang(en) #howto-go { letter-spacing: 0.04em; }
+/* The Japanese section names are long: on a 16:9 or narrower screen the section label and the
+   section banner would meet in the top row. */
+:lang(ja) #section-label { letter-spacing: 0.02em; }
+:lang(ja) #banner { letter-spacing: 0.04em; }

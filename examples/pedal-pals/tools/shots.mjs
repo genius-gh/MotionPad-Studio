@@ -3,6 +3,9 @@
 // by real key presses (the pilot below reads window.__probe()); the game has no debug hook.
 //
 // Usage: node tools/shots.mjs <out-dir> [--track 0|1|2] [--players 4] [--size 1920x1080]
+//          [--lang <tag>]  (the browser's language, for example ja-JP; the game shows it when the
+//                           host sends none)
+//          [--switch <tag>] (after the first title shot the host changes its language to this)
 //          [--fps]         (print frame times for 8 s of racing; software rendering, indicative only)
 //          [--finish]      (also play the race to the podium; takes a minute or two)
 // Needs the built dist/ (mpstudio build .) and Chrome (MPSTUDIO_BROWSER or a normal install).
@@ -20,7 +23,9 @@ const out = resolve(argv[0] && !argv[0].startsWith('--') ? argv[0] : 'shots')
 const players = Number(flag('players', 4))
 const track = Number(flag('track', 0))
 const [width, height] = flag('size', '1920x1080').split('x').map(Number)
-const tag = `t${track}-p${players}`
+const lang = flag('lang', '')
+const switchTo = flag('switch', '')
+const tag = `t${track}-p${players}${lang ? `-${lang}` : ''}${switchTo ? `-to-${switchTo}` : ''}`
 mkdirSync(out, { recursive: true })
 
 // pairs4: left and right cell of each seat.
@@ -32,7 +37,7 @@ const executable = process.env.MPSTUDIO_BROWSER
 const browser = await chromium.launch({ ...(executable ? { executablePath: executable } : { channel: 'chrome' }), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const log = []
 try {
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, ...(lang ? { locale: lang } : {}) })
   page.on('console', m => { if (['error', 'warning'].includes(m.type())) log.push(`${m.type()}: ${m.text()}`) })
   page.on('pageerror', e => log.push(`pageerror: ${e.message}`))
   await page.goto(`${served.url}?layout=pairs4&players=${players}`)
@@ -75,6 +80,13 @@ try {
   await page.waitForFunction(() => window.__probe && window.__probe().state === 'title', null, { timeout: 60000 })
   await page.waitForTimeout(2500)
   await shot('title')
+  console.log('language', JSON.stringify(await page.evaluate(() => ({ browser: navigator.language, host: window.MotionPad && window.MotionPad.language }))))
+  if (switchTo) {
+    // What a host app sends when its display language changes (the runtime's host message).
+    await page.evaluate((language) => window.__mpDeliver(JSON.stringify({ t: 'language', language })), switchTo)
+    await page.waitForTimeout(600)
+    await shot('title-switched')
+  }
   // Only seat 0 steps for a while: it leads the menus and its card shows a tick.
   for (let i = 0; i < 6; i++) { await tap(SEAT_KEYS[0][i % 2]); await page.waitForTimeout(300) }
   await shot('title-ready')

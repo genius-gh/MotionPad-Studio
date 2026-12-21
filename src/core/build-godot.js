@@ -69,13 +69,63 @@ function scriptList(spec, key) {
 // minute while a game played (iOS WebContent about 120 MB a minute with lava-hop).
 const SAMPLE_COPY = 'getAudioBuffer(){return this._duplicateAudioBuffer()}'
 const SAMPLE_SHARE = 'getAudioBuffer(){return this._audioBuffer}'
-const SAMPLE_COPY_WARNING = 'the Godot web runtime no longer has the sample-copy code Studio removes; sound starts may copy each sample again (check memory on a phone)'
+const SAMPLE_COPY_WARNING = 'the Godot web runtime does not have the sample-copy code Studio removes exactly once; sound starts may copy each sample again (check memory on a phone)'
 
 /** The runtime with sample buffers shared instead of copied per start, or null if the code is not there once. */
 export function shareSampleBuffers(js) {
   const at = js.indexOf(SAMPLE_COPY)
   if (at < 0 || js.indexOf(SAMPLE_COPY, at + 1) >= 0) return null
   return js.slice(0, at) + SAMPLE_SHARE + js.slice(at + SAMPLE_COPY.length)
+}
+
+// Emscripten's WebGL layer numbers every GL object from one counter that never goes back and pads
+// each table with nulls up to the newest number (emscripten issue #21921). Godot's canvas renderer
+// makes and drops buffers and vertex arrays for the polygons it redraws, and a fence every frame,
+// so on an iPhone the tables grew by about 660,000 slots a minute each with lava-hop and the page
+// by about 30 MB a minute. Numbering per table and reusing a deleted object's number keeps each
+// table as long as its most live objects; OpenGL reuses names too, so the engine does not rely on
+// them staying unique. A number goes back only if it named a live object (slot 0 is always
+// empty): glDeleteVertexArrays has no check of its own, and deleting 0 or the same object twice
+// would hand one number to two.
+const GL_NEW_ID = 'getNewId:table=>{var ret=GL.counter++;for(var i=table.length;i<ret;i++){table[i]=null}return ret}'
+const GL_REUSE_ID = 'getNewId:table=>{var f=table.freeIds;if(f&&f.length)return f.pop();var ret=Math.max(1,table.length);for(var i=table.length;i<ret;i++){table[i]=null}return ret}'
+// glGetProgramiv refuses a number at or past the shared counter, which no longer moves.
+const GL_PROGRAM_BOUND = 'if(program>=GL.counter)'
+const GL_PROGRAM_TABLE_BOUND = 'if(program>=GL.programs.length)'
+const GL_TABLES = ['buffers', 'framebuffers', 'programs', 'queries', 'renderbuffers', 'shaders', 'syncs', 'textures', 'vaos']
+const GL_ID_WARNING = 'the Godot web runtime does not have the GL id code Studio replaces exactly once (another Godot version, or an export with GDExtension support); GL object tables may grow while a game plays (check memory on a phone)'
+
+const once = (text, find) => {
+  const at = text.indexOf(find)
+  return at >= 0 && text.indexOf(find, at + 1) < 0
+}
+
+/** The runtime with GL object numbers reused per table, or null if any code it changes is not there exactly once. */
+export function reuseGlIds(js) {
+  if (!once(js, GL_NEW_ID) || !once(js, GL_PROGRAM_BOUND)) return null
+  let out = js.replace(GL_NEW_ID, () => GL_REUSE_ID).replace(GL_PROGRAM_BOUND, () => GL_PROGRAM_TABLE_BOUND)
+  for (const t of GL_TABLES) {
+    const del = `GL.${t}[id]=null`
+    if (!once(out, del)) return null
+    out = out.replace(del, () => `(GL.${t}[id]&&(GL.${t}.freeIds||(GL.${t}.freeIds=[])).push(id),GL.${t}[id]=null)`)
+  }
+  // A use of the counter that this does not know would still hand out numbers from it.
+  if (out.includes('GL.counter')) return null
+  return out
+}
+
+/** Both changes to the runtime, each made or left out with its warning on its own. */
+export function patchRuntime(runtime) {
+  const warnings = []
+  let js = shareSampleBuffers(runtime)
+  if (js === null) {
+    warnings.push(SAMPLE_COPY_WARNING)
+    js = runtime
+  }
+  const reused = reuseGlIds(js)
+  if (reused === null) warnings.push(GL_ID_WARNING)
+  else js = reused
+  return { js, warnings }
 }
 
 /**
@@ -126,9 +176,9 @@ export async function buildGodotProject(config) {
     await prepareOutput(dist, config.dist ?? 'dist')
     for (const name of ENGINE_FILES) await cp(join(work, name), join(dist, name))
     const runtime = await readFile(join(dist, 'index.js'), 'utf8')
-    const shared = shareSampleBuffers(runtime)
-    if (shared === null) warnings.push(SAMPLE_COPY_WARNING)
-    else await writeFile(join(dist, 'index.js'), shared)
+    const patched = patchRuntime(runtime)
+    warnings.push(...patched.warnings)
+    if (patched.js !== runtime) await writeFile(join(dist, 'index.js'), patched.js)
     await cp(join(shell, 'index.html'), join(dist, 'index.html'))
     const boot = await readFile(join(shell, 'boot.js'), 'utf8')
     if (!boot.includes(CONFIG_MARK)) throw new Error(`${join(shell, 'boot.js')} must contain ${CONFIG_MARK} where the engine configuration goes`)

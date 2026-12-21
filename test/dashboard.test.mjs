@@ -242,11 +242,16 @@ test('the page code never builds markup from data, loads nothing remote and has 
   const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); e.isDirectory() ? walk(p) : files.push(p) } }
   walk(fileURLToPath(root))
   assert.ok(files.length >= 4)
+  // The set-up player the dashboard serves from src/web/ (under /assets/mat/) is held to the same rules.
+  const shared = fileURLToPath(new URL('../src/web/', import.meta.url))
+  for (const name of readdirSync(shared)) if (/\.(js|css)$/.test(name) && name !== 'setup-page.js') files.push(join(shared, name))
+  assert.ok(files.some(f => f.endsWith('setup-player.js')))
   const banned = /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function|\bFunction\s*\(|setTimeout\s*\(\s*['"`]|setInterval\s*\(\s*['"`]|srcdoc|createContextualFragment|DOMParser|localStorage|sessionStorage|document\.cookie|importScripts|XMLHttpRequest|WebSocket|EventSource|sendBeacon/
   for (const f of files) {
     const text = readFileSync(f, 'utf8')
     assert.ok(!banned.test(text), `${f}: ${banned.exec(text)?.[0]}`)
-    assert.ok(!/https?:\/\//.test(text.replace(/<!--[\s\S]*?-->/g, '')), `${f} names a remote address`)
+    // The SVG namespace is a name, not an address anything is loaded from.
+    assert.ok(!/https?:\/\//.test(text.replace(/<!--[\s\S]*?-->/g, '').replaceAll("'http://www.w3.org/2000/svg'", '')), `${f} names a remote address`)
     if (f.endsWith('.html')) {
       for (const m of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
         assert.match(m[1], /\bsrc="\/assets\//)
@@ -335,7 +340,7 @@ test('reload re-reads through the read-only functions; HEAD and a bad token do n
   const { dir, state } = await sample({ hostile: false })
   const { dash } = await start(dir)
   assert.equal(JSON.parse((await request(dash, '/api/check')).body).counts.errors, 1)
-  writeFileSync(join(state, 'report.json'), JSON.stringify({ findings: [{ code: 'W_TAGS_MISSING', message: 'm' }] }))
+  writeFileSync(join(state, 'report.json'), JSON.stringify({ findings: [{ code: 'W_LANG_UNDECLARED', message: 'm' }] }))
   await request(dash, '/api/reload', { method: 'HEAD' })
   await request(dash, '/api/reload', { token: 'wrong' })
   assert.equal(JSON.parse((await request(dash, '/api/check')).body).counts.errors, 1)

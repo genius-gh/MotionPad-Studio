@@ -5,14 +5,26 @@
     "zh-Hant": {
       "title": "燈火小徑",
       "summary": "兩個小英雄並肩闖三段小路，把燈火帶回家。",
-      "description": "一到兩人的橫向捲軸冒險。每位玩家用地墊上自己那組四格操作一位小英雄：左右兩格走路，前格跳躍，後格出拳。\n\n一路上打倒可愛的小怪物、收集星星，走到燈籠就過關；兩人一起打同一隻怪會有合力一擊。三段小路加一場頭目戰，一趟大約五分鐘。怪物出手前都有明顯的預備動作，掉進淺水坑只扣一點分數，每一趟都會走到終點。\n\n一個人玩時，第二位英雄會跟著你一起戰鬥。適合親子或朋友一起玩。",
-      "updateNotes": "首次發布。"
+      "description": "一到兩人的橫向捲軸冒險。每位玩家用地墊上自己那組四格操作一位小英雄：左右兩格走路，前格跳躍，後格揮擊。\n\n一路上打倒可愛的小怪物、收集星星，走到燈籠就過關；兩人一起打同一隻怪會有合力一擊。三段小路加一場頭目戰，一趟大約五分鐘。怪物出手前都有明顯的預備動作，掉進淺水坑只扣一點分數，每一趟都會走到終點。\n\n一個人玩時，第二位英雄會跟著你一起戰鬥。和朋友或家人一起玩都合適。",
+      "updateNotes": "新增簡體中文與日文，畫面文字跟著 App 的語言切換。選單下方的提示改成畫出要踩的格子。在 App 裡，開始畫面一打開就有音樂。修正英文結算畫面的關卡名稱，以及手機橫放時結算按鈕被座位標記擋住的問題。換上新封面。"
+    },
+    "zh-Hans": {
+      "title": "灯火小径",
+      "summary": "两个小英雄并肩闯三段小路，把灯火带回家。",
+      "description": "一到两人的横向卷轴冒险。每位玩家用地垫上自己那组四格操作一位小英雄：左右两格走路，前格跳跃，后格挥击。\n\n一路上打倒可爱的小怪物、收集星星，走到灯笼就过关；两人一起打同一只怪会有合力一击。三段小路加一场头目战，一趟大约五分钟。怪物出手前都有明显的预备动作，掉进浅水坑只扣一点分数，每一趟都会走到终点。\n\n一个人玩时，第二位英雄会跟着你一起战斗。和朋友或家人一起玩都合适。",
+      "updateNotes": "新增简体中文和日语，画面文字跟着 App 的语言切换。菜单下方的提示改成画出要踩的格子。在 App 里，开始画面一打开就有音乐。修正英文结算画面的关卡名称，以及手机横放时结算按钮被座位标记挡住的问题。换上新封面。"
     },
     "en": {
       "title": "Lantern Trail",
       "summary": "Two little heroes walk three trails side by side and carry the light home.",
-      "description": "A side-scrolling adventure for one or two players. Each player steers a little hero with four squares of the mat: the left and right squares walk, the front square jumps, the back square punches.\n\nKnock out friendly little monsters, collect stars and reach the lantern; hit the same monster together for a team strike. Three short trails and a boss, about five minutes in all. Every monster winds up before it moves, a shallow puddle only costs a few points, and every trip reaches the end.\n\nPlaying alone, a second hero follows you and joins in. Made for a parent and child or two friends.",
-      "updateNotes": "First release."
+      "description": "A side-scrolling adventure for one or two players. Each player steers a little hero with four squares of the mat: the left and right squares walk, the front square jumps, the back square swings.\n\nKnock out cute little monsters, collect stars and reach the lantern; hit the same monster together for a team strike. Three short trails and a boss, about five minutes in all. Every monster winds up before it moves, a shallow puddle only costs a few points, and every trip reaches the end.\n\nPlaying alone, a second hero follows you and joins in. Play it with a friend or with family.",
+      "updateNotes": "Adds Simplified Chinese and Japanese, and the text follows the app's language. The hint under the menus now shows the square to step on. In the app, the title music starts as soon as the game opens. Fixes the stage names on the English results screen, and the seat badges that covered the results buttons on a phone held sideways. A new cover."
+    },
+    "ja": {
+      "title": "ともしびのこみち",
+      "summary": "小さなヒーローふたりが3つの小道をならんで進み、あかりを家へ持ち帰る。",
+      "description": "1〜2人で遊ぶ横スクロールの冒険です。プレイヤーはマットの自分の4マスで小さなヒーローを動かします。左右のマスで歩き、前のマスでジャンプ、後ろのマスでこうげき。\n\nかわいい小さなモンスターをたおし、星を集めて、灯ろうまで行けばクリア。ふたりで同じモンスターをたたくと、れんけいこうげきになります。3つの小道とボス戦で、1回およそ5分。モンスターは動く前に必ず予備動作を見せ、浅い水たまりに落ちても少しスコアが減るだけ。どの旅も最後までたどり着けます。\n\nひとりで遊ぶときは、2人目のヒーローがいっしょに戦ってくれます。友だちや家族といっしょにどうぞ。",
+      "updateNotes": "簡体字中国語と日本語に対応し、画面の文字がアプリの言語に合わせて切り替わります。メニュー下のヒントが、踏むマスを図で示すようになりました。アプリでは、タイトル画面を開くとすぐに音楽が流れます。英語の結果画面のステージ名と、スマートフォンを横にしたときに結果画面のボタンがプレイヤー番号のマークに隠れる問題を直しました。カバー画像を新しくしました。"
     }
   },
   "rating": "all"

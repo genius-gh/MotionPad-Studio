@@ -100,6 +100,9 @@ var focus_index := 0
 ## The mat group of each player (MP.groups_by_player()); a player past the end stands for themselves.
 var groups: Array[int] = []
 var lang := "en"
+## setup_seats of a game with a pad-setup.json, indexed by player; the hint bar's pictures then
+## show each seat as that file lays it out. Empty: the pictures of the presets.
+var setup: Array = []
 
 var _seats: Array
 var _options: Array = []
@@ -416,7 +419,7 @@ func idle_text() -> String:
 
 ## The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
 ## { key, glyph, word, text }: key is the position name to step ("" for plain text), glyph is
-## tile_glyph of the captain's seat for that key, word follows the glyph, and text says the same
+## tile_glyph of the captain's seat for that key (with its setup), word follows the glyph, and text says the same
 ## in words alone, for a bar drawn as text.
 func hint_items() -> Array[Dictionary]:
 	var w: Dictionary = WORDS.get(lang, WORDS["en"])
@@ -462,18 +465,116 @@ func hint() -> String:
 	return " · ".join(texts)
 
 
+## Where a seat's tiles lie once the mat is laid out as the last step of the layout's
+## pad-setup.json leaves it, for tile_glyph: { turn, home: Vector2, spots: { name: Vector2 } }, the
+## centres in tiles (y grows away from the phone), home where the player's feet are and turn the
+## angle the seat's piece is turned by. file is the parsed pad-setup.json of a game whose game.json
+## names one ("padSetup"; the package has it at the top, next to the entry page), group the seat's
+## mat group and cells that group's { position name: cell }, as game.json declares the layout.
+## Empty when the file gives the layout no steps or does not place every cell of the seat.
+static func setup_seat(file: Dictionary, layout_id: String, group: int, cells: Dictionary) -> Dictionary:
+	var layouts: Variant = file.get("layouts")
+	if not layouts is Dictionary or not layouts.has(layout_id) or not layouts[layout_id] is Dictionary:
+		return {}
+	var steps: Variant = layouts[layout_id].get("steps")
+	if not steps is Array or steps.is_empty() or not steps[-1] is Dictionary:
+		return {}
+	var last: Dictionary = steps[-1]
+	var pieces: Variant = last.get("pieces")
+	var feet: Variant = null
+	for f in last.get("feet", []):
+		if f is Array and f.size() == 3 and int(f[2]) == group:
+			feet = f
+	if feet == null or not pieces is Array or cells.is_empty():
+		return {}
+	var turn: Variant = null
+	var spots := {}
+	for name in cells:
+		var cell := str(int(cells[name]))
+		var piece: Dictionary = {}
+		for p in pieces:
+			if p is Dictionary and p.get("tiles") is Dictionary and p["tiles"].has(cell):
+				piece = p
+				break
+		if piece.is_empty():
+			return {}
+		# A group is laid in one piece, so every tile of a seat turns by the same angle.
+		var t := float(piece.get("turn", 0.0))
+		if turn != null and t != turn:
+			return {}
+		turn = t
+		var d: Array = piece["tiles"][cell]
+		var a := deg_to_rad(t)
+		spots[name] = Vector2(float(piece["at"][0]) + float(d[0]) * cos(a) - float(d[1]) * sin(a), float(piece["at"][1]) + float(d[0]) * sin(a) + float(d[1]) * cos(a))
+	return { "turn": turn, "home": Vector2(float(feet[0]), float(feet[1])), "spots": spots }
+
+
+## setup_seat of each player, indexed by player (empty for a seat it cannot place).
+## player_groups is the mat group of each player (MP.groups_by_player()) and table the layout as
+## game.json declares it: one { position name: cell } per group. MotionPad.players gives each
+## player's cells without their names, so the names come from the table, never from the order of
+## those cells.
+static func setup_seats(file: Dictionary, layout_id: String, player_groups: Array, table: Array) -> Array:
+	var out: Array = []
+	for group in player_groups:
+		var g := int(group)
+		var cells: Variant = table[g] if g >= 0 and g < table.size() else null
+		out.append(setup_seat(file, layout_id, g, cells) if cells is Dictionary else {})
+	return out
+
+
+static func _round4(v: float) -> float:
+	return roundf(v * 10000.0) / 10000.0 + 0.0
+
+
+# A glyph from setup_seat: the seat's tiles round the player's feet, as the laid-out mat has them.
+static func _seat_glyph(names: Array, keys: Array, seat: Dictionary) -> Dictionary:
+	var spots: Dictionary = seat["spots"]
+	for n in names:
+		if not spots.has(n):
+			return {}
+	var a := deg_to_rad(float(seat["turn"]))
+	var half := 0.5 * (absf(cos(a)) + absf(sin(a)))
+	var centres: Array[Vector2] = []
+	if names.size() > 1:
+		centres.append(seat["home"])
+	for n in names:
+		centres.append(spots[n])
+	var least := centres[0]
+	var most := centres[0]
+	for c in centres:
+		least = least.min(c)
+		most = most.max(c)
+	var origin := least - Vector2(half, half)
+	var tiles: Array[Dictionary] = []
+	for n in names:
+		var at: Vector2 = spots[n]
+		tiles.append({ "x": _round4(at.x - 0.5 - origin.x), "y": _round4(at.y - 0.5 - origin.y), "lit": keys.has(n) })
+	var home: Variant = null
+	if names.size() > 1:
+		var h: Vector2 = seat["home"]
+		home = Vector2(_round4(h.x - 0.5 - origin.x), _round4(h.y - 0.5 - origin.y))
+	return { "cols": _round4(most.x + half - origin.x), "rows": _round4(most.y + half - origin.y), "turn": seat["turn"], "home": home, "tiles": tiles }
+
+
 ## A small picture of a seat's own tiles with the ones to step lit, so a player sees which tile to
 ## step without reading a cell number: { cols, rows, home, tiles: [{ x, y, lit }] }, home being
 ## the faded spot the player stands on (a Vector2i, or null). key is one position name, or an
 ## Array of them for tiles stepped together. Empty for names it cannot place (a custom layout):
 ## show the name instead.
-static func tile_glyph(names: Array, key: Variant) -> Dictionary:
+## With seat (setup_seat of a game with a pad-setup.json) the picture is the seat as that file lays
+## it out, any custom layout included, and carries turn: each tile (and the home spot, then a
+## Vector2) is the box at x, y turned by turn degrees about its middle, and x, y, cols and rows may
+## be fractions.
+static func tile_glyph(names: Array, key: Variant, seat := {}) -> Dictionary:
 	var keys: Array = key if key is Array else [key]
 	if keys.is_empty():
 		return {}
 	for k in keys:
 		if not names.has(k):
 			return {}
+	if not seat.is_empty():
+		return _seat_glyph(names, keys, seat)
 	if names.size() == 1:
 		return { "cols": 1, "rows": 1, "home": null, "tiles": [{ "x": 0, "y": 0, "lit": true }] }
 	var spots: Array[Vector2i] = []
@@ -510,7 +611,8 @@ func _plain(text: String) -> Dictionary:
 
 
 func _item(key: Variant, word: String, text: String) -> Dictionary:
-	return { "key": key, "glyph": tile_glyph(_seats[captain], key), "word": word, "text": text }
+	var seat: Dictionary = setup[captain] if captain < setup.size() and setup[captain] is Dictionary else {}
+	return { "key": key, "glyph": tile_glyph(_seats[captain], key, seat), "word": word, "text": text }
 
 
 func _part(w: Dictionary, role: String) -> Dictionary:

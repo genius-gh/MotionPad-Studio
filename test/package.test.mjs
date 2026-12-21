@@ -8,7 +8,7 @@ import { b64url, fingerprint, generateKey, originKey, publicKeyFromRaw, rawPubli
 import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
 import { CODES, RUNTIME_VERSION } from '../src/core/spec.js'
 import { readPackage } from '../src/core/zip-read.js'
-import { makeFixtures } from './make-fixtures.mjs'
+import { fixtureFiles, makeFixtures } from './make-fixtures.mjs'
 import { rawZip } from './rawzip.mjs'
 import { verify } from 'node:crypto'
 
@@ -27,6 +27,24 @@ test('one fixture per rejection code, each rejected with exactly that code', () 
     const r = readPackage(c.bytes)
     assert.equal(r.code, c.code, `${c.code} (${c.why}): got ${r.code} ${r.detail}`)
   }
+})
+
+test('the further samples: a valid formatVersion 2 package with pad-setup.json, and the minPlay and padSetup refusals', () => {
+  assert.deepEqual(fixtures.more.map(m => m.result), ['ok', ...Array(9).fill('manifest_field')])
+  for (const m of fixtures.more) {
+    const r = readPackage(m.bytes)
+    assert.equal(r.ok ? 'ok' : r.code, m.result, `${m.name} (${m.why}): ${r.detail}`)
+  }
+  const [valid] = fixtures.more
+  const r = readPackage(valid.bytes)
+  assert.equal(r.manifest.formatVersion, 2)
+  assert.equal(r.manifest.minPlay, '1.1.0')
+  assert.deepEqual(Object.keys(r.padSetup.layouts), ['diag2'])
+  const names = fixtureFiles(fixtures).map(f => f.name)
+  assert.equal(new Set(names).size, names.length)
+  const expected = JSON.parse(fixtureFiles(fixtures).at(-1).bytes)
+  assert.deepEqual(expected.find(e => e.file === 'valid-format2.mpsg'), { file: 'valid-format2.mpsg', result: 'ok', why: valid.why })
+  assert.equal(expected.find(e => e.file === 'manifest_version.mpsg').why, 'formatVersion 3, newer than the reader')
 })
 
 test('a file and a folder with the same name are refused as zip_name, in either order', () => {
@@ -64,7 +82,7 @@ function project() {
   writeFileSync(join(dir, 'dist', 'assets', 'a.png'), Buffer.from('89504e47', 'hex'))
   writeFileSync(join(dir, 'dist', 'assets', 'font.woff2'), Buffer.alloc(100, 7))
   writeFileSync(join(dir, 'dist', '.DS_Store'), 'x')
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'demo', title: '示範', version: '0.1.0', entry: 'index.html', cover: 'assets/a.png', assets: { groups: { boot: ['assets/a.png'] } } }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'demo', title: '示範', version: '0.1.0', entry: 'index.html', tags: ['arcade'], cover: 'assets/a.png', assets: { groups: { boot: ['assets/a.png'] } } }))
   return dir
 }
 
@@ -194,7 +212,7 @@ test('languages: export copies game.json "languages" into the manifest and refus
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-lang-'))
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>t</title>')
-  const write = (extra) => writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'lang', title: 'L', version: '1.0.0', entry: 'index.html', ...extra }))
+  const write = (extra) => writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'lang', title: 'L', version: '1.0.0', entry: 'index.html', tags: ['arcade'], ...extra }))
   write({ languages: ['zh-Hant', 'en'] })
   const { manifest, data } = await collectPackage(await readProjectConfig(dir))
   assert.deepEqual(manifest.languages, ['zh-Hant', 'en'])

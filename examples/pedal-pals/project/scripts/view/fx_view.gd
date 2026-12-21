@@ -21,8 +21,10 @@ const SPARK := 1
 const RING := 2
 const CONFETTI := 3
 
+var art: Art
 var _pool: Array[P] = []
 var _next := 0
+var _live := 0
 
 
 func _init() -> void:
@@ -86,18 +88,25 @@ func confetti(center: Vector2, spread: Vector2, count: int) -> void:
 
 
 func step(dt: float) -> void:
+	var live := 0
 	for p in _pool:
 		if p.life <= 0.0:
 			continue
+		live += 1
 		p.life -= dt
 		p.pos += p.vel * dt
 		p.angle += p.spin * dt
 		if p.kind == CONFETTI:
 			p.vel.y = minf(p.vel.y + 40.0 * dt, 170.0)
-	queue_redraw()
+	# One more redraw after the last particle dies clears it; then nothing is drawn until the next.
+	if live > 0 or _live > 0:
+		queue_redraw()
+	_live = live
 
 
 func _draw() -> void:
+	if art == null or art.texture == null:
+		return
 	for p in _pool:
 		if p.life <= 0.0:
 			continue
@@ -106,14 +115,14 @@ func _draw() -> void:
 		match p.kind:
 			DUST:
 				c.a *= 0.45 * k
-				draw_circle(p.pos, p.size * (1.6 - k * 0.6), c)
+				art.disc(self, p.pos, p.size * (1.6 - k * 0.6), c)
 			SPARK:
 				c.a *= minf(1.0, k * 1.6)
-				draw_circle(p.pos, p.size * k + 1.0, c)
+				art.disc(self, p.pos, p.size * k + 1.0, c)
 			RING:
 				c.a *= k
-				draw_arc(p.pos, p.size * (1.7 - k * 0.9), 0.0, TAU, 24, c, 5.0 * k + 1.0, true)
+				art.ring(self, p.pos, p.size * (1.7 - k * 0.9), 5.0 * k + 1.0, c)
 			CONFETTI:
 				draw_set_transform(p.pos, p.angle, Vector2(1.0, 0.55 + 0.45 * sin(p.angle * 2.0)))
-				draw_rect(Rect2(-p.size * 0.5, -p.size * 0.5, p.size, p.size), c)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				art.rect(self, Rect2(-p.size * 0.5, -p.size * 0.5, p.size, p.size), c)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -12,8 +12,11 @@ func lose() -> void:
 
 
 func restore() -> void:
+	if full and _burst == 0.0:
+		return
 	full = true
 	_burst = 0.0
+	queue_redraw()
 
 
 func _process(delta: float) -> void:

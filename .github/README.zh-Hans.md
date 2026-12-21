@@ -19,7 +19,7 @@
 
 **MotionPad Studio** 是一套让编程智能体（Claude Code、Codex）制作网页游戏的工具，游戏用脚踩 3x3 地垫来玩。你描述想要的游戏；智能体用模板（纯 WebGL、three.js 或 Godot 4）创建项目，在无头浏览器里试玩，按游戏应用采用的规则检查，最后导出已签名的 `.mpsg` 游戏包。游戏只通过 `window.MotionPad` 读取地垫；在电脑上由键盘代替地垫。需要你出面的步骤（用手机扫码、输入口令），Studio 会在你的浏览器里打开一个页面并等你。
 
-Studio 没有账号，工具本身不收集任何数据，也不连接任何服务器（唯一的例外是你自己执行的 `npm install`：`create --kit webgl-3d` 会下载 three.js）。你到兼容的发布服务上传游戏包时，那个服务会收到游戏包和你的账号。
+Studio 没有账号，工具本身不收集任何数据，也不连接任何服务器（唯一的例外是你自己执行的 `npm install`：`create --kit webgl-3d` 会下载 three.js）。你到发布服务（例如 [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/)）上传游戏包时，那个服务会收到游戏包和你的账号。
 
 ## 直接给 AI agent 的提示词
 
@@ -30,7 +30,7 @@ Studio 没有账号，工具本身不收集任何数据，也不连接任何服�
 ```text
 帮我安装 MotionPad Studio，并开始做一款地垫游戏。
 1. 确认 Node.js 是 24 以上的版本。不够的话告诉我怎么升级，不要自己装。
-2. 先问我，我同意后执行：npm install -g motionpad-studio
+2. 先问我，我同意后执行 `npm install -g motionpad-studio`。失败的话停下来问我怎么办；不要改装到这个文件夹，也不要改用 npx。
 3. 执行 `mpstudio doctor`（Windows 上用 `mpstudio.cmd doctor`），用大白话告诉我这台电脑缺什么。
 4. 在这个文件夹执行 `mpstudio init . --mcp`，然后按它打印的下一步做。
 5. 读 `mpstudio skill motionpad-game` 的输出并照着做。在这个文件夹里新建一个文件夹做游戏：<你的点子，例如“两个人比赛踩掉落下来的星星”>。最多问我三个问题，做出第一个能玩的版本，打开给我看。
@@ -59,7 +59,7 @@ Studio 没有账号，工具本身不收集任何数据，也不连接任何服�
 | “加音乐。” | `game-audio` 准备不会干扰地垫的声音；`check --session-audio` 会测量游戏播放的所有声音。 |
 | “做好了吗？” | `check` 做静态扫描、每种地垫布局各跑一次无头试玩，并测量声音；智能体会引用 PASS，或逐项列出发现以及该怎么办。 |
 | “导出。” | `export` 构建、检查并签名出 `<id>.mpsg`。如果它说 `waiting-for-person`，智能体会告诉你页面要你做什么，然后等你。 |
-| “我想在手机上试。” | `pair` 打开一个扫码页；装有兼容应用的手机扫码后，下载游戏包一次。 |
+| “我想在手机上试。” | `pair` 打开一个扫码页；装有 MotionPad Play 的 Android 手机扫码后，下载游戏包一次。 |
 | “我不会编程，现在进度怎样？” | `dashboard` 打开一个只读页面，显示项目、地垫、结果和教程。 |
 
 ## 安装
@@ -74,7 +74,7 @@ mpstudio doctor      # 这台电脑有什么、缺什么
 mpstudio init .      # 在游戏文件夹里：把你的智能体接上技能（加 --mcp 接上 MCP 服务器）
 ```
 
-同一行也能升级到最新版（或用 `npm install -g motionpad-studio@latest`）。GitHub 上的每次发版也附带一个固定文件名的软件包文件，供连不上 npm 注册表的电脑，或想保留某个特定文件时使用：`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` 安装最新版，`releases/download/v<版本>/motionpad-studio.tgz` 是指定版本。不想全局安装的话，每个命令都写成 `npx -y -p motionpad-studio mpstudio <命令>`；因为每个命令都经过 npx，会比较慢（这时 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 写的服务器配置启动不了，所以不要加 `--mcp`）。
+同一行也能升级到最新版（或用 `npm install -g motionpad-studio@latest`）。GitHub 上的每次发版也附带一个固定文件名的软件包文件，供连不上 npm 注册表的电脑，或想保留某个特定文件时使用：`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` 安装最新版，`releases/download/v<版本>/motionpad-studio.tgz` 是指定版本。`npx -y -p motionpad-studio mpstudio <命令>` 只用来不安装、临时运行一次命令，例如决定要不要安装之前先运行 `doctor`。不要这样做游戏：经过 npx 的每个命令都比较慢，而且 `mpstudio-mcp` 不在 PATH 上，`init --mcp` 写的服务器配置启动不了。
 
 从 clone 安装（也是修改 Studio 本身的方式；需要 Git）：
 
@@ -100,10 +100,28 @@ codex plugin add motionpad-studio@motionpad-studio
 
 每次发版只提高一个版本号，就是 `package.json` 里的那个，插件的配置文件照抄它。Claude Code 只在这个号码变化时更新插件：运行 `claude plugin marketplace update motionpad-studio` 和 `claude plugin update motionpad-studio@motionpad-studio`，或在 `/plugin` 里为这个市场打开自动更新（默认关闭）。Codex 运行 `codex plugin marketplace upgrade motionpad-studio`。工具用 `npm install -g motionpad-studio@latest` 更新（从发版文件安装的，再运行一次同一行 `npm install -g`）；clone 则用 `git pull` 和 `npm ci`。游戏项目用 `mpstudio upgrade <dir>` 更新：它先列出计划，加上 `--apply` 才写入，而且不会覆盖你改过的文件。`mpstudio doctor` 会说工具、技能、项目哪一层落后；[CHANGELOG.md](../CHANGELOG.md) 写每版改了什么、旧项目要怎么改。
 
+## 一个文件夹、多个 agent
+
+多个 agent（Claude Code、Codex，或同一个 agent 开好几个会话）可以在同一个文件夹里各做一款游戏。按下面这样设置：
+
+- **工具只装一次，装在全局**（`npm install -g motionpad-studio`），每个 agent 才会运行同一个版本、同一套检查和技能。每款游戏各装一份的话，同一个问题可能在一款游戏被拦下、在另一款被放过；装在共用文件夹的话，那里就多了 `package.json` 和 `node_modules`（见下面）。
+- **每个 agent 有自己的游戏文件夹**，例如一个 agent 用 `mpstudio create racer`、另一个用 `mpstudio create puzzle`，并告诉每个 agent 只动自己的文件夹。Studio 不会替你把它们隔开：`mpstudio init . --mcp` 加在共用文件夹的 MCP 服务器，能碰到里面每一款游戏。
+- **共用文件夹不放 `package.json` 和 `node_modules`**，也不要在那里运行 `npm install`。Node 和 Studio 的构建会到游戏的上层文件夹找软件包，所以游戏用到却没列出的软件包，在这台电脑上会从共用文件夹找到，换一台电脑就构建失败。而且共用文件夹有 `package.json` 时，在没有自己 `package.json` 的游戏文件夹运行 `npm install`，会装进共用文件夹。
+- **确认每个 agent 都一样。** 请每个 agent 运行下面三个命令；每个 agent 的三项结果都要相同：
+
+```sh
+command -v mpstudio            # 同一个路径（macOS 和 Linux 的 shell）
+mpstudio doctor                # 同样的第一行 studio-version: mpstudio <版本>
+mpstudio status <它的游戏>     # 同样的 author key: present, fingerprint <...> 那一行
+```
+
+Node 的版本管理工具可能让每个 Node 版本各有自己的全局软件包，用另一个 Node 版本启动的 agent 就可能运行另一份 Studio：`doctor` 的 `node:` 那一行也要比对。作者密钥放在你的主目录，所以在这台电脑上以你的身份运行的 agent 都用同一把密钥签名，所有游戏都出自同一位作者。在容器里、用另一个主目录，或 `MPSTUDIO_KEY_DIR` 指向别处的 agent，找不到这把密钥，第一次 `export` 会自己建一把新的：它的游戏就变成另一位作者的。密钥建好之后，第三项在签名前就看得出来。每个 agent 都还显示 `author key: none` 时，先由一个 agent 建好密钥（`mpstudio keygen`，或它的第一次 `export`），再请每个 agent 重新运行第三项，之后其他 agent 才导出。还没有游戏时，`mpstudio key show` 会打印同样的指纹。
+
 ## 快速开始
 
 ```sh
 mpstudio create my-game --kit webgl-2d --title "My Game"   # 模板：webgl-2d、webgl-3d、godot
+mpstudio tags --group kind             # 选一个类型，把它的 id 写进 my-game/game.json 的 "tags"，例如 ["arcade"]
 mpstudio preview my-game --open        # 试玩；键盘 Q W E / A S D / Z X C 是第 1 到 9 格
 mpstudio playtest my-game              # 一次无头试玩，并保存截图
 mpstudio check my-game                 # 必须以 PASS 结束
@@ -134,7 +152,7 @@ mpstudio pair my-game/my-game.mpsg     # 打开一个给手机扫的二维码页
 - **用手机扫码**，用于 `pair`（以及 `preview --sensor`，那时手机充当地垫）。Studio 会打开一个带二维码的页面并等待。
 - **口令**，只有在你的作者密钥设了口令时才需要。你在浏览器打开的页面里输入；它不会经过智能体。
 - **备份密钥。** `mpstudio key backup` 会打开一个页面，你在上面设一个备份口令，浏览器会下载加密的备份（也可以在终端运行 `mpstudio key export <file>`）。这一步由你自己做：代理看不到口令也拿不到文件。导出完成后，完成页也有“备份密钥”按钮；密钥还没有口令时，另有“设置口令”。密钥丢失的话，已经分享出去的游戏就无法以同一位作者的身份更新。
-- **发布。** Studio 不会上传。请自己把 `.mpsg` 上传到兼容的发布服务，或用 `pair` 在手机上试玩。
+- **发布。** Studio 不会上传。请自己把 `.mpsg` 上传到发布服务（例如 MotionPad Plaza），或用 `pair` 在装有 MotionPad Play 的 Android 手机上试玩。
 
 <p align="center"><img src="media/person-steps.jpg" alt="Studio 为人打开的三个页面：带二维码的扫码页、口令页，以及列出两条后续路径的完成页（示例数值）" width="100%"></p>
 
@@ -164,17 +182,17 @@ mpstudio pair my-game/my-game.mpsg     # 打开一个给手机扫的二维码页
 
 ## 示例
 
-[`examples/`](../examples/README.md) 里有五个完成的游戏，各有自己的 README 和 `DESIGN-CHOICES.md`。用 `mpstudio build examples/<name>` 构建。
+[`examples/`](../examples/README.md) 里有五个完成的游戏，各有自己的 README（附有可以对智能体说的话，是为 README 改写过的示例）和 `DESIGN-CHOICES.md`。用 `mpstudio build examples/<name>` 构建。五款都已在 [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/) 公开，游戏页在浏览器里运行，由键盘代替地垫；要用脚在地垫上玩，请用在手机上玩 Plaza 游戏的应用：MotionPad Play（[Google Play](https://play.google.com/store/apps/details?id=com.geniusholdings.motionpad.play)、[App Store](https://apps.apple.com/app/id6847628737)）。
 
 <table>
 <tr>
-<td width="33%"><a href="../examples/neon-grid/"><img src="media/example-neon-grid.jpg" alt="霓虹九宫格：光圈在九宫格亮起的格子上收拢" width="100%"></a><br><b>Neon Grid</b>：单人节奏游戏，用九个格子（three.js）。</td>
-<td width="33%"><a href="../examples/water-slide/"><img src="media/example-water-slide.jpg" alt="滑水道：两位玩家站在水道上的泳圈旁" width="100%"></a><br><b>Water Slide</b>：二到四人一起推一个泳圈（three.js）。</td>
-<td width="33%"><a href="../examples/lantern-trail/"><img src="media/example-lantern-trail.jpg" alt="灯火小径：两位英雄在夜晚的森林" width="100%"></a><br><b>Lantern Trail</b>：合作横版卷轴（WebGL 2D）。</td>
+<td width="33%"><a href="../examples/neon-grid/"><img src="media/example-neon-grid.jpg" alt="霓虹九宫格：光圈在九宫格亮起的格子上收拢" width="100%"></a><br><b>Neon Grid</b>：单人节奏游戏，用九个格子（three.js）。<br><a href="https://motionpad-plaza.genius-gh.com/games/u3seyx2bmlorwgrglyj7obngev">在 Plaza 试玩</a></td>
+<td width="33%"><a href="../examples/water-slide/"><img src="media/example-water-slide.jpg" alt="滑水道：两位玩家站在水道上的泳圈旁" width="100%"></a><br><b>Water Slide</b>：二到四人一起推一个泳圈（three.js）。<br><a href="https://motionpad-plaza.genius-gh.com/games/vt4st5dndmtvojqqriuocspdde">在 Plaza 试玩</a></td>
+<td width="33%"><a href="../examples/lantern-trail/"><img src="media/example-lantern-trail.jpg" alt="灯火小径：两位英雄在夜晚的森林" width="100%"></a><br><b>Lantern Trail</b>：合作横版卷轴（WebGL 2D）。<br><a href="https://motionpad-plaza.genius-gh.com/games/ccj42vlsfpu7ulomi2xds2kiyi">在 Plaza 试玩</a></td>
 </tr>
 <tr>
-<td width="33%"><a href="../examples/lava-hop/"><img src="media/example-lava-hop.jpg" alt="熔岩跳格：选择难度和棋盘大小" width="100%"></a><br><b>Lava Hop</b>：在会碎裂的石板上跳格（Godot 4）。</td>
-<td width="33%"><a href="../examples/pedal-pals/"><img src="media/example-pedal-pals.jpg" alt="踏踏小车队：为小车竞速选赛道" width="100%"></a><br><b>Pedal Pals</b>：左右脚交替踩，骑动小车（Godot 4）。</td>
+<td width="33%"><a href="../examples/lava-hop/"><img src="media/example-lava-hop.jpg" alt="熔岩跳格：选择难度和棋盘大小" width="100%"></a><br><b>Lava Hop</b>：在会碎裂的石板上跳格（Godot 4）。<br><a href="https://motionpad-plaza.genius-gh.com/games/giejvqlskhm6tqgxl2up2bwxbt">在 Plaza 试玩</a></td>
+<td width="33%"><a href="../examples/pedal-pals/"><img src="media/example-pedal-pals.jpg" alt="踏踏小车队：为小车竞速选赛道" width="100%"></a><br><b>Pedal Pals</b>：左右脚交替踩，骑动小车（Godot 4）。<br><a href="https://motionpad-plaza.genius-gh.com/games/pco6avod7u3rh23cehju5rpi2b">在 Plaza 试玩</a></td>
 <td width="33%"></td>
 </tr>
 </table>

@@ -243,18 +243,37 @@ func _draw_hint(items: Array[Dictionary], lit: Color, ink: Color) -> void:
 			var tile := _tile(g)
 			var middle := 1052.0 - (font.get_ascent(HINT_PX) - font.get_descent(HINT_PX)) / 2.0
 			var top := middle - float(g["rows"]) * tile / 2.0
+			var turn := float(g.get("turn", 0.0))
 			if g["home"] != null:
-				var h: Vector2i = g["home"]
-				draw_rect(Rect2(x + h.x * tile + 1.5, top + h.y * tile + 1.5, tile - 3.0, tile - 3.0), Color(1, 1, 1, 0.12))
+				var h := Vector2(g["home"])
+				_glyph_tile(Rect2(x + h.x * tile + 1.5, top + h.y * tile + 1.5, tile - 3.0, tile - 3.0), turn, Color(1, 1, 1, 0.12), true)
 			for t in g["tiles"]:
 				var r := Rect2(x + float(t["x"]) * tile + 1.5, top + float(t["y"]) * tile + 1.5, tile - 3.0, tile - 3.0)
 				if t["lit"]:
-					draw_rect(r, lit)
+					_glyph_tile(r, turn, lit, true)
 				else:
-					draw_rect(r, Color(1, 1, 1, 0.5), false, 3.0)
+					_glyph_tile(r, turn, Color(1, 1, 1, 0.5), false)
 			x += float(g["cols"]) * tile + 12.0
 		draw_string(font, Vector2(x, 1052.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_PX, ink)
 		x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_PX).x + ENTRY_GAP
+
+
+## One tile of a glyph; a seat laid out by a pad-setup.json turns every tile by its piece's angle.
+func _glyph_tile(r: Rect2, turn: float, colour: Color, filled: bool) -> void:
+	if turn == 0.0:
+		if filled:
+			draw_rect(r, colour)
+		else:
+			draw_rect(r, colour, false, 3.0)
+		return
+	var corners := PackedVector2Array()
+	for c in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		corners.append(r.get_center() + (c * r.size).rotated(deg_to_rad(turn)))
+	if filled:
+		draw_colored_polygon(corners, colour)
+	else:
+		corners.append(corners[0])
+		draw_polyline(corners, colour, 3.0)
 
 
 ## A three-row glyph stands 1.5 times the text size, read from a few metres; a one-row seat is

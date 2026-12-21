@@ -3,7 +3,7 @@
 // by real key presses; the pilot reads window.__probe() (the game has no debug hook).
 //
 // Usage: node tools/shots.mjs <out-dir> [--level easy|normal|hard] [--players 1|2] [--policy dodge|idle]
-//          [--size 1920x1080] [--fps] [--pointer] [--host] [--seats 1|1,0|0,1] [--p2step]
+//          [--size 1920x1080] [--fps] [--pointer] [--host] [--seats 1|1,0|0,1] [--p2step] [--lang <tag>] [--relang <tag>]
 //   --policy dodge   a pilot that steps off cracking slabs after a human reaction time (default)
 //   --policy idle    nobody moves, so slabs break under the characters and hearts are lost
 //   --fps            also print frame times for 8 s of play (software rendering, indicative only)
@@ -11,6 +11,8 @@
 //   --seats <list>   with --host: the groups of cross2 the lobby seated, in player order: 1 is one person on the second cross, 1,0 two people who checked in on the second cross first (default 0 or 0,1)
 //   --p2step         with one player, also step a second-player cell on the select, in play and on the results
 //   --pointer        pick the difficulty by clicking its card, and leave the results by clicking "change difficulty"
+//   --lang <tag>     the browser's language (BCP 47, for example ja or zh-Hans); with --host also the host's MotionPad.language
+//   --relang <tag>   with --host: after the title shot the host changes its language to this one (a languagechange), and the title is shot again
 // Needs the built dist/ (mpstudio build .) and Chrome (MPSTUDIO_BROWSER or a normal install).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -30,13 +32,16 @@ const [width, height] = flag('size', '1920x1080').split('x').map(Number)
 const host = argv.includes('--host')
 const p2step = argv.includes('--p2step')
 const seats = host && flag('seats', '') ? flag('seats', '').split(',').map(Number) : Array.from({ length: players }, (_, i) => i)
-const tag = `${['easy', 'normal', 'hard'][level]}-p${players}-${policy}${host ? '-host' : ''}${host && flag('seats', '') ? `-seats${seats.join('')}` : ''}`
+const lang = flag('lang', '')
+const relang = host ? flag('relang', '') : ''
+const tag = `${['easy', 'normal', 'hard'][level]}-p${players}-${policy}${host ? '-host' : ''}${host && flag('seats', '') ? `-seats${seats.join('')}` : ''}${lang ? `-${lang}` : ''}`
 mkdirSync(out, { recursive: true })
 
 // cross2 keys per player (the cells of the 3x3 mat). Order: front, back, left, right.
 const KEYS = [['KeyQ', 'KeyC', 'KeyZ', 'KeyE'], ['KeyW', 'KeyX', 'KeyA', 'KeyD']]
-// The cells of the group player i stands on; the other group is the empty seat.
-const P = (i) => KEYS[seats[i]]
+// The cells of the group player i stands on; the other group is the empty seat, where a second
+// player who joins by stepping (--p2step) stands.
+const P = (i) => KEYS[i < seats.length ? seats[i] : 1 - seats[0]]
 const EMPTY = KEYS[1 - seats[0]]
 const FRONT = 0, BACK = 1, LEFT = 2, RIGHT = 3
 const DELTA = [[0, -1], [0, 1], [-1, 0], [1, 0]]
@@ -46,15 +51,16 @@ const executable = process.env.MPSTUDIO_BROWSER
 const browser = await chromium.launch({ ...(executable ? { executablePath: executable } : { channel: 'chrome' }), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const log = []
 try {
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, ...(lang ? { locale: lang } : {}) })
   // The runtime treats the page as hosted when the app's message channel exists.
   if (host) {
     // The lobby's seats reach the runtime ahead of the game: the page's own boot script cannot overwrite them.
-    await page.addInitScript((taken) => {
+    await page.addInitScript(([taken, language]) => {
       window.__mpHost = { postMessage() {} }
       const cross2 = { id: 'cross2', groups: [{ cells: { front: 1, left: 7, right: 3, back: 9 } }, { cells: { front: 2, left: 4, right: 6, back: 8 } }] }
-      Object.defineProperty(window, '__mpBoot', { get: () => ({ layout: cross2, seats: taken }), set() {}, configurable: true })
-    }, seats)
+      const boot = { layout: cross2, seats: taken, ...(language ? { language } : {}) }
+      Object.defineProperty(window, '__mpBoot', { get: () => boot, set() {}, configurable: true })
+    }, [seats, lang])
   }
   page.on('console', m => { if (['error', 'warning'].includes(m.type())) log.push(`${m.type()}: ${m.text()}`) })
   page.on('pageerror', e => log.push(`pageerror: ${e.message}`))
@@ -119,6 +125,11 @@ try {
   await page.waitForFunction(() => window.__probe && window.__probe().state === 'title', null, { timeout: 90000 })
   await page.waitForTimeout(2200)
   await shot('title')
+  if (relang) {
+    await page.evaluate((language) => window.__mpDeliver(JSON.stringify({ t: 'language', language })), relang)
+    await page.waitForTimeout(1200)
+    await shot(`title-relang-${relang}`)
+  }
   await tap(P(0)[FRONT])
   await drive(s => s.state === 'select')
   await page.waitForTimeout(900)

@@ -261,18 +261,25 @@ func _hands(h: RefCounted) -> void:
 
 func _texts(h: RefCounted) -> void:
 	var flow := _select(2, 0)
-	var lines := flow.hint_lines()
-	h.check(lines[1] == "left = previous · right = next · both together = OK", "the English hint names the real feet: %s" % lines[1])
-	h.check(lines[0] == "左＝上一個 · 右＝下一個 · 兩格一起踩＝確定", "the Chinese hint names them too: %s" % lines[0])
-	var rows := flow.hint_rows()
-	var last: Dictionary = rows[0][rows[0].size() - 1]
-	var lit := 0
-	for t in last["glyph"]["tiles"]:
-		lit += 1 if t["lit"] else 0
-	h.check(last["key"] == ["left", "right"] and lit == 2, "the confirm entry is drawn as the captain's two tiles, both lit")
-	h.check(flow.menu.lang == "en", "asking for both lines leaves the menu's language alone")
+	var want := {
+		"en": "left = previous · right = next · both together = OK",
+		"zh-TW": "左＝上一個 · 右＝下一個 · 兩格一起踩＝確定",
+		"zh-Hans": "左＝上一个 · 右＝下一个 · 两格一起踩＝确定",
+		"ja": "左＝前の項目 · 右＝次の項目 · 両方同時に踏む＝決定",
+	}
+	for lang in want:
+		flow.menu.lang = lang
+		h.check(flow.hint_line() == want[lang], "the %s hint names the real feet: %s" % [lang, flow.hint_line()])
+		var row := flow.hint_items()
+		var last: Dictionary = row[row.size() - 1]
+		var lit := 0
+		for t in last["glyph"]["tiles"]:
+			lit += 1 if t["lit"] else 0
+		h.check(last["key"] == ["left", "right"] and lit == 2, "%s: the confirm entry is drawn as the captain's two tiles, both lit" % lang)
 	var title := Flow.new(2, 1)
-	h.check(title.hint_lines()[1] == "The first player to step runs the menu", "before anyone steps the hint says who runs the menu")
+	h.check(title.hint_line() == "The first player to step runs the menu", "before anyone steps the hint says who runs the menu")
+	title.menu.lang = "ja"
+	h.check(title.hint_line() == "最初に踏んだ人がメニューを操作します", "and says it in the menu's language")
 
 
 # Whatever the other seats do, on any menu screen, the captain's menu does not move.

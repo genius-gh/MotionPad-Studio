@@ -208,7 +208,7 @@ function checkOnPath(env, cwd) {
   }
   return found
     ? item('on-path', 'ok', 'mpstudio is on the PATH')
-    : item('on-path', 'warn', 'mpstudio is not on the PATH, so the short command will not be found', 'Run `npm link` in the Studio folder, or call it as `node <Studio folder>/src/cli/mpstudio.mjs`.')
+    : item('on-path', 'warn', 'mpstudio is not on the PATH, so the short command will not be found', `Install it with \`npm install -g ${NPM_PACKAGE}\`. In a clone of the Studio repository: run \`npm link\` there, or call it as \`node <Studio folder>/src/cli/mpstudio.mjs\`.`)
 }
 
 async function checkKey(keyFolder) {

@@ -75,7 +75,7 @@
       ? t(p.lastCheck.errors === 0 ? 'home.check.pass' : 'home.check.fail', { errors: p.lastCheck.errors, warnings: p.lastCheck.warnings, at: when(p.lastCheck.at) })
       : t('home.check.never')
     const tags = p.tags.length
-      ? p.tags.map(tag => h('span', { class: 'pill', text: tag.name ?? `${tag.id} (${t('home.tags.unknown')})` }))
+      ? p.tags.map(tag => h('span', { class: 'pill', text: tag.name ?? `${tag.id} (${t(tag.retired ? 'home.tags.retired' : 'home.tags.unknown')})` }))
       : t('home.tags.none')
     out.append(panel(null, facts([
       [t('home.id'), h('code', { text: p.id })],
@@ -140,6 +140,34 @@
         const owner = owners.get(selected)
         detail.textContent = !cell.sensing ? t('mat.detail.centre', { key: cell.key }) : owner ? t('mat.detail.used', { n: cell.n, key: cell.key, layout: layout.id, seat: owner.seat, name: owner.name }) : t('mat.detail.unused', { n: cell.n, key: cell.key })
       }
+      showSetup().catch(() => setupPanel.replaceChildren(h('h3', { text: t('mat.setup') }), h('p', { class: 'note', text: t('mat.setup.failed') })))
+    }
+
+    // The steps of pad-setup.json for the chosen layout, played as a compatible app's lobby plays them.
+    const setupPanel = h('section', { class: 'panel', 'aria-labelledby': 'setup-h' })
+    let player = null
+    let setupFor = null
+    async function showSetup() {
+      const layout = m.layouts[layoutIndex]
+      if (!m.setup || setupFor === layout.id) return
+      setupFor = layout.id
+      player?.destroy()
+      player = null
+      const heading = h('h3', { id: 'setup-h', text: t('mat.setup') })
+      if (m.setup.state !== 'ok') {
+        setupPanel.replaceChildren(heading, h('p', { class: 'note', text: t(`mat.setup.${m.setup.state}`) }), m.setup.reason ? h('p', { class: 'muted', text: m.setup.reason }) : null)
+        return
+      }
+      const steps = m.setup.layouts[layout.id]?.steps
+      if (!steps) {
+        setupPanel.replaceChildren(heading, h('p', { class: 'muted', text: t(layout.custom ? 'mat.setup.none' : 'mat.setup.preset', { layout: layout.id }) }))
+        return
+      }
+      const { createSetupPlayer } = await import('/assets/mat/setup-player.js')
+      if (setupFor !== layout.id) return
+      const groups = layout.seats.map(seat => ({ cells: Object.fromEntries(seat.cells.map(c => [c.name, c.cell])) }))
+      player = createSetupPlayer(document, { steps, groups, seats: Math.min(m.players.max, groups.length), preferred: navigator.languages ?? [], reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches })
+      setupPanel.replaceChildren(heading, h('p', { class: 'muted', text: t('mat.setup.intro', { layout: layout.id }) }), player.node)
     }
 
     m.layouts.forEach((layout, i) => {
@@ -161,6 +189,7 @@
     if (m.invalid) out.append(h('p', { class: 'note', text: t('mat.layouts.invalid') }))
     else if (!m.declared) out.append(h('p', { class: 'muted', text: t('mat.layouts.default') }))
     out.append(h('p', { text: t('mat.players', { min: m.players.min, max: m.players.max, checkin: m.checkin }) }), h('p', { class: 'muted', text: t('mat.pick') }), pick, grid, detail, h('div', { class: 'panel' }, seatTable))
+    if (m.setup) out.append(setupPanel)
     out.append(h('section', { class: 'panel' }, h('h3', { text: t('mat.keyboard') }), h('p', { text: t('mat.keyboard.text') }), h('pre', { text: 'Q W E\nA S D\nZ X C' })))
     update()
     return out

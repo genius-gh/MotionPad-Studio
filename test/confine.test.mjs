@@ -18,7 +18,7 @@ async function project(patch = {}, kit = 'webgl-2d') {
   await createProject({ dir, kit })
   const file = join(dir, 'game.json')
   const config = JSON.parse(readFileSync(file, 'utf8'))
-  const merged = { ...config, ...patch, ...(patch.build ? { build: { ...config.build, ...patch.build } } : {}) }
+  const merged = { ...config, tags: ['arcade'], ...patch, ...(patch.build ? { build: { ...config.build, ...patch.build } } : {}) }
   writeFileSync(file, JSON.stringify(merged))
   return dir
 }

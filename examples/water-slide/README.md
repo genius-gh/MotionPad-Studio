@@ -6,7 +6,15 @@ where you stand. Nobody can steer on their own, so the fun is the tacit agreemen
 keeps pushing sends the ring into the bank; pushes from both sides go straight. The screen is a real
 3D scene (slide, water, ring, riders), not a picture of the mat.
 
-Tags in `game.json`: `coop`, `sync` (the list is `mpstudio tags`).
+Tags in `game.json`: `arcade`, `coop`, `sync` (the list is `mpstudio tags`).
+
+## Try it on Plaza
+
+[Try it on Plaza](https://motionpad-plaza.genius-gh.com/games/vt4st5dndmtvojqqriuocspdde): the game's page on
+MotionPad Plaza, where it runs in the browser and the keyboard stands in for the mat. To play it on
+the mat with your feet, use MotionPad Play, the app that plays Plaza's games on a phone
+([Google Play](https://play.google.com/store/apps/details?id=com.geniusholdings.motionpad.play),
+[App Store](https://apps.apple.com/app/id6847628737)).
 
 ## How to play
 
@@ -29,10 +37,10 @@ Tags in `game.json`: `coop`, `sync` (the list is `mpstudio tags`).
 ### Menus
 
 The first player to step is the captain (crown and seat number on the screen) and runs the course
-choice and the results page with their feet; the hint bar at the bottom says which tiles. Other
-players' steps only make them wave. Anyone can also touch an option. The "ready" page before the
-first run is for everyone: each player steps once; after a wait the captain can start with those who
-are ready.
+choice and the results page with their feet; the hint bar at the bottom draws the tiles to step, lit
+in the captain's colour. Other players' steps only make them wave. Anyone can also touch an option.
+The "ready" page before the first run is for everyone: each player steps once; after a wait the
+captain can start with those who are ready.
 
 | Captain's group | How the captain steps |
 |---|---|
@@ -56,6 +64,26 @@ custom layouts are for authors who make their own games.
 
 Keyboard simulation in the Studio preview: Q W E / A S D / Z X C are cells 1 to 9.
 
+### Languages
+
+繁體中文, 简体中文, English and 日本語. The game uses the language its host asks for
+(`MotionPad.language`, and `languagechange` while it runs), otherwise the browser's. Japanese gets
+日本語; Chinese marked as Traditional or as Taiwan, Hong Kong or Macau gets 繁體中文, other Chinese
+简体中文; any other language gets English. The title stays 滑水道 in both kinds of Chinese.
+
+## Example prompts, rewritten for this README
+
+A game like this can start from one sentence to your agent and grow one request at a time. These
+are examples of what you could say at each stage, rewritten for this README to match the finished
+game; they are not a record of what was said while it was made.
+
+| Stage | You could say |
+|---|---|
+| Start | "Make a co-op game with three.js for two to four players: they stand around one swim ring on a water slide, and a step on any of a player's tiles pushes the ring away from where that player stands. Nobody can steer alone, so going straight takes agreement." |
+| Add a feature | "Add three courses, a lazy river, rapids with slalom gates, and falls with narrow stretches and drops, with stars to collect and boost pads, and let the first player to step pick the course with their feet." |
+| Fix a problem | "Mashing pushes as hard as a steady rhythm. Make a steady stroke push hardest, let fast mashing keep only part of the force, and make pushes from different players within a fraction of a second add up." |
+| Polish | "Help a team that struggles without taking over: after a long time let the water tow the ring, and when someone stops pushing for a while, steer the ring a little around rocks, never off a bank." |
+
 ## Build and run
 
 ```
@@ -78,13 +106,18 @@ otherwise adapts); `?layout=cross2` or `?layout=pairs4` (with `&players=2..4`) p
   kit's menu module; `flow.js` joins it to the rules and has no DOM.
 - `src/world.js`, `view.js`, `track.js`, `textures.js`: three.js rendering.
 - `src/hud.js`, `menu-ui.js`, `shapes.js`, `strings.js`, `audio.js`, `main.js`: interface, text
-  (zh-TW and English), sound, wiring.
+  (four languages), sound, wiring.
 - `tools/synth.mjs`: synthesises every sound. `tools/shots.mjs`: drives the game through
   keyboard events in headless Chrome and takes screenshots (`--layout`, `--players`, `--course`,
   `--lang`, `--captain`, `--skill`, `--size`, `--only title,ready,play,bank,results,summary`; every shot
-  checks the game is on the screen it names and stops otherwise). `tools/subset-font.py`: the font
-  subset (it also covers the hint-bar words of `menu.js`).
-- `licenses/`: three.js (MIT) and Noto Sans TC (SIL OFL 1.1).
+  checks the game is on the screen it names and stops otherwise).
+- `tools/subset-font.py <tc|sc|jp> <variable-font.ttf>`: one font subset per script, each holding
+  every character its languages show, including the hint-bar words of `menu.js`. The few characters
+  the Simplified Chinese and Japanese source fonts lack are drawn by the Traditional Chinese subset,
+  which every language lists second.
+- `tools/cover.mjs`: draws `public/cover.webp` with the game's own view in headless Chrome, at
+  3840 x 2160 scaled to 1920 x 1080. `tools/cover-scene.js` holds where the run stops and the camera.
+- `licenses/`: three.js (MIT) and Noto Sans TC, SC and JP (SIL OFL 1.1).
 
 The sounds are synthesised offline: nothing above 16 kHz, music at -16 LUFS, effects peaking
 at -3 dBFS.

@@ -13,6 +13,9 @@ import { takeSnapshot } from './snapshot.js'
 
 export const TOKEN_HEADER = 'x-dashboard-token'
 const WEB = fileURLToPath(new URL('./web/', import.meta.url))
+// The set-up player the preview shares (src/web/), served under /assets/mat/.
+const SHARED = fileURLToPath(new URL('../web/', import.meta.url))
+const SHARED_FILES = ['mat-shape.js', 'mat-tile.js', 'setup-frames.js', 'setup-player.js', 'setup.css']
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' }
 const SHOT_ID = /^\/img\/(shot-\d{1,3})$/
 const RELOAD_GAP_MS = 1000
@@ -46,6 +49,7 @@ function loadStatic() {
     }
   }
   walk(WEB)
+  for (const name of SHARED_FILES) files.set(`/assets/mat/${name}`, { type: TYPES[name.slice(name.lastIndexOf('.'))], body: readFileSync(join(SHARED, name)) })
   return files
 }
 

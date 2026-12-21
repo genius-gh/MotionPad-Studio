@@ -1,13 +1,14 @@
 extends SceneTree
 ## The game's test entry (game.json build.tests). It loads each suite itself, so a suite that does
 ## not parse is a failure here instead of a silent exit 0, and it requires every suite to reach its
-## "OK <name> <n> checks" line. Run one suite with: -- suite=rules (or fair, session); the fairness
+## "OK <name> <n> checks" line. Run one suite with: -- suite=rules (or fair, session, text); the fairness
 ## suite takes seeds=N. Exit 1 on any failure.
 
 const SUITES := {
 	"rules": "res://dev/test_rules.gd",
 	"fair": "res://dev/test_fair.gd",
 	"session": "res://dev/test_session.gd",
+	"text": "res://dev/test_text.gd",
 }
 
 

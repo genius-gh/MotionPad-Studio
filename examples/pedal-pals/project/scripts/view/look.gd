@@ -43,17 +43,39 @@ static func shape_points(kind: int, center: Vector2, r: float) -> PackedVector2A
 	return PackedVector2Array()
 
 
-## A filled shape with a dark outline, drawn on any CanvasItem during its draw.
-static func draw_shape(ci: CanvasItem, kind: int, center: Vector2, r: float, fill: Color, outline: Color, width := 4.0) -> void:
+## A shape's fill and its outline (`width` wide, centred on the edge), for Art to keep as two
+## pictures; a transparent colour leaves that part out.
+static func paint_shape(ci: CanvasItem, kind: int, center: Vector2, r: float, fill: Color, outline: Color, width := 4.0) -> void:
 	if kind == CIRCLE:
-		ci.draw_circle(center, r + width * 0.5, outline)
-		ci.draw_circle(center, r - width * 0.5, fill)
+		if fill.a > 0.0:
+			ci.draw_circle(center, r, fill, true, -1.0, true)
+		if outline.a > 0.0 and width > 0.0:
+			ci.draw_arc(center, r, 0.0, TAU, 48, outline, width, true)
 		return
 	var pts := shape_points(kind, center, r)
+	if fill.a > 0.0:
+		ci.draw_colored_polygon(pts, fill)
+	if outline.a > 0.0 and width > 0.0:
+		var closed := pts.duplicate()
+		closed.append(pts[0])
+		ci.draw_polyline(closed, outline, width, true)
+
+
+## The captain's crown, its top-left at `at`, `k` times its 24 x 15 design.
+static func paint_crown(ci: CanvasItem, at: Vector2, k: float, colour: Color) -> void:
+	var pts := PackedVector2Array()
+	for point in [Vector2(2, 14), Vector2(1, 3), Vector2(7, 8), Vector2(12, 1), Vector2(17, 8), Vector2(23, 3), Vector2(22, 14)]:
+		pts.append(at + point * k)
 	var closed := pts.duplicate()
 	closed.append(pts[0])
-	ci.draw_colored_polygon(pts, fill)
-	ci.draw_polyline(closed, outline, width, true)
+	ci.draw_colored_polygon(pts, colour)
+	ci.draw_polyline(closed, INK, 2.5, true)
+
+
+## The ready tick on a player's card.
+static func paint_tick(ci: CanvasItem, c: Vector2) -> void:
+	ci.draw_circle(c, 17.0, Color("7dff9a"), true, -1.0, true)
+	ci.draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 7), c + Vector2(9, -7)]), INK, 4.0, true)
 
 
 static func rounded_points(rect: Rect2, radius: float, steps := 6) -> PackedVector2Array:

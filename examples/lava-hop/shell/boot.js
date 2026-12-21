@@ -36,6 +36,28 @@
     return el.animate ? el.animate(frames, options) : null
   }
 
+  // The loading screen speaks the game's language: the host's (MotionPad.language), else the
+  // browser's, read the way the game's menu module reads it (MatMenu.pick_lang).
+  var WORDS = {
+    'zh-TW': { tag: 'zh-Hant', title: '熔岩跳格', download: '下載中', compile: '編譯中', start: '啟動引擎', warm: '準備中', fail: '無法啟動遊戲', font: '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif' },
+    'zh-Hans': { tag: 'zh-Hans', title: '熔岩跳格', download: '下载中', compile: '编译中', start: '启动引擎', warm: '准备中', fail: '无法启动游戏', font: '"PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif' },
+    en: { tag: 'en', title: 'Lava Hop', download: 'Downloading', compile: 'Compiling', start: 'Starting the engine', warm: 'Getting ready', fail: 'The game could not start', font: 'system-ui, "Segoe UI", Roboto, sans-serif' },
+    ja: { tag: 'ja', title: 'ようがんジャンプ', download: 'ダウンロード中', compile: 'コンパイル中', start: 'エンジンを起動中', warm: '準備中', fail: 'ゲームを起動できません', font: '"Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif' },
+  }
+  function pickLang(tag) {
+    if (typeof tag !== 'string') return 'en'
+    var parts = tag.toLowerCase().replace(/_/g, '-').split('-')
+    if (parts[0] === 'ja') return 'ja'
+    if (parts[0] !== 'zh') return 'en'
+    var script = parts.length > 1 && parts[1].length === 4 ? parts[1] : ''
+    if (script === 'hant') return 'zh-TW'
+    if (script === 'hans') return 'zh-Hans'
+    var region = parts[script ? 2 : 1] || ''
+    return region === 'tw' || region === 'hk' || region === 'mo' ? 'zh-TW' : 'zh-Hans'
+  }
+  var mp = window.MotionPad
+  var words = WORDS[pickLang((mp && mp.language) || navigator.language)]
+
   css(doc.documentElement, { height: '100%', background: '#0d0605' })
   css(doc.body, { margin: '0', height: '100%', overflow: 'hidden', background: '#0d0605', touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none' })
   css(doc.getElementById('canvas'), { display: 'block', outline: 'none' })
@@ -43,7 +65,7 @@
   var loader = div(doc.body, {
     position: 'fixed', inset: '0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
     background: 'radial-gradient(ellipse at 50% 60%, #3a1408 0%, #150806 55%, #0d0605 100%)', zIndex: '1', overflow: 'hidden',
-    fontFamily: '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif', color: '#ffe9cf',
+    fontFamily: words.font, color: '#ffe9cf',
   })
   for (var i = 0; i < 14; i++) {
     var ember = div(loader, {
@@ -56,25 +78,43 @@
       { transform: 'translateY(-' + (55 + (i * 13) % 40) + 'vh) scale(0.4)', opacity: 0 },
     ], { duration: 2600 + (i * 290) % 1700, delay: (i * 410) % 2600, iterations: Infinity, easing: 'ease-out' })
   }
-  var title = div(loader, { fontSize: 'min(14vw, 22vh)', fontWeight: '900', letterSpacing: '0.08em', color: '#ff9e1f', textShadow: '0 0.06em 0 #8c0f00, 0 0 0.25em #ff5a1a', position: 'relative' })
-  title.textContent = '熔岩跳格'
+  var title = div(loader, { fontWeight: '900', letterSpacing: '0.08em', color: '#ff9e1f', textShadow: '0 0.06em 0 #8c0f00, 0 0 0.25em #ff5a1a', position: 'relative', whiteSpace: 'nowrap' })
   animate(title, [{ transform: 'translateY(0)' }, { transform: 'translateY(-1.2vh)' }, { transform: 'translateY(0)' }], { duration: 2200, iterations: Infinity, easing: 'ease-in-out' })
   var track = div(loader, { width: 'min(60vw, 900px)', height: 'max(14px, 2.2vh)', marginTop: '6vh', borderRadius: '999px', background: '#2a120b', boxShadow: 'inset 0 0 0 2px #5a2410', overflow: 'hidden', position: 'relative' })
   var bar = div(track, { position: 'absolute', inset: '0', borderRadius: '999px', background: 'linear-gradient(90deg, #ff3d00, #ff9a1f, #ffd35a)', boxShadow: '0 0 18px #ff6a1a', transformOrigin: '0 50%', transform: 'scaleX(0)' })
   var shine = div(track, { position: 'absolute', top: '0', bottom: '0', left: '0', width: '30%', background: 'linear-gradient(90deg, transparent, rgba(255,240,200,0.55), transparent)' })
   animate(shine, [{ transform: 'translateX(-100%)' }, { transform: 'translateX(340%)' }], { duration: 1300, iterations: Infinity, easing: 'ease-in-out' })
   var note = div(loader, { marginTop: '2.5vh', fontSize: 'max(16px, 3.2vh)', opacity: '0.8', letterSpacing: '0.1em' })
-  note.textContent = '下載中'
 
   // The bar is split into the phases a phone actually spends time in. Download moves with the
   // bytes; the phases without a progress signal ease toward their end so the bar keeps moving.
   var PHASES = {
-    download: { from: 0, to: 0.45, text: '下載中' },
-    compile: { from: 0.45, to: 0.7, text: '編譯中', ease: 6000 },
-    start: { from: 0.7, to: 0.9, text: '啟動引擎', ease: 4000 },
-    warm: { from: 0.9, to: 0.99, text: '準備中', ease: 1500 },
+    download: { from: 0, to: 0.45 },
+    compile: { from: 0.45, to: 0.7, ease: 6000 },
+    start: { from: 0.7, to: 0.9, ease: 4000 },
+    warm: { from: 0.9, to: 0.99, ease: 1500 },
   }
   var phase = 'download'
+  var failed = false
+  // A title in full-width characters is set smaller when it has more of them, so it fits the width.
+  function showWords() {
+    doc.documentElement.lang = words.tag
+    doc.title = words.title
+    loader.style.fontFamily = words.font
+    var units = 0
+    for (var i = 0; i < words.title.length; i++) units += words.title.charCodeAt(i) > 0x2e80 ? 1.08 : 0.62
+    title.style.fontSize = 'min(14vw, 22vh, ' + (88 / units).toFixed(2) + 'vw)'
+    title.textContent = words.title
+    note.textContent = failed ? words.fail : words[phase]
+  }
+  showWords()
+  // Play sends its language with its first message to the page, which can arrive after this ran.
+  if (mp && typeof mp.on === 'function') {
+    mp.on('languagechange', function (e) {
+      words = WORDS[pickLang(e.language)]
+      if (loader.isConnected) showWords()
+    })
+  }
   var shownProgress = 0
   var barAnim = null
   window.__lavaPhases = { at: {} }
@@ -89,14 +129,15 @@
     if (!PHASES[name] || PHASES[name].from < PHASES[phase].from) return
     phase = name
     window.__lavaPhases.at[name] = Math.round(performance.now())
-    note.textContent = PHASES[name].text
+    note.textContent = words[name]
     setBar(PHASES[name].from, 150)
     if (PHASES[name].ease) setBar(PHASES[name].from + (PHASES[name].to - PHASES[name].from) * 0.92, PHASES[name].ease)
   }
   window.__lavaPhases.at.download = Math.round(performance.now())
 
   function fail(error) {
-    note.textContent = '無法啟動遊戲'
+    failed = true
+    note.textContent = words.fail
     bar.style.background = '#7a2a1a'
     console.error(error)
   }

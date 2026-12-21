@@ -1,14 +1,17 @@
 {
   "id": "water-slide",
   "title": "滑水道 Water Slide",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "tags": [
+    "arcade",
     "coop",
     "sync"
   ],
   "languages": [
     "zh-Hant",
-    "en"
+    "zh-Hans",
+    "en",
+    "ja"
   ],
   "entry": "index.html",
   "players": [
@@ -41,7 +44,9 @@
   "assets": {
     "groups": {
       "boot": [
-        "fonts/ui.woff2"
+        "fonts/ui.woff2",
+        "fonts/ui-sc.woff2",
+        "fonts/ui-jp.woff2"
       ],
       "stage": [
         "assets/push0.wav",

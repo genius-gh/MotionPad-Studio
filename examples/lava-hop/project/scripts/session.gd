@@ -52,7 +52,7 @@ func _init(p_host_seats := 1, p_seed := 20261210, p_seats_final := false, p_grou
 	seats_final = p_seats_final
 	seed_value = p_seed
 	joined[1] = host_seats >= 2
-	menu = MatMenu.new(MatMenu.preset_seats("cross2", _joined_seats(), looks), [], "choose", -1, {}, {}, "zh-TW")
+	menu = MatMenu.new(MatMenu.preset_seats("cross2", _joined_seats(), looks), [], "choose", -1, {}, {}, LavaText.lang)
 	menu.groups = looks
 	_goto(Phase.TITLE)
 

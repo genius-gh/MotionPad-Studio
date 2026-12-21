@@ -1,7 +1,8 @@
 shader_type canvas_item;
 // The top face of one stone slab: stone with a lit bevel, cracks that glow while the warning
 // runs, and glowing edges when it has just come back. The expensive parts run only while their
-// uniform is non-zero, so a calm board is cheap.
+// uniform is non-zero, so a calm board is cheap. A cracking slab also carries its warning marks
+// here (tile.gd): the zig-zag crack, the ring that empties with the time left, and the "!".
 
 uniform float aspect = 1.5;
 uniform float warn = 0.0;
@@ -10,6 +11,9 @@ uniform float flash = 0.0;
 uniform float dim = 0.0;
 uniform float seed = 0.0;
 uniform float tint = 0.0;
+// 1 in the last ticks of a warning: a wider ring; white is 1 on each white-hot blink there.
+uniform float final_ring = 0.0;
+uniform float white = 0.0;
 // Only on the material every calm slab shares (game.gd): one material lets the calm tops draw as
 // one batch, so each slab finds its cell, and with it its seed and tint, from where it is drawn.
 uniform bool from_position = false;
@@ -75,6 +79,52 @@ float vedge(vec2 p) {
 	return d2 - d1;
 }
 
+float segment(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
+}
+
+float box(vec2 p, vec2 half_size) {
+	vec2 d = abs(p) - half_size;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+// How much of the pixel a shape covers, from its signed distance (negative inside) and the size of
+// one pixel, both in the top's height.
+float cover(float d, float px) {
+	return clamp(0.5 - d / px, 0.0, 1.0);
+}
+
+// The warning marks over the stone. q is the point from the top's centre and w its width, both in
+// the top's height; the shapes and colours are the ones the marks had as lines and arcs.
+vec3 marks(vec3 col, vec2 q, float w, float px) {
+	float a = clamp(warn * 2.2, 0.0, 1.0);
+	vec3 hot = white > 0.5 ? vec3(1.0, 0.97, 0.85) : mix(vec3(1.0, 0.62, 0.12), vec3(1.0, 0.22, 0.04), warn);
+	float z = segment(q, vec2(-0.40 * w, -0.16), vec2(-0.24 * w, 0.14));
+	z = min(z, segment(q, vec2(-0.24 * w, 0.14), vec2(-0.09 * w, -0.2)));
+	z = min(z, segment(q, vec2(-0.09 * w, -0.2), vec2(0.07 * w, 0.2)));
+	z = min(z, segment(q, vec2(0.07 * w, 0.2), vec2(0.22 * w, -0.14)));
+	z = min(z, segment(q, vec2(0.22 * w, -0.14), vec2(0.40 * w, 0.16)));
+	col = mix(col, vec3(0.12, 0.03, 0.01), cover(z - 0.065, px) * 0.9 * a);
+	col = mix(col, hot, cover(z - 0.0375, px) * a);
+	float rr = min(0.3, 0.2 * w);
+	float ww = rr * 0.42 * (final_ring > 0.5 ? 1.3 : 1.0);
+	float r = length(q);
+	col = mix(col, vec3(0.08, 0.025, 0.012), cover(r - rr - ww * 0.9, px) * 0.88);
+	float ring = cover(abs(r - rr) - ww * 0.5, px);
+	col = mix(col, vec3(0.35, 0.12, 0.05), ring * 0.95);
+	// The arc of the time left starts at the top and runs clockwise on screen.
+	float turn = atan(q.x, -q.y);
+	turn += turn < 0.0 ? TAU : 0.0;
+	float left = clamp(1.0 - warn, 0.0, 1.0);
+	float arc = clamp((TAU * left - turn) * r / px + 0.5, 0.0, 1.0) * clamp(turn * r / px + 0.5, 0.0, 1.0);
+	col = mix(col, hot, ring * arc);
+	vec3 bang = white > 0.5 ? vec3(0.9, 0.2, 0.05) : vec3(1.0, 0.97, 0.85);
+	float mark = min(box(q - vec2(0.0, -0.19 * rr), vec2(0.13 * rr, 0.31 * rr)), length(q - vec2(0.0, 0.38 * rr)) - 0.15 * rr);
+	return mix(col, bang, cover(mark, px));
+}
+
 void fragment() {
 	vec2 sc = vec2(aspect, 1.0);
 	vec2 uv = UV * sc;
@@ -120,5 +170,9 @@ void fragment() {
 	}
 	col += vec3(1.0, 0.82, 0.55) * flash;
 	col *= 1.0 - 0.62 * dim;
+	if (warn > 0.0) {
+		vec2 mq = uv - c0;
+		col = marks(col, mq, aspect, max((fwidth(mq.x) + fwidth(mq.y)) * 0.5, 1e-5));
+	}
 	COLOR = vec4(col, alpha * COLOR.a);
 }

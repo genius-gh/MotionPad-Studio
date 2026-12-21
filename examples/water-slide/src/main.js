@@ -6,15 +6,20 @@ import { createFlow } from './flow.js'
 import { createHud } from './hud.js'
 import { createMenuView } from './menu-ui.js'
 import { createRules } from './rules.js'
-import { createText, pickLanguage } from './strings.js'
+import { HTML_LANG, createText, fontOf, pickLanguage } from './strings.js'
 import { createView } from './view.js'
 
 const MP = window.MotionPad
 const params = new URLSearchParams(location.search)
-const t = createText(navigator.language)
+// The app's display language when the host gives one; a browser without a host has its own.
+let lang = pickLanguage(MP.language ?? navigator.language)
+let t = createText(lang)
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-document.documentElement.lang = /^zh/i.test(navigator.language) ? 'zh-Hant' : 'en'
-document.title = `${t('title')}`
+function showLanguage() {
+  document.documentElement.lang = HTML_LANG[lang]
+  document.title = t('title')
+}
+showLanguage()
 
 const stage = document.getElementById('stage')
 function fit() {
@@ -32,7 +37,6 @@ const sound = new Sound()
 const seatsNow = () => MP.players.map(p => ({ player: p.player, group: p.group ?? p.player, cells: [...p.cells] }))
 const rules = createRules({ seats: seatsNow() })
 const st = rules.state()
-const lang = pickLanguage(navigator.language)
 const flow = createFlow({
   rules,
   layout,
@@ -137,6 +141,22 @@ MP.on('up', (e) => { flow.feed(e) })
 MP.on('pause', () => { rules.pause(); sound.freeze(); handle(rules.drain()) })
 MP.on('resume', () => { rules.resume(); sound.thaw(); handle(rules.drain()) })
 
+// The host's first language may arrive after the first screen is drawn, so every text is redrawn.
+function setLanguage(tag) {
+  const next = pickLanguage(tag)
+  if (next === lang) return
+  lang = next
+  t = createText(lang)
+  showLanguage()
+  hud.setText(t)
+  flow.setLang(lang)
+}
+try {
+  MP.on('languagechange', (e) => setLanguage(e.language))
+} catch {
+  // A host older than languagechange refuses the event name; the language read at boot stays.
+}
+
 function watchSeats(now) {
   const seats = seatsNow()
   if (seats.length !== lastSeatCount || JSON.stringify(seats) !== JSON.stringify(st.seats.map(s => ({ player: s.player, group: s.group, cells: s.cells })))) {
@@ -206,7 +226,7 @@ function frame(nowPage) {
 
 async function boot() {
   hud.setLoad(0.05)
-  try { await document.fonts.load('800 40px WaterUI', t('title')) } catch { /* the page falls back to a system font */ }
+  try { await document.fonts.load(`800 40px "${fontOf(lang).family}"`, t('title')) } catch { /* the page falls back to a system font */ }
   await MP.assets.load('boot', (p) => hud.setLoad(0.05 + p * 0.3))
   hud.update(st)
   view.update(st, 0.016, COURSES)

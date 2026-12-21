@@ -1,7 +1,10 @@
 class_name TrackView
 extends Node2D
-## The track and everything around it, drawn once. Nothing here changes during a race, so the
-## engine keeps the drawing and spends no time on it per frame.
+## The track and everything around it. Nothing here changes during a race; TrackBake draws it
+## into a texture when a race is set up and the race shows that texture.
+
+## How far a prop's drawing reaches from its point (the meadow tree's shadow, the frost tree's top).
+const PROP_REACH := 72.0
 
 var track: TrackData
 var theme: Dictionary
@@ -24,6 +27,8 @@ func _edge(s: float, side: float) -> Vector2:
 func _draw() -> void:
 	if track == null:
 		return
+	# Drawn again whenever the texture is (a resize): the same seed gives the same scenery.
+	_rng.seed = hash(track.id)
 	_ground()
 	var hw := track.half_width()
 	var loop := PackedVector2Array(track.points)
@@ -37,14 +42,16 @@ func _draw() -> void:
 	_lanes()
 	_start_line(hw)
 	_scenery(hw)
+	_margins()
 
 
 func _ground() -> void:
-	draw_rect(Rect2(-100, -100, 2120, 1280), theme["ground"])
+	var area := TrackBake.REGION.grow(8.0)
+	draw_rect(area, theme["ground"])
 	var id := track.id
 	if id == "meadow":
-		for i in 14:
-			draw_rect(Rect2(-100, -100 + i * 100, 2120, 50), theme["ground2"])
+		for band in bands(id):
+			draw_rect(Rect2(area.position.x, band.x, area.size.x, band.y), theme["ground2"])
 	elif id == "dunes":
 		for i in 9:
 			var c := Vector2(_rng.randf_range(0, 1920), _rng.randf_range(0, 1080))
@@ -178,6 +185,67 @@ func _scenery(hw: float) -> void:
 				_dune_prop(p, roll)
 			_:
 				_frost_prop(p, roll)
+
+
+## The meadow's mown bands as (y, height), across the whole ground: TrackBake goes on drawing them
+## past the texture.
+static func bands(id: String) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if id == "meadow":
+		for i in 14:
+			out.append(Vector2(-100.0 + float(i) * 100.0, 50.0))
+	return out
+
+
+# Ground marks and scenery beside the 1920-wide world, seen on screens wider than 16:9. Drawn after
+# everything else, so the random numbers above, and the track as it always looked, stay the same.
+# Nothing here reaches out of its side strip: past the texture the ground goes on with no marks or
+# scenery, and one cut at the texture's edge would show where the texture ends.
+func _margins() -> void:
+	var sides: Array[Rect2] = [
+		Rect2(TrackBake.REGION.position.x, TrackBake.REGION.position.y, -TrackBake.REGION.position.x, TrackBake.REGION.size.y),
+		Rect2(1920.0, TrackBake.REGION.position.y, TrackBake.REGION.end.x - 1920.0, TrackBake.REGION.size.y),
+	]
+	for side in sides:
+		match track.id:
+			"dunes":
+				for i in 2:
+					var r := _rng.randf_range(80.0, 110.0)
+					var reach := r * 0.96 + 13.0
+					var c := _point_in(side.grow_individual(-reach, -r - 13.0, -reach, -13.0))
+					draw_arc(c, r, PI * 1.1, PI * 1.9, 24, theme["ground2"], 26.0, true)
+			"frost":
+				for i in 3:
+					var r := _rng.randf_range(60.0, 110.0)
+					draw_circle(_point_in(side.grow(-r)), r, theme["ground2"])
+				for i in 10:
+					draw_circle(_point_in(side.grow(-6.0)), _rng.randf_range(2.0, 5.0), Color(1, 1, 1, 0.9))
+		var placed: Array[Vector2] = []
+		var tries := 0
+		while placed.size() < 9 and tries < 400:
+			tries += 1
+			var p := _point_in(side.grow(-PROP_REACH))
+			var too_close := false
+			for q in placed:
+				if q.distance_squared_to(p) < 90.0 * 90.0:
+					too_close = true
+					break
+			if not too_close:
+				placed.append(p)
+		placed.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
+		for p in placed:
+			var roll := _rng.randf()
+			match track.id:
+				"meadow":
+					_meadow_prop(p, roll)
+				"dunes":
+					_dune_prop(p, roll)
+				_:
+					_frost_prop(p, roll)
+
+
+func _point_in(area: Rect2) -> Vector2:
+	return Vector2(_rng.randf_range(area.position.x, area.end.x), _rng.randf_range(area.position.y, area.end.y))
 
 
 func _meadow_prop(p: Vector2, roll: float) -> void:

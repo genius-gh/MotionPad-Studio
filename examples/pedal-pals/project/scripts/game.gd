@@ -2,18 +2,21 @@ extends Node2D
 ## The scene: owns the Flow (rules) and turns what it says into pictures and sounds. All game
 ## rules live in scripts/core; this file never decides who is ahead.
 
-const FONT_BAKED := "res://fonts/pedalpals-black.res"
-const FONT_SOURCE := "res://fonts/pedalpals-black.ttf"
+const FONT_DIR := "res://fonts/"
 const SCREEN := Vector2(1920.0, 1080.0)
 const ZOOM_MAX := 1.4
 
 var flow: Flow
 var font: Font
+## Every font file loaded, kept for the session: a canvas keeps the glyphs it was given until it is
+## drawn again, and the glyphs of a freed font show as blocks.
+var _fonts := {}
+var art: Art
 var sound: Sound
 var hud: Hud
 var camera: Camera2D
 var world: Node2D
-var track_view: TrackView
+var track_view: TrackBake
 var items_view: ItemsView
 var fx: FxView
 var karts: Array[KartView] = []
@@ -28,21 +31,33 @@ var _final_flag := -1
 
 
 func _ready() -> void:
-	font = _load_font()
 	var seated := MP.seated_players()
 	var count := 0
 	for seat in seated:
 		count = maxi(count, seat + 1)
 	flow = Flow.new(count, int(Time.get_ticks_usec() & 0xffffff), seated, MP.groups_by_player())
+	_use_language(MP.language())
+	MP.language_changed.connect(_use_language)
+	# The pictures are painted from the Traditional Chinese font's digits; the words use the
+	# language's own font.
+	art = Art.new()
+	art.font = _load_font(Strings.BASE_FONT)
+	add_child(art)
+	art.build()
 	world = Node2D.new()
 	add_child(world)
-	track_view = TrackView.new()
+	track_view = TrackBake.new()
+	track_view.zoom_max = ZOOM_MAX
 	world.add_child(track_view)
 	items_view = ItemsView.new()
 	items_view.z_index = 5
+	items_view.art = art
+	art.prepare(items_view)
 	world.add_child(items_view)
 	fx = FxView.new()
 	fx.z_index = 1500
+	fx.art = art
+	art.prepare(fx)
 	world.add_child(fx)
 	camera = Camera2D.new()
 	camera.position = SCREEN * 0.5
@@ -55,19 +70,40 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.font = font
 	hud.flow = flow
+	hud.art = art
+	art.prepare(hud)
 	layer.add_child(hud)
 	MP.stepped.connect(_on_stepped)
 	MP.released.connect(_on_released)
 	MP.host_paused.connect(_on_paused)
 	MP.host_resumed.connect(_on_resumed)
-	_bind(flow.sim)
 	_react_to_state()
 
 
-func _load_font() -> Font:
-	if ResourceLoader.exists(FONT_BAKED):
-		return load(FONT_BAKED)
-	return load(FONT_SOURCE)
+func _load_font(file: String) -> Font:
+	if not _fonts.has(file):
+		var baked := FONT_DIR + file + ".res"
+		_fonts[file] = load(baked) if ResourceLoader.exists(baked) else load(FONT_DIR + file + ".ttf")
+	return _fonts[file]
+
+
+## Shows the game in the language a BCP 47 tag names (the host's, else the browser's).
+func _use_language(tag: String) -> void:
+	var lang := MatMenu.pick_lang(tag)
+	Strings.lang = lang
+	flow.menu.lang = lang
+	var base := _load_font(Strings.BASE_FONT)
+	var own: String = Strings.OWN_FONT[lang]
+	if own == "":
+		font = base
+	else:
+		font = _load_font(own)
+		font.fallbacks = [base]
+	if hud != null:
+		hud.font = font
+		hud.overlay.font = font
+		# A paused game draws nothing new on its own, and the host may change its language then.
+		hud.queue_redraw()
 
 
 func _on_stepped(player: int, key: String, _cell: int, t: float, _strength: float) -> void:
@@ -104,6 +140,9 @@ func _on_resumed() -> void:
 
 
 func _process(delta: float) -> void:
+	# The pictures are painted a frame after the start; until then the loading cover stays up.
+	if art.texture == null:
+		return
 	_acc += minf(delta, 0.1)
 	var steps := 0
 	while _acc >= RaceSim.DT and steps < 5:
@@ -140,7 +179,7 @@ func _bind(sim: RaceSim) -> void:
 	items_view.setup(sim)
 	for r in sim.racers:
 		var k := KartView.new()
-		k.setup(r, sim.track, font)
+		k.setup(r, sim.track, art)
 		world.add_child(k)
 		karts.append(k)
 	camera.position = SCREEN * 0.5
@@ -173,30 +212,37 @@ func _handle(events: Array[Dictionary]) -> void:
 			"stroke":
 				var r := flow.sim.racers[seat]
 				sound.play("pedal_l" if e["foot"] == 0 else "pedal_r", 1.0 + 0.012 * float(r.groove))
-				fx.ring(kart.position, Look.COLORS[r.group], 40.0)
+				if kart != null:
+					fx.ring(kart.position, Look.COLORS[r.group], 40.0)
 			"lane":
 				sound.play("lane")
-				fx.spark(kart.position, Color.WHITE, 6, 110.0)
+				if kart != null:
+					fx.spark(kart.position, Color.WHITE, 6, 110.0)
 			"zip":
 				sound.play("zip")
-				fx.spark(kart.position, Color("ffd23f"), 14, 220.0)
+				if kart != null:
+					fx.spark(kart.position, Color("ffd23f"), 14, 220.0)
 			"puddle":
 				sound.play("puddle")
-				fx.spark(kart.position, Color("b45ae6"), 10, 120.0)
+				if kart != null:
+					fx.spark(kart.position, Color("b45ae6"), 10, 120.0)
 			"bubble":
 				sound.play("bubble")
-				fx.ring(kart.position, Color(0.6, 0.92, 1.0), 70.0)
+				if kart != null:
+					fx.ring(kart.position, Color(0.6, 0.92, 1.0), 70.0)
 			"pop":
 				sound.play("pop")
-				fx.spark(kart.position, Color(0.7, 0.95, 1.0), 16, 200.0)
+				if kart != null:
+					fx.spark(kart.position, Color(0.7, 0.95, 1.0), 16, 200.0)
 			"lap":
 				sound.play("final" if e["final"] else "lap")
 				if e["final"] and _final_flag != flow.round_no:
 					_final_flag = flow.round_no
-					hud.show_banner(Strings.zh("final_lap"), Strings.en("final_lap"), 1.8)
+					hud.show_banner("final_lap", 1.8)
 			"finish":
 				sound.play("finish")
-				fx.spark(kart.position, Color.WHITE, 18, 260.0)
+				if kart != null:
+					fx.spark(kart.position, Color.WHITE, 18, 260.0)
 			"count":
 				sound.play("count")
 			"go":
@@ -210,10 +256,12 @@ func _refresh(delta: float) -> void:
 	items_view.refresh(_clock)
 	_dust_t -= delta
 	var show_world := flow.state != Flow.S.SELECT and flow.state != Flow.S.PODIUM
+	var racing := flow.state in [Flow.S.RACE, Flow.S.FINISH]
 	items_view.visible = show_world
 	for k in karts:
 		k.visible = show_world
 		k.marker.visible = show_world
+		k.show_rank = racing
 		var screen_y := (k.position.y - camera.position.y) * camera.zoom.y + SCREEN.y * 0.5
 		k.marker_below = screen_y < 300.0
 		k.refresh(delta, _clock)
@@ -241,8 +289,11 @@ func _aim_camera(delta: float) -> void:
 			var box := hi - lo
 			want_zoom = clampf(minf(SCREEN.x / (box.x + 640.0), SCREEN.y / (box.y + 560.0)), 1.0, ZOOM_MAX)
 			want_pos = (lo + hi) * 0.5
-	var half := SCREEN * 0.5 / want_zoom
-	want_pos = want_pos.clamp(half, SCREEN - half)
+	# The screen may be wider (or taller) than 16:9: keep what it shows inside the world, and
+	# centre the axis on which even the whole world is narrower than the screen.
+	var half := get_viewport_rect().size * 0.5 / want_zoom
+	for axis in 2:
+		want_pos[axis] = SCREEN[axis] * 0.5 if half[axis] * 2.0 >= SCREEN[axis] else clampf(want_pos[axis], half[axis], SCREEN[axis] - half[axis])
 	var blend := 1.0 - exp(-2.2 * delta)
 	camera.zoom = camera.zoom.lerp(Vector2(want_zoom, want_zoom), blend)
 	camera.position = camera.position.lerp(want_pos, blend)

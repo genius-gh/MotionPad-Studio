@@ -1,6 +1,6 @@
 {
   "name": "motionpad-studio",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Toolkit for building floor-mat web games with a coding agent and exporting them as signed game packages",
   "type": "module",
   "keywords": [

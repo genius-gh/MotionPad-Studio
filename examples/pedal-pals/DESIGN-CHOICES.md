@@ -1,6 +1,6 @@
 # Design choices: Pedal Pals (踏踏小車隊)
 
-Concept: one to four players share the mat (`pairs4`: two cells each, one per foot) and race little pedal karts three laps around a looping track. Stepping left, right, left, right pedals; two quick steps on one foot change lane; items on the track help or slow; the kart behind is helped so a small child finishes near a grown-up. The screen is the race itself, never a picture of the mat. A round lasts 60 to 90 seconds. Nobody is eliminated.
+Concept: one to four players share the mat (`pairs4`: two cells each, one per foot) and race little pedal karts three laps around a looping track. Stepping left, right, left, right pedals; two quick steps on one foot change lane; items on the track help or slow; the kart behind is helped so slower riders finish near faster ones. The screen is the race itself, never a picture of the mat. A round lasts 60 to 90 seconds. Nobody is eliminated.
 
 ## The ten questions of `technique-picker`
 
@@ -25,27 +25,28 @@ Concept: one to four players share the mat (`pairs4`: two cells each, one per fo
 | `hold-vs-tap` (inverse) | one foot repeated must not be a good strategy | a repeat on the same foot adds 0.012 power (a stroke adds 0.4) | `suite_pedal` "mashing" |
 | `chord-window` (reused for the double step) | steering without a third control | two steps on one foot 0.07 to 0.38 s apart move one lane that way; cooldown 0.7 s; three lanes | `suite_steer` |
 | `acceleration-friction` | the kart should feel heavy, not twitch | response 3.2 per second (ice 1.7), coast 1.3 (sand 1.7, ice 0.55) | `suite_pedal`, `suite_flow` |
-| `catch-up` | a small child and a grown-up on one screen | kart behind the leader: up to +65 percent speed, full effect at 650 px behind (starts at 150 px); a leader more than 300 px ahead of the second gives back up to 18 percent over 900 px. Deliberately stronger than the 10 to 20 percent the technique file suggests: at half the cadence (see below) 20 percent is not enough to finish near each other | `suite_catchup` |
+| `catch-up` | riders of very different pace on one screen | kart behind the leader: up to +65 percent speed, full effect at 650 px behind (starts at 150 px); a leader more than 300 px ahead of the second gives back up to 18 percent over 900 px. Deliberately stronger than the 10 to 20 percent the technique file suggests: at half the cadence (see below) 20 percent is not enough to finish near each other | `suite_catchup` |
 | `visible-mastery` | the speed bar and the groove show effort | speed bar on every card, pedals light up when a foot is down | picture |
-| `presence-colour-groups` | tell four karts apart from three metres | colour AND shape: 1 red circle, 2 yellow square, 3 green triangle, 4 purple diamond; the shape is also on the helmet and on the card; a place badge on the marker | picture |
+| `presence-colour-groups` | tell four karts apart from three metres | colour AND shape: 1 red circle, 2 yellow square, 3 green triangle, 4 purple diamond; the shape is also on the helmet and on the card; a place badge on the marker once the race starts (on the grid and in the title it would rank karts that are not racing) | picture |
 | `join-leave` | seats may be empty or wake late | a seat wakes at its first step; a sleeping kart is dimmed, left out of the camera, the catch-up and the finish; a sleeping seat starts from the grid by stepping; nobody joins inside the game, the lobby check-in is final | `suite_finish` |
 | `teach-by-doing` | no one reads | the title and the grid are playable; the grid lets the karts roll up to a gate (warm-up of 4 to 10 s) and the card of a player who has not done 6 strokes blinks left, right | `suite_flow` |
 | `contextual-prompt` | the cue appears only when needed | foot cue on the card until 6 strokes; the lane tip and item legend only on the grid | picture |
 | position names, not cell numbers | the owner ruled that actions follow the laid-out tiles; after `pairs4` is laid out a seat is a left tile and a right tile | the rules read only `left` and `right` (`RaceSim.feed`); no cell number is used for any decision | `suite_pedal`, `suite_menu` |
-| `signifiers`, `mapping-visible` | which tile is mine | every card shows the laid-out pair, a left pad and a right pad, and lights it when the foot is down; the cell numbers on the pads (1 2, 3 6, 9 8, 7 4) are only labels for finding the tile on the mat | picture |
+| `signifiers`, `mapping-visible` | which tile is mine | every card shows the laid-out pair, a left pad and a right pad, and lights it when the foot is down; no cell number is shown | picture |
 | captain menus (`MatMenu`) | one person runs a menu so the others cannot change it under them | the first player to step is the captain; each seat has two tiles, so the captain's scheme is `pair`: left previous, right next, both tiles within 0.1 s confirm the option focused before the first foot (a single step moves only once that window has passed, and standing still never confirms); the hint bar draws the captain's own tiles with the ones to step lit, both for OK; other players' steps make their pill hop and never move the cursor; touch works on every option; a hand can pick the captain on a seat's pill; the hint bar sits between the corner cards in every menu | `suite_menu` |
 | ready pages | "shall we start" is everyone's call | the title and the grid are everyone-ready pages: a seat ticks with a step (on the grid after 6 strokes, as before), the karts still roll; the captain's next step starts after 10 s with those who ticked; the grid also keeps its own 10 s cap | `suite_menu` |
 | route | the player app merges foot chatter in menus | `setRoute("menu")` on the track choice and the podium, `"game"` everywhere else (the title and the grid are played with the feet) | by hand |
 | `instant-feedback` | a step must answer at once | pedal tone, a ring at the kart, the pad lights, the feet of the rider turn | picture |
 | `camera-smoothing` | frame everyone | one shared camera, zoom 1.0 to 1.4 to fit the awake karts with a margin, eased (2.2 per second), never leaves the world | picture |
-| `legibility-safe-area` | TV overscan | cards 22 px from the edge of the logical screen, markers flip under the kart near the top | picture |
+| `legibility-safe-area` | TV overscan, and phones wider than 16:9 | cards 22 px from the edge of the logical screen, markers flip under the kart near the top; the scenery goes on 240 px past each side of the 1920 x 1080 world (that is up to 20:9), and the camera keeps what a wider screen shows inside the world; past that the ground goes on, the meadow's bands with it, and nothing in the side strips crosses its edge, so a screen wider than 20:9 shows plain ground there without a seam | picture |
 | `silhouette-colours` | karts on a road | dark outline on every kart, road colours chosen to contrast with the four player colours on each track | picture |
 | `voice-limit`, `sound-variation` | no wall of sound | 8 voices, pedal tones rate-limited to 55 ms per sound, pitch varied by 1.2 percent per groove level only | by ear (not done) |
-| `batching-overdraw`, `frame-budget`, `avoid-hitches` | phone | 2D only; the track and scenery are drawn once; the font is a pre-baked distance field so no glyph is rasterised while playing; one pool of 160 particles; no post-processing | not measured on a phone |
+| `batching-overdraw`, `frame-budget`, `avoid-hitches` | phone: each polygon drawn costs a draw call and fresh GL buffers, and the web build's GL ids grow with them | 2D only; the track and scenery are drawn into a texture when a race is set up (`track_bake.gd`, again only when the window's size needs a finer one; that one frame is long on a phone); every small picture (karts, markers, items, particles, HUD plates) is painted once into one texture (`art.gd`) and drawn as rectangles from it with one shared material; a marker redraws only when what it shows changes, the particles only while some live; the font is a pre-baked distance field so no glyph is rasterised while playing; one pool of 160 particles; no post-processing | WebGL calls per frame counted in headless Chrome, and a phone run (README "Frame cost on phones") |
 | `determinism-replay`, `event-log-replay` | a seeded race must repeat | fixed step 1/60 s, all randomness from one seed per race (item layout); same seed and same events give the same results | `suite_races` "replay" |
 | `event-ordering` | events arrive between frames | the autoload queues JavaScript events and delivers them at the start of the next frame; intervals use the event's own time | `suite_flow` pause test |
 | `fuzz-invariants` | no crash, no stall | 24 seeds of random events (bad players, bad keys, up without down, time going backwards) over 200 s each; finite numbers, power in range, each screen leaves within its limit | `suite_fuzz` |
 | `toybox-first` | it is fun to just pedal | the title is already a toy | picture |
+| four languages | the player app runs in Traditional Chinese, Simplified Chinese, English and Japanese | one language on screen at a time, larger than a two-line pair could be; the host's `MotionPad.language`, else the browser's, picked as the menu module picks it (`MatMenu.pick_lang`); a `languagechange` switches every screen and the loading cover; Simplified Chinese and Japanese draw with font subsets of their own in front of the Traditional Chinese one | `suite_text`, `suite_menu`, pictures in each language |
 | `real-playtest` | numbers are guesses | listed under open questions | not done |
 
 ## Captain numbers (untested starting points)
@@ -77,14 +78,14 @@ Standing still confirms nothing: only the captain's chord, a touch, or the 15 s 
 | `mat-edge-safety`, `rest-on-home` | cell 5 is never needed and nobody has to move between cells |
 | `fatigue-pacing`, `flow-and-rests`, `idle-reentry` | the round is about a minute; the top cadence (about 1.7 strokes a second) is under the two per second the mat guidance allows; a quitter coasts, nothing is lost |
 | `accessibility-switches`, `flicker-stability` | no flashing; reduced-motion switch not built yet (listed below) |
-| `render-scale`, `input-to-photon` | not measured on a phone yet |
+| `render-scale`, `input-to-photon` | the page caps the canvas at 1080 lines and a device pixel ratio of 2 (`shell/boot.js`) and nothing more; input-to-photon is not measured |
 | watch-the-replay | the race is deterministic so it could be done; not built because the podium and "step to race again" cover the loop |
 | a hold or double-step on a corner cell to exit | the player app has its own exit; the game never ends the session |
 | the leave hold of the captain menu | a two-tile seat has no back tile (`pair` scheme), and the player app has its own exit |
 
 ## Numbers that are guesses
 
-Every number above is a starting point chosen by playing scripted bots, never measured on a real mat or with people. Race times with the scripted bots, 4 players at 1.8, 1.4, 1.0 and 0.75 strokes a second: 51 to 77 seconds (`suite_catchup`, `suite_races`). The cadence a child really manages on a real mat is not known.
+Every number above is a starting point chosen by playing scripted bots, never measured on a real mat or with people. Race times with the scripted bots, 4 players at 1.8, 1.4, 1.0 and 0.75 strokes a second: 51 to 77 seconds (`suite_catchup`, `suite_races`). The cadence people really manage on a real mat is not known.
 
 ## Test bounds
 
@@ -99,12 +100,12 @@ Values the rule tests hold the game to, with what the current game does (scripte
 
 - Is 0.14 s the right chatter gap on a real mat? Does the left/right foot order survive a person who shuffles?
 - Does a double step (0.07 to 0.38 s) trigger by accident while pedalling fast? On a real mat a bounce may produce one.
-- Is the catch-up too strong for grown-ups (they may feel the leader is slowed)? It is the single most visible fairness lever: `ASSIST_MAX`, `LEAD_MAX`.
+- Is the catch-up too strong for the fastest riders (they may feel the leader is slowed)? It is the single most visible fairness lever: `ASSIST_MAX`, `LEAD_MAX`.
 - Is 0.1 s the right chord window on a real mat: wide enough for two feet landing together, short enough that the cursor still feels immediate? And is 1 s enough to keep the last pedal steps of the title from moving the cursor (a fast left-right stroke would be a chord)?
 - Do two players on a mat find it natural that only one of them chooses? Does the crown say it clearly enough from three metres?
 - Is the zoom (up to 1.4) comfortable for the person who gets motion sick? Lower `ZOOM_MAX` in `scripts/game.gd` to 1.0 for a fixed view.
 - Are the markers readable from three metres on a real TV?
-- Frame rate on a mid phone, with the player app's web view.
+- Frame rate on an iPhone, and on a phone with the game filling the screen as it does when the player app listens to a real mat (a mid-range Android phone held about 60 frames a second with the app's on-screen pad, README "Frame cost on phones").
 
 ## Last playtest
 

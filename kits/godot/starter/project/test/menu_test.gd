@@ -10,6 +10,7 @@ var _failures := 0
 
 func _init() -> void:
 	_vectors()
+	_glyph_vectors()
 	_direct()
 	if _failures == 0:
 		print("menu: ok")
@@ -35,6 +36,87 @@ func _vectors() -> void:
 		_check(same, "vector: " + str(c["name"]))
 		count += 1
 	_check(count > 0, "the vector file has cases")
+
+
+## The cases in glyph_vectors.json, which the JavaScript menu tests run too.
+func _glyph_vectors() -> void:
+	var file := FileAccess.open("res://test/glyph_vectors.json", FileAccess.READ)
+	_check(file != null, "the shared glyph vector file opens")
+	if file == null:
+		return
+	var parsed: Dictionary = JSON.parse_string(file.get_as_text())
+	for c in parsed["cases"]:
+		var cells: Dictionary = c["cells"]
+		var seat := MatMenu.setup_seat(parsed["padSetup"], c["layout"], int(c["group"]), cells)
+		_check(seat.is_empty() != bool(c["placed"]), "glyph vector, placed: " + str(c["name"]))
+		var got := MatMenu.tile_glyph(cells.keys(), c["key"], seat)
+		_check(_same_glyph(got, c["expect"]), "glyph vector: %s\n    got:  %s\n    want: %s" % [c["name"], got, c["expect"]])
+	_seat_vectors(parsed)
+	var menu := MatMenu.new([parsed["cases"][0]["cells"].keys()], ["a", "b"])
+	menu.setup = MatMenu.setup_seats(parsed["padSetup"], "diag2", [0], parsed["seats"][1]["table"])
+	_check(is_equal_approx(float(menu.hint_items()[0]["glyph"].get("turn", 0.0)), 45.0), "with setup the hint bar draws the seat as pad-setup.json turns it")
+
+
+## The seats cases of glyph_vectors.json: setup_seats on MotionPad.players as the runtime gives it,
+## its groups read the way MP.groups_by_player() reads them.
+func _seat_vectors(parsed: Dictionary) -> void:
+	for c in parsed["seats"]:
+		var player_groups: Array[int] = []
+		for entry in c["players"]:
+			var player := int(entry["player"])
+			while player_groups.size() <= player:
+				player_groups.append(player_groups.size())
+			player_groups[player] = int(entry["group"]) if entry.get("group") != null else player
+		var got := MatMenu.setup_seats(parsed["padSetup"], c["layout"], player_groups, c["table"])
+		var want: Array = c["expect"]
+		var same := got.size() == want.size()
+		for i in mini(got.size(), want.size()):
+			same = same and _same_seat(got[i], want[i])
+		_check(same, "seat vector: %s\n    got:  %s\n    want: %s" % [c["name"], got, want])
+
+
+## Whether a setup_seat result matches a vector's seat (null: none), to 4 decimals.
+func _same_seat(got: Dictionary, want: Variant) -> bool:
+	if want == null:
+		return got.is_empty()
+	if got.is_empty() or absf(float(got["turn"]) - float(want["turn"])) >= 0.0001:
+		return false
+	var near := func(v: Vector2, w: Array) -> bool: return absf(v.x - float(w[0])) < 0.0001 and absf(v.y - float(w[1])) < 0.0001
+	if not near.call(got["home"], want["home"]):
+		return false
+	var spots: Dictionary = got["spots"]
+	var wanted: Dictionary = want["spots"]
+	if spots.size() != wanted.size():
+		return false
+	for name in wanted:
+		if not spots.has(name) or not near.call(spots[name], wanted[name]):
+			return false
+	return true
+
+
+## Whether a tile_glyph result matches a vector's expect (null: no picture), to 4 decimals.
+func _same_glyph(got: Dictionary, want: Variant) -> bool:
+	if want == null:
+		return got.is_empty()
+	if got.is_empty():
+		return false
+	var near := func(a: Variant, b: Variant) -> bool: return absf(float(a) - float(b)) < 0.0001
+	if not near.call(got["cols"], want["cols"]) or not near.call(got["rows"], want["rows"]) or not near.call(got.get("turn", 0.0), want.get("turn", 0.0)):
+		return false
+	if (got["home"] == null) != (want["home"] == null):
+		return false
+	if got["home"] != null:
+		var h := Vector2(got["home"])
+		if not near.call(h.x, want["home"][0]) or not near.call(h.y, want["home"][1]):
+			return false
+	if got["tiles"].size() != want["tiles"].size():
+		return false
+	for i in want["tiles"].size():
+		var a: Dictionary = got["tiles"][i]
+		var b: Dictionary = want["tiles"][i]
+		if not near.call(a["x"], b["x"]) or not near.call(a["y"], b["y"]) or bool(a["lit"]) != bool(b["lit"]):
+			return false
+	return true
 
 
 func _run_case(c: Dictionary) -> Array[String]:

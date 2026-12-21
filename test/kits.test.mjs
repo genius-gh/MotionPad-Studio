@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { stopEsbuild } from '../src/core/build.js'
 import { createProject, KITS } from '../src/core/create.js'
 import { readProjectConfig } from '../src/core/package.js'
 import { chrome, run } from './helpers.mjs'
-import { buildAndCheck, godotSkipReason, npmInstall, STUDIO_ROOT, temp } from './kit-helpers.mjs'
+import { addGenreTag, buildAndCheck, godotSkipReason, madeWith012, npmInstall, STUDIO_ROOT, temp } from './kit-helpers.mjs'
 
 const skipChrome = chrome ? false : 'no system Chrome'
 test.after(() => stopEsbuild())
@@ -43,6 +43,7 @@ test('the CLI offers every kit and names the one it does not know', () => {
 test('webgl-2d kit: create, build, check', { skip: skipChrome }, async () => {
   const dir = join(temp('kit-2d'), 'my-game')
   await createProject({ dir, kit: 'webgl-2d' })
+  addGenreTag(dir)
   const { checked } = await buildAndCheck(dir)
   assert.deepEqual(checked.errors, [])
 })
@@ -50,6 +51,7 @@ test('webgl-2d kit: create, build, check', { skip: skipChrome }, async () => {
 test('webgl-3d kit: create, install, rule and menu tests, build, check', { skip: skipChrome }, async (t) => {
   const dir = join(temp('kit-3d'), 'my-game')
   await createProject({ dir, kit: 'webgl-3d' })
+  addGenreTag(dir)
   if (!npmInstall(dir)) return t.skip('npm could not install three.js (offline?)')
   const rules = spawnSync(process.execPath, ['--test', 'test/rules.test.mjs', 'test/menu.test.mjs'], { cwd: dir, encoding: 'utf8' })
   assert.equal(rules.status, 0, rules.stdout + rules.stderr)
@@ -113,6 +115,7 @@ const noGodot = await godotSkipReason()
 test('godot kit: create, build (rule tests and web export), check', { skip: skipChrome || noGodot || false, timeout: 600000 }, async () => {
   const dir = join(temp('kit-godot'), 'my-game')
   await createProject({ dir, kit: 'godot' })
+  addGenreTag(dir)
   const { built, checked } = await buildAndCheck(dir)
   assert.ok(built.files.includes('index.wasm') && built.files.includes('boot.js') && built.files.includes('licenses/godot-engine.txt'), built.files.join(', '))
   assert.deepEqual(checked.errors, [])
@@ -140,6 +143,44 @@ test('godot build: a script that does not parse stops the build although Godot e
   const how = process.platform === 'win32' ? 'godot exit 1' : 'godot printed a script error but exited 0'
   await assert.rejects(buildProject(config), new RegExp(`res://test/run\\.gd failed \\(${how}\\)[\\s\\S]*Parse Error`))
   assert.equal(existsSync(join(dir, 'dist')), false)
+})
+
+test('godot: a project made with Studio 0.1.2 whose menu.gd the author changed still builds after upgrade --apply, which writes the kit\'s board.gd and holds the tests of menu.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
+  const dir = await madeWith012('012-build-godot', 'godot')
+  const menu = join(dir, 'project', 'scripts', 'menu.gd')
+  const [first, ...rest] = readFileSync(menu, 'utf8').split('\n')
+  writeFileSync(menu, [first, '# my own seat table', ...rest].join('\n'))
+  const { applyUpgrade } = await import('../src/core/upgrade.js')
+  const applied = await applyUpgrade(dir)
+  // The kit's menu_test.gd tests setup_seat, which this menu.gd lacks: written, it would stop the build.
+  const { buildProject } = await import('../src/core/build.js')
+  const built = await buildProject(await readProjectConfig(dir))
+  assert.ok(built.files.includes('index.wasm'), built.files.join(', '))
+  const status = (path) => applied.files.find((f) => f.path === path).status
+  // board.gd only draws what menu.gd returns, and draws this older menu.gd's as well.
+  assert.deepEqual(applied.written, ['project/scripts/board.gd'])
+  assert.equal(status('project/scripts/board.gd'), 'update')
+  assert.equal(readFileSync(join(dir, 'project', 'scripts', 'board.gd'), 'utf8'), readFileSync(join(STUDIO_ROOT, 'kits', 'godot', 'starter', 'project', 'scripts', 'board.gd'), 'utf8'))
+  for (const path of ['project/test/menu_test.gd', 'project/test/glyph_vectors.json']) assert.equal(status(path), 'held', path)
+  // The menu vectors are the same in 0.1.2 and this kit, so there is nothing to hold.
+  assert.equal(status('project/test/menu_vectors.json'), 'current')
+})
+
+test('godot: a project made with Studio 0.1.2 whose menu.gd the author moved still builds after upgrade --apply, which holds the tests of menu.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
+  const dir = await madeWith012('012-moved-godot', 'godot')
+  const scripts = join(dir, 'project', 'scripts')
+  mkdirSync(join(scripts, 'ui'))
+  renameSync(join(scripts, 'menu.gd'), join(scripts, 'ui', 'menu.gd'))
+  const { applyUpgrade } = await import('../src/core/upgrade.js')
+  const applied = await applyUpgrade(dir)
+  // MatMenu is found by its class_name in scripts/ui/; the kit's menu_test.gd beside that 0.1.2 menu.gd would stop the build.
+  const { buildProject } = await import('../src/core/build.js')
+  const built = await buildProject(await readProjectConfig(dir))
+  assert.ok(built.files.includes('index.wasm'), built.files.join(', '))
+  const status = (path) => applied.files.find((f) => f.path === path).status
+  assert.equal(status('project/scripts/menu.gd'), 'removed')
+  for (const path of ['project/test/menu_test.gd', 'project/test/glyph_vectors.json']) assert.equal(status(path), 'held', path)
+  assert.deepEqual(applied.written, ['project/scripts/board.gd'])
 })
 
 test('godot build without Godot says what to install', async () => {

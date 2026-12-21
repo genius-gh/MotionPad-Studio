@@ -24,8 +24,8 @@ import { checkerInfo } from '../core/check.js'
 import { doctorLines, runDoctor } from '../core/doctor.js'
 import { historyLines, historyReport } from '../core/history.js'
 import { listingLines, listingReport } from '../core/listing.js'
-import { tagInfo, tagLines, tagReport } from '../core/tags.js'
-import { errorResult, findingLines, machineResult, makeFinding, sanitizeText, StudioError } from '../core/findings.js'
+import { TAG_GROUPS, retiredTag, tagInfo, tagLines, tagReport } from '../core/tags.js'
+import { errorResult, findingLines, machineResult, makeFinding, rejectedNext, sanitizeText, StudioError } from '../core/findings.js'
 import { perfLines, perfReport } from '../core/perf-report.js'
 import { reviewLines, reviewReport } from '../core/review-report.js'
 import { applyUpgrade, upgradeLines, upgradePlan, upgradeSummary } from '../core/upgrade.js'
@@ -105,10 +105,11 @@ function statusForAgent(s, projectDir) {
   }
 }
 
-/** The tag report with only the ids of the fixed list; tag strings the project made up are counted. */
+/** The tag report with only the ids of the fixed lists (this version's, and version 2's retired ones); tag strings the project made up are counted. */
 function tagsForAgent(report) {
   const known = report.project.tags.filter(t => tagInfo(t)).map(t => safe(t, 40))
-  return { listVersion: report.listVersion, max: report.max, groups: report.groups, project: { tags: known, unknownCount: report.project.tags.length - known.length } }
+  const retired = report.project.tags.filter(t => retiredTag(t)).map(t => safe(t, 40))
+  return { listVersion: report.listVersion, max: report.max, ...(report.group ? { group: report.group } : {}), groups: report.groups, project: { tags: known, retired, unknownCount: report.project.tags.length - known.length - retired.length } }
 }
 
 /** The history report as typed fields: the project's own version text is sanitised, the recorded ones were validated when they were read. */
@@ -408,14 +409,14 @@ export function createTools(state) {
     },
     {
       name: 'upgrade',
-      description: 'Compare the project\'s kit files (what create copied, game.json aside) with this Studio\'s kit. Without apply it only reports a plan: per file current, update (the author did not change it, the kit did), new (a kit file the project lacks), kept (the author changed it, the kit did not), conflict (both changed, or a project made before Studio kept a record and the file differs; with a diff from the project\'s file to the kit\'s), removed or dropped. Show the plan to the person; with apply: true it writes only the update and new files, never a conflict, and records this Studio version and the file fingerprints in game.json.',
+      description: 'Compare the project\'s kit files (what create copied, game.json aside) with this Studio\'s kit, and the "tags" in game.json with tag list version 3. Without apply it only reports a plan: per file current, update (the author did not change it, the kit did), new (a kit file the project lacks), kept (the author changed it, the kit did not), conflict (both changed, or a project made before Studio kept a record and the file differs; with a diff from the project\'s file to the kit\'s), held (an update or new file that goes with a conflict or a removed file of its group: a kit module and the tests that test it are written together or not at all; `heldBy` names the files it goes with, `holds` on those names the held ones, and `counts.held` counts them), removed (deleted, or moved away from the kit\'s path) or dropped. The text under the file that holds a group says how to take it: the author\'s file copied outside the project, the kit\'s in its place, apply again, then the author\'s changes made again in the kit\'s new file; never copy the old file back, which puts it beside the rest of the kit\'s new group and can stop a Godot build; and `tags`: state rewrite when a tag list version 2 id is there, with what is replaced, what is dropped and the result. A project with no kit gets only the tags. Show the plan to the person; with apply: true it writes only the update and new files, never a conflict or a held file, rewrites "tags", and records this Studio version and the file fingerprints in game.json. When `tags.noKind` is true, the game has no Genre tag: ask the person which one fits.',
       inputSchema: object({ projectDir, apply: { type: 'boolean', description: 'Write the update and new files and record the version (default false: plan only).' } }, ['projectDir']),
       async run(a) {
         const dir = await project(a.projectDir)
         const result = a.apply === true ? await applyUpgrade(dir) : await upgradePlan(dir)
-        const summary = upgradeSummary(result)
+        const summary = upgradeSummary(result, { agent: true })
         const structured = { ...summary, applied: a.apply === true, files: summary.files.map(f => ({ ...f, path: safe(f.path, 200), ...(f.diff ? { diff: f.diff.map(d => safe(d, 300)) } : {}) })) }
-        return { structured, text: upgradeLines(result, { applied: a.apply === true }).map(l => safe(l, 400)).join('\n') }
+        return { structured, text: upgradeLines(result, { applied: a.apply === true, agent: true }).map(l => safe(l, 400)).join('\n') }
       },
     },
     {
@@ -456,11 +457,11 @@ export function createTools(state) {
     {
       name: 'tags',
       readOnly: true,
-      description: 'The fixed list of classification tags (ids, groups and English names, list version) and which of them the project has in game.json. To set tags, edit "tags" in game.json: up to 6 ids, at most 1 from "genre", 3 from "mechanic" and 2 from each of "play", "action" and "scene", at least one from the "play" group.',
-      inputSchema: object({ projectDir }, ['projectDir']),
+      description: 'The fixed list of classification tags (tag list version 3: ids, groups and English names) and which of them the project has in game.json; `group` lists one group only. To set tags, edit "tags" in game.json: up to 8 ids, at least 1 from "kind" (Genre), at most 3 from "mechanic" and 2 from each of "kind", "mode", "move", "theme" and "mood". Pick kind and mode first, then mechanic, theme and mood. Ids from tag list version 2 (`project.retired`) are rewritten by `upgrade` with apply: true.',
+      inputSchema: object({ projectDir, group: { type: 'string', enum: TAG_GROUPS.map(g => g.id), description: 'List only this group.' } }, ['projectDir']),
       async run(a) {
-        const report = tagsForAgent(tagReport((await readProjectConfig(await project(a.projectDir))).tags))
-        return { structured: report, text: tagLines({ ...report, project: { tags: report.project.tags, unknown: [] } }).concat(report.project.unknownCount ? [`${report.project.unknownCount} tag(s) in game.json are not in the list`] : []).join('\n') }
+        const report = tagsForAgent(tagReport((await readProjectConfig(await project(a.projectDir))).tags, { group: a.group }))
+        return { structured: report, text: tagLines({ ...report, project: { tags: report.project.tags, retired: report.project.retired, unknown: [] } }).concat(report.project.unknownCount ? [`${report.project.unknownCount} tag(s) in game.json are not in the list`] : []).join('\n') }
       },
     },
     {
@@ -578,7 +579,11 @@ export function createTools(state) {
         handoffs.room()
         let info
         const flow = await pairFlow({ file, host: a.host, openBrowser: true, timeoutMs: ms(a.waitSeconds), onWaiting: (i) => { info = i } })
-        if (flow.ok === false) return { structured: { state: 'stopped', result: { message: safe(flow.message, 300) } }, text: safe(flow.message, 300), isError: true }
+        if (flow.ok === false) {
+          const code = /^REJECTED ([a-z0-9_]+):/.exec(flow.message)?.[1]
+          const next = code ? rejectedNext(code) : undefined
+          return { structured: { state: 'stopped', result: { message: safe(flow.message, 300), ...(next ? { next } : {}) } }, text: `${safe(flow.message, 300)}${next ? `\nnext: ${next}` : ''}`, isError: true }
+        }
         let final = null
         flow.done.then(({ ok, reason }) => {
           final = ok && reason === 'downloaded' ? { state: 'done', result: { outcome: 'downloaded' } } : { state: reason === 'cancelled' ? 'cancelled' : reason === 'timeout' ? 'timeout' : 'stopped', result: { reason: safe(reason, 40) } }

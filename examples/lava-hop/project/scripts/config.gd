@@ -34,7 +34,7 @@ const BLOCK_LOCK_TICKS := 6
 const BUFFER_TICKS := 18
 const DEBOUNCE_TICKS := 4
 const FOOT_STEPS_PER_S := 3.0
-## Time a child needs to see a warning and start moving.
+## Time a player needs to see a warning and start moving, kept generous for slow reactions.
 const REACTION_S := 0.5
 
 const BRINK_TICKS := 24
@@ -61,23 +61,24 @@ const TITLE_LOCK_TICKS := 24
 const SELECT_IDLE_TICKS := 5400
 
 
-## The warning a slab always gets is at least this long: one foot step plus a child's reaction.
+## The warning a slab always gets is at least this long: one foot step plus a reaction.
 static func min_warn_s() -> float:
 	return 1.0 / FOOT_STEPS_PER_S + REACTION_S
 
 
-## `bad` is the share of slabs that may be warning, scheduled or gone at once.
+## `name` is the level's LavaText word; `bad` is the share of slabs that may be warning, scheduled
+## or gone at once.
 static func level(id: int) -> Dictionary:
 	match id:
 		Level.EASY:
-			return {"id": id, "name": "簡單", "size": 4, "seconds": 60, "warn_start": 2.6, "warn_floor": 1.9, "gone": 3.2,
+			return {"id": id, "name": "easy", "size": 4, "seconds": 60, "warn_start": 2.6, "warn_floor": 1.9, "gone": 3.2,
 				"beat_start": 3.0, "beat_floor": 2.0, "bad": 0.31, "max_k": 2, "chaser_from": 0.25, "line_from": 0.35,
 				"ring_from": 2.0, "gem_base": 2, "gem_every": 2.2, "gem_life": 8.0}
 		Level.NORMAL:
-			return {"id": id, "name": "普通", "size": 6, "seconds": 75, "warn_start": 2.2, "warn_floor": 1.6, "gone": 4.0,
+			return {"id": id, "name": "normal", "size": 6, "seconds": 75, "warn_start": 2.2, "warn_floor": 1.6, "gone": 4.0,
 				"beat_start": 2.6, "beat_floor": 1.5, "bad": 0.31, "max_k": 3, "chaser_from": 0.12, "line_from": 0.22,
 				"ring_from": 0.5, "gem_base": 2, "gem_every": 2.2, "gem_life": 8.0}
 		_:
-			return {"id": Level.HARD, "name": "困難", "size": 8, "seconds": 90, "warn_start": 1.9, "warn_floor": 1.3, "gone": 4.5,
+			return {"id": Level.HARD, "name": "hard", "size": 8, "seconds": 90, "warn_start": 1.9, "warn_floor": 1.3, "gone": 4.5,
 				"beat_start": 2.2, "beat_floor": 1.1, "bad": 0.34, "max_k": 4, "chaser_from": 0.1, "line_from": 0.18,
 				"ring_from": 0.4, "gem_base": 3, "gem_every": 2.0, "gem_life": 8.0}

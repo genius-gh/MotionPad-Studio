@@ -20,7 +20,7 @@ function project({ dist = 'dist', config = {}, listing } = {}) {
   const dir = temp('proj')
   const out = join(dir, dist)
   mkdirSync(out, { recursive: true })
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'li-game', title: 'Listing Game', version: '0.1.0', entry: 'index.html', dist, ...config }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'li-game', title: 'Listing Game', version: '0.1.0', entry: 'index.html', dist, tags: ['arcade'], ...config }))
   writeFileSync(join(out, 'index.html'), '<!doctype html><title>t</title><script src="main.js"></script>')
   writeFileSync(join(out, 'main.js'), 'MotionPad.ready()')
   if (listing !== undefined) writeFileSync(join(dir, 'listing.json'), typeof listing === 'string' ? listing : JSON.stringify(listing))

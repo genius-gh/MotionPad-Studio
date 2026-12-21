@@ -1,5 +1,5 @@
 extends Node2D
-## 熔岩跳格: draws and sounds what the rules (rules.gd) and the flow (session.gd) say. This file
+## Lava Hop: draws and sounds what the rules (rules.gd) and the flow (session.gd) say. This file
 ## owns no game rule: it feeds cell events in, steps the session at a fixed 1/60 s, and turns
 ## the events that come out into motion, particles, text and sound.
 
@@ -10,8 +10,9 @@ const GemScript := preload("res://scripts/gem.gd")
 const PadScript := preload("res://scripts/pad_glyph.gd")
 const TILE_SHADER := preload("res://shaders/tile.gdshader")
 const BACKDROP_SHADER := preload("res://shaders/backdrop.gdshader")
-const HEAVY := preload("res://fonts/lavahop-heavy.res")
-const BOLD := preload("res://fonts/lavahop-bold.res")
+const HintScript := preload("res://scripts/hint_bar.gd")
+const TC_HEAVY := preload("res://fonts/lavahop-heavy.res")
+const TC_BOLD := preload("res://fonts/lavahop-bold.res")
 ## The fonts are distance fields of this size (dev/bake_fonts.gd); outlines are given in its pixels.
 const FIELD_SIZE := 48.0
 const FIELD_OUTLINE_MAX := 8
@@ -25,6 +26,10 @@ const F_H1 := 120
 const F_H2 := 96
 const F_BODY := 64
 const F_SMALL := 52
+## The widest the title may be before it is set smaller than F_HERO.
+const TITLE_MAX_W := 1500.0
+## The lowest edge of the score and the time; a word that rises over the board stops below it.
+const HUD_BOTTOM := 180.0
 
 const C_TEXT := Color(1.0, 0.95, 0.88)
 const C_DIM := Color(1.0, 0.8, 0.62)
@@ -34,6 +39,13 @@ const C_GEM := Color(0.45, 0.92, 1.0)
 const C_SAFE := Color(0.45, 1.0, 0.6)
 const C_HURT := Color(1.0, 0.35, 0.25)
 const P_COLORS := [Color(0.93, 0.27, 0.24), Color(1.0, 0.82, 0.16)]
+const C_PLATE := Color(0.14, 0.06, 0.04, 0.92)
+## The title letters are drawn in C_TITLE_HOT and tinted by TITLE_WARM (C_TITLE_HOT times it is the
+## orange they rest at) up to white at the peak of their glow.
+const C_TITLE_HOT := Color(1.0, 0.92, 0.55)
+const TITLE_WARM := Color(1.0, 0.62 / 0.92, 0.12 / 0.55)
+const C_EDGE := Color(0.5, 0.25, 0.12)
+const C_EDGE_ON := Color(1.0, 0.8, 0.3)
 
 # The board in design pixels (1920 x 1080): the same footprint for every size.
 const BOARD_W := 1120.0
@@ -45,6 +57,15 @@ const TICK := 1.0 / 60.0
 const BOUNCE_S := 0.4
 const PAUSE_FADE_S := 0.25
 
+## Every label and drawn string uses these: the Traditional Chinese files, or a language's own file
+## in front of them (LavaText), so changing the language changes every text at once.
+var heavy := FontVariation.new()
+var bold := FontVariation.new()
+## Labels whose text is a fixed word: label -> [LavaText key, format arguments].
+var worded := {}
+## Every font file loaded, kept for the session: a label shaped with a font asks it for its metrics
+## until it is shaped again, and asking a freed one logs 'Parameter "fd" is null'.
+var fonts_kept := {}
 var session: LavaSession
 var acc := 0.0
 var stage_off := Vector2.ZERO
@@ -78,6 +99,7 @@ var lbl_score_cap: Label
 var lbl_level: Label
 var lbl_banner: Label
 var lbl_big: Label
+var big_tween: Tween
 var title_box: Control
 var title_chars: Array = []
 var title_glow: Sprite2D
@@ -86,13 +108,13 @@ var select_box: Control
 var cards: Array = []
 var card_tag: Node2D
 var hint_box: Control
-var lbl_hint: Label
-var lbl_hint_en: Label
+var hint_bar: Node2D
 var hold_bar: ColorRect
 var lbl_captain: Label
 var buttons: Array = []
 var button_tag: Node2D
 var bounce := [0.0, 0.0]
+var drawn_tag_look := -1
 var results_box: Control
 var result_rows: Array = []
 var lbl_total: Label
@@ -136,6 +158,8 @@ func _ready() -> void:
 	add_mat = CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
+	LavaText.use(MP.language())
+	_use_fonts()
 	session = LavaSession.new(MP.seated_players().size(), 20261210, MP.host_seated(), MP.groups_by_player())
 	_build_world()
 	_build_hud()
@@ -147,6 +171,7 @@ func _ready() -> void:
 	MP.cell_up.connect(_on_cell_up)
 	MP.host_paused.connect(_on_host_pause)
 	MP.host_resumed.connect(_on_host_resume)
+	MP.language_changed.connect(_on_language)
 	for box in [title_box, select_box, results_box, pause_box, hud_root]:
 		box.visible = false
 		box.modulate.a = 0.0
@@ -166,17 +191,71 @@ func _warm_up() -> void:
 			AudioServer.register_stream_as_sample(p.stream)
 	warm_label = Label.new()
 	warm_label.modulate.a = 0.02
-	warm_label.text = HEAVY.get_supported_chars()
-	warm_label.add_theme_font_override("font", HEAVY)
+	warm_label.text = heavy.get_supported_chars()
+	warm_label.add_theme_font_override("font", heavy)
 	warm_label.add_theme_font_size_override("font_size", 8)
 	over_root.add_child(warm_label)
 	var warm2 := warm_label.duplicate() as Label
-	warm2.add_theme_font_override("font", BOLD)
+	warm2.add_theme_font_override("font", bold)
 	over_root.add_child(warm2)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	warm_label.queue_free()
 	warm2.queue_free()
+
+
+# --- language -----------------------------------------------------------------------------
+
+## Points the two fonts at the language's files: its own subset first, the Traditional Chinese one
+## behind it for the characters both draw the same (tools/make_font.py).
+func _use_fonts() -> void:
+	var own: String = LavaText.FONT_SETS[LavaText.lang]
+	for pair in [[heavy, TC_HEAVY, "heavy"], [bold, TC_BOLD, "bold"]]:
+		var v: FontVariation = pair[0]
+		if own == "":
+			v.base_font = pair[1]
+		else:
+			var path := "res://fonts/lavahop-%s%s.res" % [own, pair[2]]
+			if not fonts_kept.has(path):
+				var f: FontFile = load(path)
+				f.fallbacks = [pair[1]]
+				fonts_kept[path] = f
+			v.base_font = fonts_kept[path]
+
+
+## A label showing a fixed word, kept so that a change of language can write it again.
+func _word(l: Label, key: String, args := []) -> Label:
+	worded[l] = [key, args]
+	l.text = LavaText.t(key) % args if not args.is_empty() else LavaText.t(key)
+	return l
+
+
+func _dir_names() -> Array:
+	return [LavaText.t("front"), LavaText.t("back"), LavaText.t("left"), LavaText.t("right")]
+
+
+func _on_language(tag: String) -> void:
+	var before := LavaText.lang
+	LavaText.use(tag)
+	if LavaText.lang == before:
+		return
+	_use_fonts()
+	session.menu.lang = LavaText.lang
+	for l in worded:
+		_word(l, worded[l][0], worded[l][1])
+	# The words that float up (which a pause holds where they are) and the one in the middle last
+	# about a second: they go rather than stay in the old language, whose characters the new
+	# fonts may not have.
+	for l in fx_root.get_children():
+		l.queue_free()
+	if big_tween:
+		big_tween.kill()
+	lbl_big.visible = false
+	_build_title_chars()
+	for p in panels:
+		p.glyph.set_labels(_dir_names())
+	hint_bar.refresh()
+	_layout()
 
 
 # --- building -----------------------------------------------------------------------------
@@ -199,7 +278,7 @@ func _build_world() -> void:
 	for i in 64:
 		var tile: Node2D = TileScript.new()
 		tile_root.add_child(tile)
-		tile.setup(i, TILE_SHADER, BOLD)
+		tile.setup(i, TILE_SHADER, bold)
 		tile.calm_mat = calm_tile_mat
 		tiles.append(tile)
 	# Above the slabs' top and mark layers (tile.gd).
@@ -210,7 +289,7 @@ func _build_world() -> void:
 	for seat in 2:
 		var h: Node2D = HopperScript.new()
 		actor_root.add_child(h)
-		h.setup(session.looks[seat], HEAVY)
+		h.setup(session.looks[seat], heavy)
 		h.visible = false
 		h.landed.connect(_on_landed.bind(seat))
 		hoppers.append(h)
@@ -305,13 +384,13 @@ func _build_hud() -> void:
 	top_bar = Control.new()
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(top_bar)
-	lbl_time = _label(top_bar, "75", HEAVY, 120, C_TEXT, 16)
-	lbl_score_cap = _label(top_bar, "分數", BOLD, 44, C_DIM, 8)
-	lbl_score = _label(top_bar, "0", HEAVY, 100, C_GOLD, 14)
-	lbl_level = _label(top_bar, "普通 6×6", HEAVY, 64, C_TEXT, 10)
+	lbl_time = _label(top_bar, "75", heavy, 120, C_TEXT, 16)
+	lbl_score_cap = _label(top_bar, LavaText.t("score"), bold, 44, C_DIM, 8)
+	lbl_score = _label(top_bar, "0", heavy, 100, C_GOLD, 14)
+	lbl_level = _label(top_bar, "", heavy, 64, C_TEXT, 10)
 	for seat in 2:
 		panels.append(_build_panel(seat))
-	lbl_banner = _label(hud_root, "", HEAVY, 52, C_TEXT, 10)
+	lbl_banner = _label(hud_root, "", heavy, 52, C_TEXT, 10)
 	# Floating text lives on its own layer above the HUD so it survives the HUD fading out.
 	var fx := CanvasLayer.new()
 	fx.layer = 4
@@ -331,7 +410,7 @@ func _build_panel(seat: int) -> Dictionary:
 	root.add_child(badge)
 	badge.draw.connect(_draw_badge.bind(badge, session.looks[seat]))
 	p.badge = badge
-	p.name = _label(root, "%dP" % (session.looks[seat] + 1), HEAVY, 84, C_TEXT, 12)
+	p.name = _label(root, "%dP" % (session.looks[seat] + 1), heavy, 84, C_TEXT, 12)
 	var hearts: Array = []
 	for i in 3:
 		var h: Node2D = HeartScript.new()
@@ -343,13 +422,13 @@ func _build_panel(seat: int) -> Dictionary:
 	gem.left_s = 99.0
 	root.add_child(gem)
 	p.gem = gem
-	p.gems = _label(root, "0", HEAVY, 96, C_GEM, 12)
+	p.gems = _label(root, "0", heavy, 96, C_GEM, 12)
 	var glyph: Node2D = PadScript.new()
-	glyph.setup(session.looks[seat], BOLD)
+	glyph.setup(session.looks[seat], bold)
+	glyph.set_labels(_dir_names())
 	root.add_child(glyph)
 	p.glyph = glyph
-	p.status = _label(root, "", BOLD, 46, C_DIM, 8)
-	p.score_cap = _label(root, "", BOLD, 40, C_DIM, 8)
+	p.status = _label(root, "", bold, 46, C_DIM, 8)
 	return p
 
 
@@ -357,18 +436,14 @@ func _draw_badge(badge: Node2D, group: int) -> void:
 	var col: Color = P_COLORS[group]
 	var r := 46.0
 	if group == 0:
-		badge.draw_circle(Vector2.ZERO, r + 6, Color.WHITE)
-		badge.draw_circle(Vector2.ZERO, r, col.darkened(0.1))
+		LavaDisc.draw(badge, Vector2.ZERO, r + 6, Color.WHITE)
+		LavaDisc.draw(badge, Vector2.ZERO, r, col.darkened(0.1))
 	else:
-		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(12)
-		sb.bg_color = Color.WHITE
-		badge.draw_style_box(sb, Rect2(Vector2(-r - 6, -r - 6), Vector2(r + 6, r + 6) * 2.0))
-		sb.bg_color = col
-		badge.draw_style_box(sb, Rect2(Vector2(-r, -r), Vector2(r, r) * 2.0))
+		LavaDisc.draw_rounded(badge, Rect2(Vector2(-r - 6, -r - 6), Vector2(r + 6, r + 6) * 2.0), 12, Color.WHITE)
+		LavaDisc.draw_rounded(badge, Rect2(Vector2(-r, -r), Vector2(r, r) * 2.0), 12, col)
 	var ink := Color.WHITE if group == 0 else Color(0.1, 0.03, 0.02)
-	var w := HEAVY.get_string_size(str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 62).x
-	badge.draw_string(HEAVY, Vector2(-w * 0.5, 22), str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 62, ink)
+	var w := heavy.get_string_size(str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 62).x
+	badge.draw_string(heavy, Vector2(-w * 0.5, 22), str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 62, ink)
 	if badge.get_meta("crown", false):
 		var at := Vector2(-24, -r - 44)
 		badge.draw_colored_polygon(_crown(at + Vector2(-2, -2), 2.2), C_OUTLINE)
@@ -418,14 +493,9 @@ func _build_overlay() -> void:
 	title_glow.material = add_mat
 	title_glow.modulate = Color(1.0, 0.35, 0.05, 0.5)
 	title_box.add_child(title_glow)
-	for ch in "熔岩跳格":
-		var l := _label(title_box, ch, HEAVY, F_HERO, Color(1.0, 0.62, 0.12), 26)
-		l.add_theme_color_override("font_shadow_color", Color(0.55, 0.06, 0.0))
-		l.add_theme_constant_override("shadow_offset_y", 14)
-		title_chars.append(l)
-	_label(title_box, "踩任一格開始", HEAVY, F_H2, C_TEXT, 14).name = "Sub"
-	_label(title_box, "一到兩人，每人四個格子：前、後、左、右，在石板上跳來跳去", BOLD, F_SMALL, C_DIM, 8).name = "Hint"
-	_label(title_box, "Lava Hop  ·  1 to 2 players  ·  step any cell to start", BOLD, 44, C_DIM, 8).name = "English"
+	_build_title_chars()
+	_word(_label(title_box, "", heavy, F_H2, C_TEXT, 14), "start").name = "Sub"
+	_word(_label(title_box, "", bold, F_SMALL, C_DIM, 8), "intro").name = "Hint"
 
 	select_box = Control.new()
 	over_root.add_child(select_box)
@@ -433,14 +503,14 @@ func _build_overlay() -> void:
 	splate.name = "Plate"
 	splate.color = Color(0.04, 0.012, 0.008, 0.55)
 	select_box.add_child(splate)
-	_label(select_box, "選擇難度", HEAVY, F_H1, C_GOLD, 14).name = "Head"
+	_word(_label(select_box, "", heavy, F_H1, C_GOLD, 14), "choose").name = "Head"
 	for i in 3:
 		cards.append(_build_card(i))
 	card_tag = Node2D.new()
 	card_tag.draw.connect(_draw_tag.bind(card_tag))
 	select_box.add_child(card_tag)
 
-	lbl_big = _label(over_root, "", HEAVY, F_BIG, C_TEXT, 36)
+	lbl_big = _label(over_root, "", heavy, F_BIG, C_TEXT, 36)
 
 	results_box = Control.new()
 	over_root.add_child(results_box)
@@ -448,15 +518,14 @@ func _build_overlay() -> void:
 	rplate.name = "Plate"
 	rplate.color = Color(0.04, 0.012, 0.008, 0.8)
 	results_box.add_child(rplate)
-	_label(results_box, "本局結果", HEAVY, F_H1, C_GOLD, 14).name = "Head"
-	_label(results_box, "總分", BOLD, F_BODY, C_DIM, 10).name = "TotalCap"
-	lbl_total = _label(results_box, "0", HEAVY, 220, C_TEXT, 26)
-	lbl_new = _label(results_box, "新紀錄！", HEAVY, 84, C_GOLD, 12)
+	_word(_label(results_box, "", heavy, F_H1, C_GOLD, 14), "results").name = "Head"
+	_word(_label(results_box, "", bold, F_BODY, C_DIM, 10), "total").name = "TotalCap"
+	lbl_total = _label(results_box, "0", heavy, 220, C_TEXT, 26)
+	lbl_new = _word(_label(results_box, "", heavy, 84, C_GOLD, 12), "new_best")
 	for seat in 2:
 		result_rows.append(_build_result_row(seat))
-	var option_text := [["再玩一次", "Play again"], ["換難度", "Change difficulty"], ["離開", "Leave"]]
-	for i in 3:
-		buttons.append(_build_button(option_text[i][0], option_text[i][1]))
+	for key in ["again", "level", "leave"]:
+		buttons.append(_build_button(key))
 	button_tag = Node2D.new()
 	button_tag.draw.connect(_draw_tag.bind(button_tag))
 	results_box.add_child(button_tag)
@@ -473,9 +542,10 @@ func _build_overlay() -> void:
 	hold_bar.color = C_HURT
 	hold_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_box.add_child(hold_bar)
-	lbl_hint = _label(hint_box, "", HEAVY, 50, C_TEXT, 8)
-	lbl_hint_en = _label(hint_box, "", BOLD, 34, C_DIM, 6)
-	lbl_captain = _label(over_root, "", HEAVY, 60, C_GOLD, 12)
+	hint_bar = HintScript.new()
+	hint_bar.setup(heavy)
+	hint_box.add_child(hint_bar)
+	lbl_captain = _label(over_root, "", heavy, 60, C_GOLD, 12)
 	lbl_captain.visible = false
 
 	pause_box = Control.new()
@@ -484,49 +554,86 @@ func _build_overlay() -> void:
 	pplate.name = "Plate"
 	pplate.color = Color(0.02, 0.008, 0.006, 0.7)
 	pause_box.add_child(pplate)
-	lbl_pause = _label(pause_box, "暫停中", HEAVY, 180, C_TEXT, 22)
+	lbl_pause = _label(pause_box, LavaText.t("paused"), heavy, 180, C_TEXT, 22)
+
+
+## The title as one label per character, so each can bob on its own. A long title (some languages
+## spell it with more characters) is set smaller to keep inside the screen.
+func _build_title_chars() -> void:
+	for l in title_chars:
+		l.queue_free()
+	title_chars.clear()
+	var title := LavaText.t("title")
+	var widths := 0.0
+	for i in title.length():
+		var l := _label(title_box, title[i], heavy, F_HERO, C_TITLE_HOT, 26)
+		l.self_modulate = TITLE_WARM
+		l.add_theme_color_override("font_shadow_color", Color(0.55, 0.06, 0.0))
+		l.add_theme_constant_override("shadow_offset_y", 14)
+		title_chars.append(l)
+		widths += _title_advance(l)
+	if widths > TITLE_MAX_W:
+		var size := int(F_HERO * TITLE_MAX_W / widths)
+		for l in title_chars:
+			l.add_theme_font_size_override("font_size", size)
+			l.add_theme_constant_override("outline_size", clampi(roundi(26 * FIELD_SIZE / size), 1, FIELD_OUTLINE_MAX))
+
+
+## Chinese and Japanese characters sit a little closer than their boxes; Latin letters do not.
+func _title_advance(l: Label) -> float:
+	var tight := 0.92 if l.text.unicode_at(0) > 0x2E80 else 1.0
+	return l.get_combined_minimum_size().x * tight
 
 
 func _build_card(i: int) -> Control:
 	var lv := LavaConfig.level(i)
 	var card := Control.new()
 	select_box.add_child(card)
-	var panel := Panel.new()
-	panel.name = "Panel"
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(36)
-	sb.set_border_width_all(8)
-	sb.bg_color = Color(0.14, 0.06, 0.04, 0.92)
-	sb.border_color = Color(0.5, 0.25, 0.12)
-	panel.add_theme_stylebox_override("panel", sb)
-	card.add_child(panel)
+	_add_panels(card, 36, 8, C_PLATE)
 	var preview := Node2D.new()
 	preview.name = "Preview"
 	card.add_child(preview)
 	preview.draw.connect(_draw_preview.bind(preview, int(lv.size)))
-	_label(card, lv.name, HEAVY, 110, C_TEXT, 14).name = "Name"
-	_label(card, "%d×%d · %d 秒" % [lv.size, lv.size, lv.seconds], BOLD, 56, C_DIM, 8).name = "Info"
-	_label(card, ["適合小朋友", "全家一起玩", "挑戰高手"][i], BOLD, 50, C_GOLD, 8).name = "Note"
+	_word(_label(card, "", heavy, 110, C_TEXT, 14), lv.name).name = "Name"
+	_word(_label(card, "", bold, 56, C_DIM, 8), "level_info", [lv.size, lv.size, lv.seconds]).name = "Info"
+	_word(_label(card, "", bold, 50, C_GOLD, 8), lv.name + "_note").name = "Note"
 	return card
 
 
-func _build_button(zh: String, en: String) -> Control:
+func _build_button(key: String) -> Control:
 	var b := Control.new()
 	results_box.add_child(b)
-	var panel := Panel.new()
-	panel.name = "Panel"
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(32)
-	sb.set_border_width_all(7)
-	sb.bg_color = Color(0.14, 0.06, 0.04, 0.92)
-	sb.border_color = Color(0.5, 0.25, 0.12)
-	panel.add_theme_stylebox_override("panel", sb)
-	b.add_child(panel)
-	_label(b, zh, HEAVY, 68, C_TEXT, 12).name = "Zh"
-	_label(b, en, BOLD, 34, C_DIM, 6).name = "En"
+	_add_panels(b, 32, 7, Color(0.28, 0.11, 0.06, 0.95))
+	_word(_label(b, "", heavy, 72, C_TEXT, 12), key).name = "Word"
 	return b
+
+
+## A card's or an option's frame as three panels that never change: "Panel" at rest, "Focus" when
+## chosen and "Glow", a white border over Focus whose fading in and out is the pulse. Changing a
+## StyleBoxFlat redraws its panel, and a rounded panel is a polygon rebuilt on every redraw.
+func _add_panels(item: Control, radius: int, border: int, chosen_bg: Color) -> void:
+	for spec in [["Panel", C_PLATE, C_EDGE, true], ["Focus", chosen_bg, C_EDGE_ON, true], ["Glow", Color.TRANSPARENT, Color.WHITE, false]]:
+		var panel := Panel.new()
+		panel.name = spec[0]
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(radius)
+		sb.set_border_width_all(border)
+		sb.bg_color = spec[1]
+		sb.border_color = spec[2]
+		sb.draw_center = spec[3]
+		panel.add_theme_stylebox_override("panel", sb)
+		panel.visible = spec[0] == "Panel"
+		item.add_child(panel)
+
+
+func _focus(item: Control, on: bool, st: float) -> void:
+	item.get_node("Panel").visible = not on
+	item.get_node("Focus").visible = on
+	var glow: Panel = item.get_node("Glow")
+	glow.visible = on
+	if on:
+		glow.modulate.a = 0.25 + 0.25 * sin(st * 6.0)
 
 
 ## The crown and seat number of whoever leads the menu, in their colour, on the focused option.
@@ -534,14 +641,10 @@ func _draw_tag(tag: Node2D) -> void:
 	var group: int = session.looks[maxi(session.captain(), 0)]
 	var col: Color = P_COLORS[group]
 	var ink := Color.WHITE if group == 0 else Color(0.1, 0.03, 0.02)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(26)
-	sb.bg_color = Color.WHITE
-	tag.draw_style_box(sb, Rect2(Vector2.ZERO, Vector2(140, 52)))
-	sb.bg_color = col
-	tag.draw_style_box(sb, Rect2(Vector2(3, 3), Vector2(134, 46)))
+	LavaDisc.draw_rounded(tag, Rect2(Vector2.ZERO, Vector2(140, 52)), 26, Color.WHITE)
+	LavaDisc.draw_rounded(tag, Rect2(Vector2(3, 3), Vector2(134, 46)), 23, col)
 	tag.draw_colored_polygon(_crown(Vector2(18, 13), 1.7), ink)
-	tag.draw_string(HEAVY, Vector2(76, 39), str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, ink)
+	tag.draw_string(heavy, Vector2(76, 39), str(group + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, ink)
 
 
 func _crown(at: Vector2, k: float) -> PackedVector2Array:
@@ -554,13 +657,11 @@ func _crown(at: Vector2, k: float) -> PackedVector2Array:
 func _draw_preview(node: Node2D, n: int) -> void:
 	var area := Vector2(290, 230)
 	var cell := Vector2(area.x / n, area.y / n)
-	var sb := StyleBoxFlat.new()
-	sb.set_corner_radius_all(int(minf(cell.x, cell.y) * 0.2))
 	for y in n:
 		for x in n:
 			var hot := (x * 7 + y * 3 + n) % 9 == 0
-			sb.bg_color = Color(0.95, 0.4, 0.1) if hot else Color(0.42, 0.35, 0.3).lerp(Color(0.5, 0.42, 0.36), float((x + y) % 2))
-			node.draw_style_box(sb, Rect2(Vector2(x, y) * cell - area * 0.5 + cell * 0.06, cell * 0.88))
+			var colour := Color(0.95, 0.4, 0.1) if hot else Color(0.42, 0.35, 0.3).lerp(Color(0.5, 0.42, 0.36), float((x + y) % 2))
+			LavaDisc.draw_rounded(node, Rect2(Vector2(x, y) * cell - area * 0.5 + cell * 0.06, cell * 0.88), minf(cell.x, cell.y) * 0.2, colour)
 
 
 func _build_result_row(seat: int) -> Dictionary:
@@ -576,13 +677,13 @@ func _build_result_row(seat: int) -> Dictionary:
 	gem.left_s = 99.0
 	row.add_child(gem)
 	r.gem = gem
-	r.gems = _label(row, "×0", HEAVY, 76, C_GEM, 10)
+	r.gems = _label(row, "×0", heavy, 76, C_GEM, 10)
 	var heart: Node2D = HeartScript.new()
 	heart.size = 56.0
 	row.add_child(heart)
 	r.heart = heart
-	r.hearts = _label(row, "×0", HEAVY, 76, C_HURT, 10)
-	r.score = _label(row, "0", HEAVY, 92, C_TEXT, 12)
+	r.hearts = _label(row, "×0", heavy, 76, C_HURT, 10)
+	r.score = _label(row, "0", heavy, 92, C_TEXT, 12)
 	return r
 
 
@@ -661,8 +762,6 @@ func _layout() -> void:
 	var band: ColorRect = hint_box.get_node("Band")
 	band.position = Vector2(-stage_off.x, 946)
 	band.size = Vector2(vp.x, vp.y - stage_off.y - 946 + 4)
-	_place(lbl_hint, Vector2(960, 994), 1820)
-	_place(lbl_hint_en, Vector2(960, 1048), 1820)
 	_place(lbl_captain, Vector2(960, 900), 1400)
 	_layout_hud()
 	_layout_title()
@@ -693,20 +792,19 @@ func _layout_hud() -> void:
 			h.queue_redraw()
 		p.gem.position = Vector2(cx - 92, 440)
 		_place(p.gems, Vector2(cx + 52, 410), 190)
-		p.glyph.side = 210.0
-		p.glyph.position = Vector2(cx - 105, 520)
+		p.glyph.side = 250.0
+		p.glyph.position = Vector2(cx - 125, 505)
 		p.glyph.queue_redraw()
-		_place(p.status, Vector2(cx, 800), 380)
-		_place(p.score_cap, Vector2(cx, 870), 380)
+		_place(p.status, Vector2(cx, 832), 380)
 
 
 func _layout_title() -> void:
 	var widths := 0.0
 	for l in title_chars:
-		widths += l.get_combined_minimum_size().x * 0.92
+		widths += _title_advance(l)
 	var x := 960.0 - widths * 0.5
 	for l in title_chars:
-		var w: float = l.get_combined_minimum_size().x * 0.92
+		var w: float = _title_advance(l)
 		_place(l, Vector2(x + w * 0.5, 350), w * 1.2)
 		l.set_meta("home", l.position)
 		x += w
@@ -715,8 +813,7 @@ func _layout_title() -> void:
 	title_embers.position = Vector2(960, 860)
 	title_embers.emission_rect_extents = Vector2(960 + absf(stage_off.x), 8)
 	_place(title_box.get_node("Sub"), Vector2(960, 590), 1900)
-	_place(title_box.get_node("Hint"), Vector2(960, 700), 1800)
-	_place(title_box.get_node("English"), Vector2(960, 770), 1800)
+	_place(title_box.get_node("Hint"), Vector2(960, 710), 1800)
 
 
 func _layout_select() -> void:
@@ -726,9 +823,10 @@ func _layout_select() -> void:
 		var c := Vector2(960 + (i - 1) * 430, 522)
 		card.position = c
 		card.size = Vector2.ZERO
-		var panel: Panel = card.get_node("Panel")
-		panel.position = Vector2(-200, -290)
-		panel.size = Vector2(400, 600)
+		for name in ["Panel", "Focus", "Glow"]:
+			var panel: Panel = card.get_node(name)
+			panel.position = Vector2(-200, -290)
+			panel.size = Vector2(400, 600)
 		card.get_node("Preview").position = Vector2(0, -95)
 		_place(card.get_node("Name"), Vector2(0, 95), 380)
 		_place(card.get_node("Info"), Vector2(0, 185), 380)
@@ -753,11 +851,11 @@ func _layout_results() -> void:
 		var b: Control = buttons[i]
 		b.size = Vector2.ZERO
 		b.position = Vector2(960 + (i - 1) * 444 - 210, 750)
-		var panel: Panel = b.get_node("Panel")
-		panel.position = Vector2.ZERO
-		panel.size = Vector2(420, 158)
-		_place(b.get_node("Zh"), Vector2(210, 64), 390)
-		_place(b.get_node("En"), Vector2(210, 123), 390)
+		for name in ["Panel", "Focus", "Glow"]:
+			var panel: Panel = b.get_node(name)
+			panel.position = Vector2.ZERO
+			panel.size = Vector2(420, 158)
+		_place(b.get_node("Word"), Vector2(210, 79), 390)
 
 
 func _place(l: Control, center: Vector2, width: float) -> void:
@@ -771,6 +869,14 @@ func _place(l: Control, center: Vector2, width: float) -> void:
 	var fit := minf(1.0, width * 0.96 / maxf(need.x, 1.0))
 	l.set_meta("fit", fit)
 	l.scale = Vector2.ONE * fit
+
+
+## Sets a label's text and re-fits it, only when the text is new: re-fitting every frame lays the
+## label out again every frame.
+func _set_text(l: Label, text: String) -> void:
+	if l.text != text:
+		l.text = text
+		_place_keep(l)
 
 
 ## Re-fits a label whose text changed, around its current centre.
@@ -856,6 +962,8 @@ func _enter(p: int) -> void:
 	match p:
 		LavaSession.Phase.COUNTDOWN:
 			banner_left = 99.0
+		LavaSession.Phase.PLAY:
+			banner_left = 7.0
 		LavaSession.Phase.RESULTS:
 			_fill_results()
 	_publish()
@@ -938,7 +1046,7 @@ func _on_host_pause() -> void:
 	_fade_audio_out()
 	pause_box.visible = true
 	pause_box.modulate.a = 1.0
-	lbl_pause.text = "暫停中"
+	_word(lbl_pause, "paused")
 	_place_keep(lbl_pause)
 	_publish()
 
@@ -983,6 +1091,7 @@ func _on_host_resume() -> void:
 	fades[music] = tw
 	session.host_resume()
 	if session.resume_left > 1:
+		worded.erase(lbl_pause)
 		lbl_pause.text = "3"
 		_place_keep(lbl_pause)
 		sfx.count.volume_db = sfx_db.count
@@ -1031,16 +1140,15 @@ func _on_flow_event(e: Dictionary) -> void:
 			_pop_cards()
 		"join":
 			_sfx("bonus", 2.0)
-			_float_text("加入！", Vector2(PANEL_X[e.seat], 740), P_COLORS[session.looks[e.seat]], 84, -70.0, 14, false)
+			_float_text(LavaText.t("joined"), Vector2(PANEL_X[e.seat], 740), P_COLORS[session.looks[e.seat]], 84, -70.0, 14, false)
 		"count":
 			_show_big(str(e.n), F_BIG, C_TEXT)
 			_sfx("count")
 		"go":
-			_show_big("跳！", 300, C_GOLD)
+			_show_big(LavaText.t("go"), 300, C_GOLD)
 			_sfx("go")
-			banner_left = 7.0
 		"timeup":
-			_show_big("時間到！", 220, C_GOLD)
+			_show_big(LavaText.t("time_up"), 220, C_GOLD)
 			_sfx("clear")
 		"hold":
 			_sfx("hold")
@@ -1049,11 +1157,12 @@ func _on_flow_event(e: Dictionary) -> void:
 			_sfx("hop", -8.0, 120)
 		"captain":
 			if e.changed:
-				lbl_captain.text = "隊長換成 %d 號  ·  Captain is now %d" % [session.looks[e.seat] + 1, session.looks[e.seat] + 1]
+				_word(lbl_captain, "captain", [session.looks[e.seat] + 1])
 				_place_keep(lbl_captain)
 		"leave":
 			MP.exit_game()
 		"resume_count":
+			worded.erase(lbl_pause)
 			lbl_pause.text = str(e.left)
 			_place_keep(lbl_pause)
 			sfx.count.play()
@@ -1072,6 +1181,7 @@ func _show_big(text: String, size: int, color: Color) -> void:
 	lbl_big.scale = Vector2.ONE * 1.5 * fit
 	lbl_big.modulate.a = 1.0
 	var tw := lbl_big.create_tween()
+	big_tween = tw
 	tw.tween_property(lbl_big, "scale", Vector2.ONE * fit, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.5)
 	tw.tween_property(lbl_big, "modulate:a", 0.0, 0.3)
@@ -1126,13 +1236,13 @@ func _on_rule_event(e: Dictionary, r: LavaRules) -> void:
 		"ghost":
 			var p := r.hopper(e.seat)
 			hoppers[e.seat].place(_hopper_target(e.seat, p.cell(r.n), r))
-			_float_text("變成幽靈", _ground_pos(p.cell(r.n), r.n) + stage_off + Vector2(0, -unit * 1.4), Color(0.8, 0.9, 1.0), 72, -60.0, 14)
+			_float_text(LavaText.t("ghost"), _ground_pos(p.cell(r.n), r.n) + stage_off + Vector2(0, -unit * 1.4), Color(0.8, 0.9, 1.0), 72, -60.0, 14)
 		"revive":
 			var p := r.hopper(e.seat)
 			hoppers[e.seat].place(_hopper_target(e.seat, p.cell(r.n), r))
 			panels[e.seat].hearts[0].restore()
 			_sfx("clear", -3.0)
-			_float_text("回來了！", _ground_pos(p.cell(r.n), r.n) + stage_off + Vector2(0, -unit * 1.4), C_SAFE, 80, -70.0, 14)
+			_float_text(LavaText.t("revive"), _ground_pos(p.cell(r.n), r.n) + stage_off + Vector2(0, -unit * 1.4), C_SAFE, 80, -70.0, 14)
 		"gem_new":
 			var g: Node2D = GemScript.new()
 			g.u = unit
@@ -1242,8 +1352,11 @@ func _update_view(delta: float) -> void:
 	board.position = stage_off + off
 	flash_rect.color.a = move_toward(flash_rect.color.a, 0.0, delta * 0.5)
 	var m: ShaderMaterial = backdrop.material
-	m.set_shader_parameter("heat", heat)
-	m.set_shader_parameter("dim", 0.3 if phase == LavaSession.Phase.TITLE else 0.0)
+	var back_dim := 0.3 if phase == LavaSession.Phase.TITLE else 0.0
+	if m.get_shader_parameter("heat") != heat:
+		m.set_shader_parameter("heat", heat)
+	if m.get_shader_parameter("dim") != back_dim:
+		m.set_shader_parameter("dim", back_dim)
 
 
 func _update_hud(r: LavaRules, phase: int) -> void:
@@ -1257,13 +1370,13 @@ func _update_hud(r: LavaRules, phase: int) -> void:
 		if left <= 10 and left > 0 and playing and r.live:
 			_bump(lbl_time)
 			_sfx("tick", -3.0)
-	lbl_time.add_theme_color_override("font_color", C_HURT if left <= 10 and r.live else C_TEXT)
-	lbl_score.text = str(r.team_score() if r.live else 0)
-	_place_keep(lbl_score)
-	lbl_score_cap.text = "隊伍分數" if session.joined_count() > 1 else "分數"
-	_place_keep(lbl_score_cap)
-	lbl_level.text = "%s %d×%d" % [r.level.name, r.n, r.n]
-	_place_keep(lbl_level)
+	var t_col := C_HURT if left <= 10 and r.live else C_TEXT
+	if lbl_time.get_meta("colour", C_TEXT) != t_col:
+		lbl_time.set_meta("colour", t_col)
+		lbl_time.add_theme_color_override("font_color", t_col)
+	_set_text(lbl_score, str(r.team_score() if r.live else 0))
+	_set_text(lbl_score_cap, LavaText.t("team_score" if session.joined_count() > 1 else "score"))
+	_set_text(lbl_level, "%s %d×%d" % [LavaText.t(r.level.name), r.n, r.n])
 	for seat in 2:
 		var panel: Dictionary = panels[seat]
 		var joined: bool = session.joined[seat]
@@ -1288,26 +1401,22 @@ func _update_hud(r: LavaRules, phase: int) -> void:
 		var status := ""
 		if not joined:
 			if phase != LavaSession.Phase.RESULTS:
-				status = "第 %d 位玩家\n踩這組任一格加入" % (session.looks[seat] + 1)
-		elif p != null and r.live:
+				status = LavaText.t("join_here") % (session.looks[seat] + 1)
+		elif p != null and r.live and phase == LavaSession.Phase.PLAY:
 			match p.mode:
 				LavaConfig.Mode.GHOST:
-					status = "幽靈 %d 秒後回來" % ceili(float(p.timer) / 60.0)
+					status = LavaText.t("ghost_left") % ceili(float(p.timer) / 60.0)
 				LavaConfig.Mode.AWAY:
-					status = "睡著了\n踩一下回來"
+					status = LavaText.t("asleep")
 				LavaConfig.Mode.FALLING:
-					status = "掉進熔岩…"
+					status = LavaText.t("falling")
 		elif joined and (phase == LavaSession.Phase.SELECT or phase == LavaSession.Phase.COUNTDOWN):
-			status = "準備好了"
+			status = LavaText.t("ready")
 		if panel.status.text != status:
 			panel.status.text = status
 			_place_keep(panel.status)
-		panel.score_cap.text = ""
-		panel.glyph.held = session.held_dirs(seat)
-		panel.glyph.dim = 0.0 if joined else 0.45
 		var is_menu := phase == LavaSession.Phase.SELECT or phase == LavaSession.Phase.RESULTS
-		panel.glyph.hold = session.menu.hold_progress() if is_menu and session.captain() == seat else 0.0
-		panel.glyph.queue_redraw()
+		panel.glyph.set_state(session.held_dirs(seat), 0.0 if joined else 0.45, session.menu.hold_progress() if is_menu and session.captain() == seat else 0.0)
 		var crowned: bool = is_menu and session.marker() and session.captain() == seat
 		if panel.badge.get_meta("crown", false) != crowned:
 			panel.badge.set_meta("crown", crowned)
@@ -1315,7 +1424,7 @@ func _update_hud(r: LavaRules, phase: int) -> void:
 		panel.badge.position.y = 150.0 - _hop_height(seat)
 	if banner_left > 0.0:
 		banner_left -= get_process_delta_time()
-		var tx := "踩你的四個格子：前＝往上跳，後＝往下，左、右  跳離冒紅光的石板！" if phase == LavaSession.Phase.COUNTDOWN else "冒紅光、裂開的石板會掉進熔岩  撿藍色晶石得分"
+		var tx := LavaText.t("teach_count" if phase == LavaSession.Phase.COUNTDOWN else "teach_play")
 		if lbl_banner.text != tx:
 			lbl_banner.text = tx
 			_place_keep(lbl_banner)
@@ -1336,8 +1445,9 @@ func _update_overlays(delta: float, phase: int) -> void:
 			var ph := st * 2.1 - i * 0.55
 			l.position = home + Vector2(0, -14.0 * sin(ph))
 			l.rotation = 0.035 * sin(ph * 0.5 + i)
+			# The glow runs through self_modulate: a theme colour set every frame lays the label out again.
 			var hot := pow(0.5 + 0.5 * sin(st * 1.7 - i * 0.9), 6.0)
-			l.add_theme_color_override("font_color", Color(1.0, 0.62, 0.12).lerp(Color(1.0, 0.92, 0.55), hot))
+			l.self_modulate = TITLE_WARM.lerp(Color.WHITE, hot)
 		title_glow.modulate.a = 0.4 + 0.15 * sin(st * 1.3)
 	if phase == LavaSession.Phase.SELECT:
 		for i in 3:
@@ -1347,22 +1457,14 @@ func _update_overlays(delta: float, phase: int) -> void:
 			var s := lerpf(card.scale.x, target, minf(1.0, delta * 12.0))
 			card.scale = Vector2(s, s)
 			card.modulate.a = lerpf(card.modulate.a, 1.0 if sel else 0.55, minf(1.0, delta * 12.0))
-			var sb: StyleBoxFlat = card.get_node("Panel").get_theme_stylebox("panel")
-			sb.border_color = Color(1.0, 0.8, 0.3) if sel else Color(0.5, 0.25, 0.12)
-			if sel:
-				sb.border_color = sb.border_color.lerp(Color.WHITE, 0.25 + 0.25 * sin(st * 6.0))
-			card.get_node("Preview").queue_redraw()
+			_focus(card, sel, st)
 	if phase == LavaSession.Phase.RESULTS:
 		lbl_new.rotation = 0.04 * sin(st * 4.0)
 		var armed := session.phase_ticks >= LavaConfig.RESULTS_LOCK_TICKS
 		for i in 3:
 			var b: Control = buttons[i]
 			var sel: bool = i == session.menu.focus_index
-			var sb: StyleBoxFlat = b.get_node("Panel").get_theme_stylebox("panel")
-			sb.border_color = Color(1.0, 0.8, 0.3) if sel else Color(0.5, 0.25, 0.12)
-			if sel:
-				sb.border_color = sb.border_color.lerp(Color.WHITE, 0.25 + 0.25 * sin(st * 6.0))
-			sb.bg_color = Color(0.28, 0.11, 0.06, 0.95) if sel else Color(0.14, 0.06, 0.04, 0.92)
+			_focus(b, sel, st)
 			b.modulate.a = (1.0 if sel else 0.7) * (1.0 if armed else 0.45)
 		button_tag.position = buttons[session.menu.focus_index].position + Vector2(12, -36)
 		button_tag.visible = session.marker()
@@ -1382,8 +1484,11 @@ func _update_overlays(delta: float, phase: int) -> void:
 	var on_menu := phase == LavaSession.Phase.SELECT or phase == LavaSession.Phase.RESULTS
 	hint_box.visible = on_menu and not session.paused
 	lbl_captain.visible = on_menu and session.menu.changed()
-	card_tag.queue_redraw()
-	button_tag.queue_redraw()
+	var tag_look: int = session.looks[maxi(session.captain(), 0)]
+	if tag_look != drawn_tag_look:
+		drawn_tag_look = tag_look
+		card_tag.queue_redraw()
+		button_tag.queue_redraw()
 	for seat in 2:
 		bounce[seat] = maxf(0.0, bounce[seat] - delta)
 
@@ -1393,29 +1498,16 @@ func _hop_height(seat: int) -> float:
 	return 30.0 * sin(PI * (1.0 - k)) if k > 0.0 else 0.0
 
 
-## The fixed hint bar: the module writes the text from the captain's own scheme, in Chinese and
-## then English.
+## The fixed hint bar: the module writes the entries from the captain's own scheme, in the language
+## on screen; each shows the captain's tiles with the one to step lit, in the captain's colour.
 func _update_hint() -> void:
 	var m := session.menu
-	var zh: String
-	var en: String
+	var items: Array[Dictionary] = []
 	if m.idle_hint():
-		m.lang = "zh-TW"
-		zh = m.idle_text()
-		m.lang = "en"
-		en = m.idle_text()
+		items.append({"key": "", "glyph": {}, "word": m.idle_text(), "text": m.idle_text()})
 	else:
-		m.lang = "zh-TW"
-		zh = m.hint()
-		m.lang = "en"
-		en = m.hint()
-	m.lang = "zh-TW"
-	if lbl_hint.text != zh:
-		lbl_hint.text = zh
-		_place_keep(lbl_hint)
-	if lbl_hint_en.text != en:
-		lbl_hint_en.text = en
-		_place_keep(lbl_hint_en)
+		items = m.hint_items()
+	hint_bar.show_items(items, P_COLORS[session.looks[maxi(session.captain(), 0)]], Vector2(960, 1013))
 	var k := m.hold_progress()
 	hold_bar.visible = k > 0.0
 	hold_bar.position = Vector2(-stage_off.x, 946)
@@ -1439,7 +1531,7 @@ func _fill_results() -> void:
 		shown += 1
 		row.gems.text = "×%d" % (p.gems + p.ghost_gems)
 		row.hearts.text = "×%d" % maxi(p.hearts, 0)
-		row.score.text = "%d 分" % r.score_of(seat)
+		_word(row.score, "points", [r.score_of(seat)])
 		for l in [row.gems, row.hearts, row.score]:
 			_place_keep(l)
 	if rows == 1:
@@ -1458,7 +1550,7 @@ func _bump(l: Control) -> void:
 ## Floating text that rises by `rise` (negative is up) and fades. Wherever it starts, its whole
 ## path stays inside the screen with a margin, so nothing near an edge is cut off.
 func _float_text(text: String, at: Vector2, color: Color, size := 72, rise := -90.0, outline := 12, add_stage := true) -> void:
-	var l := _label(fx_root, text, HEAVY, size, color, outline)
+	var l := _label(fx_root, text, heavy, size, color, outline)
 	l.size = l.get_combined_minimum_size()
 	var vp := Vector2(1920, 1080)
 	var margin := vp.y * 0.03
@@ -1466,8 +1558,9 @@ func _float_text(text: String, at: Vector2, color: Color, size := 72, rise := -9
 	var pos := at - (stage_off if add_stage else Vector2.ZERO)
 	var top := minf(pos.y, pos.y + rise) - half.y
 	var bottom := maxf(pos.y, pos.y + rise) + half.y
-	if top < margin:
-		pos.y += margin - top
+	var top_margin := HUD_BOTTOM if add_stage else margin
+	if top < top_margin:
+		pos.y += top_margin - top
 	elif bottom > vp.y - margin:
 		pos.y -= bottom - (vp.y - margin)
 	pos.x = clampf(pos.x, margin + half.x, vp.x - margin - half.x)

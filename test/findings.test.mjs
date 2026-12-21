@@ -1,7 +1,7 @@
 // Structured findings: codes, one entry per root cause, early checks, doctor, and a machine output
 // that carries no local path.
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -10,7 +10,6 @@ import { runDoctor } from '../src/core/doctor.js'
 import { CODES, consolidate, explainError, foldEchoes, makeFinding, sanitizeText, tagLayout } from '../src/core/findings.js'
 import { coverFinding, titleProblem, versionProblem } from '../src/core/package.js'
 import { metadataFindings } from '../src/core/project-check.js'
-import { tagFindings } from '../src/core/tags.js'
 import { chrome, run } from './helpers.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
@@ -159,7 +158,7 @@ test('a version that is not a version and a missing cover fail check before expo
 test('end to end: the broken project reports at most four findings, once each, with the layouts, and the JSON holds no local path', { skip }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-broken-'))
   mkdirSync(join(dir, 'dist'))
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'broken', title: 'Broken', version: '0.1.0', entry: 'index.html', tags: ['coop'], languages: ['zh-Hant', 'en'], players: [1, 2], pad: { layouts: ['full', 'cross2'], players: { min: 1, max: 2 }, checkin: 'host' } }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'broken', title: 'Broken', version: '0.1.0', entry: 'index.html', tags: ['arcade', 'coop'], languages: ['zh-Hant', 'en'], players: [1, 2], pad: { layouts: ['full', 'cross2'], players: { min: 1, max: 2 }, checkin: 'host' } }))
   writeFileSync(join(dir, 'listing.json'), JSON.stringify({ format: 'motionpad-listing', formatVersion: 1, texts: { 'zh-Hant': { title: '壞掉' }, en: { title: 'Broken' } } }))
   writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>b</title><script src="main.js"></script>')
   writeFileSync(join(dir, 'dist', 'main.js'), `window.__probe = () => ({ state: 'x' })
@@ -238,15 +237,4 @@ test('languages: no list and a list without English are warnings, a malformed li
   assert.deepEqual(codes(['EN-GB']), [])
   for (const bad of ['en', [], ['en', 'en'], ['e n']]) assert.deepEqual(codes(bad), [['E_LANGUAGES_FORMAT', 'error']], JSON.stringify(bad))
   assert.match(languageFindings(['zh-Hant']).at(0).message, /^the manifest: "languages"/)
-})
-
-test('every case in test/vectors/tags-v2.json holds', () => {
-  const cases = JSON.parse(readFileSync(new URL('./vectors/tags-v2.json', import.meta.url), 'utf8'))
-  assert.ok(cases.length >= 9)
-  for (const c of cases) {
-    const found = tagFindings(c.tags)
-    const label = JSON.stringify(c.tags)
-    assert.equal(!found.some(f => f.severity === 'error'), c.ok, label)
-    assert.deepEqual(found.map(f => f.code), c.code ? [c.code] : [], label)
-  }
 })

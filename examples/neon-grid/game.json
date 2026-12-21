@@ -1,13 +1,16 @@
 {
   "id": "neon-grid",
   "title": "霓虹九宮格",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tags": [
     "rhythm",
     "step"
   ],
   "languages": [
-    "zh-Hant"
+    "zh-Hant",
+    "zh-Hans",
+    "en",
+    "ja"
   ],
   "entry": "index.html",
   "cover": "cover.webp",

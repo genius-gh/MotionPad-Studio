@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { chrome, CLI, cleanEnv } from './helpers.mjs'
+import { addGenreTag } from './kit-helpers.mjs'
 
 const BIN = fileURLToPath(new URL('../src/mcp/bin.mjs', import.meta.url))
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-mcp-${name}-`))
@@ -50,6 +51,7 @@ test('create, build, check, preview and status round trip in a temp folder', { s
     assert.ok(!made.isError, text(made))
     assert.equal(made.structuredContent.id, 'my-game')
     assert.ok(existsSync(join(dir, 'game.json')))
+    addGenreTag(dir)
 
     const built = await call(client, 'build', { projectDir: dir })
     assert.ok(!built.isError, text(built))

@@ -3,11 +3,11 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildProject } from './build.js'
-import { normalizePad } from './pad.js'
-import { devManifest, PROJECT_FILE, readProjectConfig } from './package.js'
+import { normalizePad, padProblem } from './pad.js'
+import { devManifest, judgePadSetup, PAD_SETUP_NAME, PROJECT_FILE, readPadSetupSource, readProjectConfig, usesPadSetup } from './package.js'
 import { checkTarget, openProject, playtestProject } from './project-check.js'
 import { answerStorage } from './preview-saves.js'
-import { folderSource, startGameServer } from './server.js'
+import { projectSource, SETUP_ROUTE, startGameServer } from './server.js'
 
 /** Builds the project when it has a build step. Returns { config, build } (build is null without a game.json). */
 export async function buildIfProject(dir) {
@@ -39,15 +39,42 @@ export function installKitLibraries(dir, { inherit = false } = {}) {
 
 /**
  * The page addresses a preview offers: one per declared layout, each opened with as many players
- * as the layout and the game allow (`players=<n>` in the address gives fewer).
+ * as the layout and the game allow (`players=<n>` in the address gives fewer). A layout in
+ * `setupLayouts` (the ones pad-setup.json gives steps for) also gets `setup`, the address of the
+ * set-up page that plays those steps before leading to the game.
  */
-export function previewAddresses(base, pad) {
+export function previewAddresses(base, pad, setupLayouts = []) {
   const normal = normalizePad(pad)
-  if (normal.layouts.length === 1 && normal.players.max === 1) return [{ layout: normal.layouts[0].id, players: 1, url: base }]
+  const origin = new URL(base).origin
+  const withSetup = (address) => (setupLayouts.includes(address.layout) ? { ...address, setup: `${origin}${SETUP_ROUTE}?layout=${address.layout}&players=${address.players}` } : address)
+  if (normal.layouts.length === 1 && normal.players.max === 1) return [withSetup({ layout: normal.layouts[0].id, players: 1, url: base })]
   return normal.layouts.map((layout) => {
     const players = Math.min(normal.players.max, layout.groups.length)
-    return { layout: layout.id, players, url: `${base}?layout=${layout.id}&players=${players}` }
+    return withSetup({ layout: layout.id, players, url: `${base}?layout=${layout.id}&players=${players}` })
   })
+}
+
+/**
+ * What the preview's set-up page plays, read from the project folder each time the page asks:
+ * { ok: true, entry, layouts: { <id>: { groups, steps } } } for the layouts pad-setup.json gives
+ * steps for, judged as export judges the file; { ok: false, entry, reason } when export would
+ * refuse it. A game.json without "padSetup" has no steps to play.
+ */
+export async function previewSetup(config) {
+  const entry = config.entry
+  if (!usesPadSetup(config)) return { ok: true, entry, layouts: {} }
+  const source = await readPadSetupSource(config.projectDir)
+  if (!source.present) return { ok: false, entry, reason: `${PROJECT_FILE} names ${PAD_SETUP_NAME} ("padSetup"), but the project folder has none` }
+  if (source.bytes === null) return { ok: false, entry, reason: `${PAD_SETUP_NAME} is not a regular file of at most 64 KiB in the project folder` }
+  if (padProblem(config.pad)) return { ok: false, entry, reason: `${PROJECT_FILE} pad: ${padProblem(config.pad)}` }
+  const judged = judgePadSetup(source.bytes, config.pad?.layouts)
+  if (!judged.ok) return { ok: false, entry, reason: judged.reason }
+  const layouts = {}
+  for (const layout of normalizePad(config.pad).layouts) {
+    const steps = judged.setup.layouts[layout.id]?.steps
+    if (steps) layouts[layout.id] = { groups: layout.groups, steps }
+  }
+  return { ok: true, entry, layouts }
 }
 
 /**
@@ -58,6 +85,15 @@ export async function startPreview(dir, { port = 0, sensor = null, stateFolder, 
   const config = await openProject(dir)
   // A bare folder has no game id of its own to keep data under.
   const storage = existsSync(join(dir, PROJECT_FILE)) ? (request) => answerStorage(config.id, request, { folder: stateFolder, projectDir: config.projectDir }) : null
-  const served = await startGameServer({ sensor, storage, source: folderSource(config.distDir), manifest: () => devManifest(config), entry: config.entry, port, log })
-  return { served, config, addresses: previewAddresses(served.url, config.pad) }
+  const setup = usesPadSetup(config) ? () => previewSetup(config) : null
+  const served = await startGameServer({ sensor, storage, setup, source: projectSource(config), manifest: () => devManifest(config), entry: config.entry, port, log })
+  let setupLayouts = []
+  if (setup) {
+    const now = await setup()
+    if (now.ok) setupLayouts = Object.keys(now.layouts)
+    else log(`set-up: ${PAD_SETUP_NAME} is not played (${now.reason}); mpstudio check names the step and the piece`)
+  }
+  const addresses = previewAddresses(served.url, config.pad, setupLayouts)
+  for (const a of addresses) if (a.setup) log(`set-up: ${a.setup}   (${a.layout}: the steps from ${PAD_SETUP_NAME} as a compatible app's lobby plays them, then the game)`)
+  return { served, config, addresses }
 }

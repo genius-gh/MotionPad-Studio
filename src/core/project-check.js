@@ -5,14 +5,15 @@ import { lstat, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { normalizePad, padProblem, playersListProblem } from './pad.js'
 import { extensionOf, hasEnglish, languagesProblem } from './spec.js'
-import { coverFinding, devManifest, LISTING_NAME, listFiles, PROJECT_FILE, readListingSource, readProjectConfig, titleProblem, versionProblem } from './package.js'
+import { coverFinding, devManifest, judgePadSetup, LISTING_NAME, listFiles, PAD_SETUP_NAME, PROJECT_FILE, readListingSource, readPadSetupSource, readProjectConfig, titleProblem, usesPadSetup, versionProblem } from './package.js'
+import { BASE_PLAY, compareVersions } from './pad-setup.js'
 import { listingFindings } from './listing-rules.js'
-import { CODES, consolidate, errorMessages, makeFinding, StudioError } from './findings.js'
+import { CODES, consolidate, errorMessages, makeFinding, packageRejectedFinding, StudioError } from './findings.js'
 import { checkerInfo } from './check.js'
 import { readRegularFile } from './confine.js'
 import { tagFindings } from './tags.js'
 import { exportState } from './history.js'
-import { folderSource, mapSource, startGameServer } from './server.js'
+import { mapSource, projectSource, startGameServer } from './server.js'
 import { readPackage } from './zip-read.js'
 import { authorKeyInfo, authorKeyInfoFromRecord, keyDir } from './authorkey.js'
 
@@ -93,6 +94,47 @@ async function projectListingFindings(config, candidate) {
   return listingFindings(source.present ? source.bytes : undefined, options)
 }
 
+/**
+ * W_MIN_PLAY for a package whose minPlay is newer than the first Play; `why` says what needs it.
+ * A reminder, not a fault: older versions of the app refuse such a package or do not list it.
+ */
+export function minPlayFindings(minPlay, why) {
+  if (minPlay === undefined || compareVersions(minPlay, BASE_PLAY) <= 0) return []
+  return [makeFinding('W_MIN_PLAY', `the package needs MotionPad Play ${minPlay} or newer${why ? ` because ${why}` : ''}: older versions of the app do not show this game`)]
+}
+
+/**
+ * W_PAD_SETUP_MISSING for each custom layout of `pad` that `setup` (the parsed pad-setup.json, or
+ * null) gives no steps for; `none` says why there is no file.
+ */
+export function missingStepsFindings(pad, setup, { none = 'the package has none', file } = {}) {
+  const custom = (pad?.layouts ?? []).filter(l => typeof l !== 'string' && !Object.hasOwn(setup?.layouts ?? {}, l.id))
+  return custom.map(l => makeFinding('W_PAD_SETUP_MISSING', `custom layout ${l.id} has no steps in ${PAD_SETUP_NAME}${setup ? '' : ` (${none})`}: a compatible app lays the mats out for it on its own`, { file }))
+}
+
+/**
+ * The findings for the project's pad-setup.json. source: null when game.json names none
+ * ("padSetup"), else { present, bytes } as readPadSetupSource gives it; pad: game.json's pad,
+ * already valid. A named file that is missing or that the package reader would refuse is an error;
+ * a custom layout without steps and the newer Play a valid file needs are warnings, so a project
+ * without the file still exports.
+ */
+export function padSetupFindings(source, pad) {
+  if (source === null) return missingStepsFindings(pad, null, { none: `${PROJECT_FILE} has no "padSetup"`, file: PROJECT_FILE })
+  if (!source.present) return [makeFinding('E_PAD_SETUP_FILE', `${PROJECT_FILE} names ${PAD_SETUP_NAME} ("padSetup"), but the project folder has no ${PAD_SETUP_NAME} next to ${PROJECT_FILE}`, { file: PROJECT_FILE })]
+  if (source.bytes === null) return [makeFinding('E_PAD_SETUP_FILE', `${PAD_SETUP_NAME} is not a regular file of at most 64 KiB in the project folder`, { file: PAD_SETUP_NAME })]
+  const judged = judgePadSetup(source.bytes, pad?.layouts)
+  if (!judged.ok) return [makeFinding('E_PAD_SETUP', judged.reason, { file: PAD_SETUP_NAME })]
+  return [...missingStepsFindings(pad, judged.setup, { file: PAD_SETUP_NAME }), ...minPlayFindings(judged.minPlay, `it carries ${PAD_SETUP_NAME}`)]
+}
+
+/** padSetupFindings on the candidate's bytes when there is one, else on the project folder. */
+async function projectPadSetupFindings(config, candidate) {
+  if (!candidate) return padSetupFindings(usesPadSetup(config) ? await readPadSetupSource(config.projectDir) : null, config.pad)
+  const present = candidate.manifest.padSetup !== undefined
+  return padSetupFindings(present ? { present, bytes: candidate.data.get(PAD_SETUP_NAME) } : null, config.pad)
+}
+
 /** The /manifest.json a preview serves (see devManifest), made from the candidate's own manifest. */
 function candidateDevManifest(manifest) {
   const { format, formatVersion, apiVersion, id, title, version, entry, pad, languages, assets, files } = manifest
@@ -114,12 +156,14 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
   if (isFile) {
     const r = readPackage(await readFile(target), { limits })
     if (!r.ok) {
-      const rejected = makeFinding('E_PACKAGE_REJECTED', `REJECTED ${r.code}: ${r.detail}`)
+      const rejected = packageRejectedFinding(r)
       return { errors: [rejected.message], findings: [rejected], report: null, outDir, rejected: true, checker: checkerInfo(limits) }
     }
     files = r.files
     pre.push(...languageFindings(r.manifest.languages))
     pre.push(...listingFindings(r.manifest.listing === undefined ? undefined : r.files.get(LISTING_NAME), { languages: r.manifest.languages }))
+    pre.push(...missingStepsFindings(r.manifest.pad, r.padSetup))
+    pre.push(...minPlayFindings(r.manifest.minPlay, r.manifest.padSetup !== undefined ? `it carries ${PAD_SETUP_NAME}` : undefined))
     serve = { source: mapSource(r.files), manifest: () => r.manifestBytes, entry: r.manifest.entry }
   } else {
     // The configuration the caller already read is the one to check; game.json is not read a second time.
@@ -128,7 +172,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
     if (playersProblem) pre.push(makeFinding('E_PLAYERS_LIST', playersProblem, { file: PROJECT_FILE }))
     // With a candidate (export) the checks, the playtest and the sound run all use the bytes that
     // will be signed, not a second read of the output folder.
-    const listed = candidate ? { files: candidate.manifest.files.map(f => f.path), findings: [] } : await listFiles(config.distDir, { projectDir: config.projectDir })
+    const listed = candidate ? { files: candidate.manifest.files.map(f => f.path), findings: [] } : await listFiles(config.distDir, { projectDir: config.projectDir, padSetup: usesPadSetup(config) })
     pre.push(...listed.findings)
     files = candidate ? new Map(candidate.data) : new Map()
     if (!candidate) for (const path of listed.files) files.set(path, await readFile(join(config.distDir, path)))
@@ -138,10 +182,11 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
       pre.push(...tagFindings(config.tags))
       pre.push(...languageFindings(config.languages, { file: PROJECT_FILE }))
       pre.push(...await projectListingFindings(config, candidate))
+      pre.push(...await projectPadSetupFindings(config, candidate))
     }
     serve = candidate
       ? { source: mapSource(candidate.data), manifest: () => candidateDevManifest(candidate.manifest), entry: config.entry }
-      : { source: folderSource(config.distDir), manifest: () => devManifest(config), entry: config.entry }
+      : { source: projectSource(config), manifest: () => devManifest(config), entry: config.entry }
   }
   const { runCheck } = await import('./check.js')
   const report = await runCheck({ files, serve, outDir, sessionAudio, sessionShots, limits, extraFindings: pre })
@@ -160,7 +205,7 @@ export async function playtestProject(dir, { outDir, shots, layoutId } = {}) {
   outDir ??= stateDir(resolve(dir))
   if (outDir === stateDir(resolve(dir))) await prepareStateDir(resolve(dir))
   else await mkdir(outDir, { recursive: true })
-  const served = await startGameServer({ source: folderSource(config.distDir), manifest: () => devManifest(config), entry: config.entry })
+  const served = await startGameServer({ source: projectSource(config), manifest: () => devManifest(config), entry: config.entry })
   try {
     const { playtest } = await import('./check.js')
     const result = await playtest(served, { outDir, shots, layoutId, ...(shots ? { timeoutMs: 180000 } : {}) })
@@ -189,7 +234,7 @@ export async function projectStatus(dir, { keyFolder, keyAccess } = {}) {
   let distFiles = 0
   let distBytes = 0
   if (dist) {
-    const { files } = await listFiles(config.distDir)
+    const { files } = await listFiles(config.distDir, { padSetup: usesPadSetup(config) })
     distFiles = files.length
     for (const f of files) distBytes += (await stat(join(config.distDir, f))).size
   }

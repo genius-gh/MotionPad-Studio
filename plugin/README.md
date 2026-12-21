@@ -13,11 +13,11 @@ plugin/
 
 The repository root is also a marketplace for both hosts: `.claude-plugin/marketplace.json` (Claude Code) and `.agents/plugins/marketplace.json` (Codex) each list this folder as the plugin `motionpad-studio`, in a marketplace also named `motionpad-studio`.
 
-`.mcp.json` starts `mpstudio-mcp`, the stdio server of this package (`src/mcp/`), so it must be on your `PATH`. It passes `--root .`: every `projectDir` the tools are given must be inside the folder the host starts the server in (the workspace you opened). Start the host in the folder that holds your game projects; to allow a different folder, register the server yourself with another `--root`.
+`.mcp.json` starts `mpstudio-mcp`, the stdio server of this package (`src/mcp/`), so it must be on your `PATH`. It passes `--root .`: every `projectDir` the tools are given must be inside the folder the host starts the server in (the workspace you opened). Start the host in the folder that holds your game projects; to allow a different folder, register the server yourself with another `--root`. With several agents in that folder, each one's server can reach every game in it: the root README's "One folder, several agents" says how to keep each agent to its own game and how to check that they all run the same tools and author key. For an agent other than these two hosts, `docs/mcp.md` has the server entry.
 
 ## Install from the marketplace
 
-The plugin carries the skills and the MCP server entry, not the tools: install the tools first, from npm (`npm install -g motionpad-studio`) or from a clone (`npm ci` and `npm link`, below), so `mpstudio-mcp` is on your `PATH`.
+The plugin carries the skills and the MCP server entry, not the tools: install the tools first, globally from npm (`npm install -g motionpad-studio`) or from a clone (`npm ci` and `npm link`, below), so `mpstudio-mcp` is on your `PATH`. A copy installed into a game folder, or a command run through npx, does not put it there.
 
 **Claude Code:**
 

@@ -10,7 +10,6 @@ import { HISTORY_CAP, readHistory, recordExport } from '../src/core/history.js'
 import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
 import { exportState } from '../src/core/history.js'
 import { projectStatus } from '../src/core/project-check.js'
-import { MAX_TAGS, TAG_GROUPS, TAG_LIST_VERSION, tagFindings, tagReport } from '../src/core/tags.js'
 import { generateKey } from '../src/core/keys.js'
 import { readPackage } from '../src/core/zip-read.js'
 import { chrome, run } from './helpers.mjs'
@@ -23,57 +22,38 @@ function project({ dist = 'dist', config = {} } = {}) {
   const dir = temp('proj')
   const out = join(dir, dist)
   mkdirSync(out, { recursive: true })
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'tl-game', title: 'Tags Game', version: '0.1.0', entry: 'index.html', dist, ...config }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'tl-game', title: 'Tags Game', version: '0.1.0', entry: 'index.html', dist, tags: ['arcade'], ...config }))
   writeFileSync(join(out, 'index.html'), '<!doctype html><title>t</title><script src="main.js"></script>')
   writeFileSync(join(out, 'main.js'), 'MotionPad.ready()')
   return dir
 }
 
-test('the tag list is fixed: 37 ids, 5 groups with their limits, a version', () => {
-  const ids = TAG_GROUPS.flatMap(g => g.tags.map(t => t.id))
-  assert.equal(TAG_LIST_VERSION, 2)
-  assert.equal(MAX_TAGS, 6)
-  assert.equal(ids.length, 37)
-  assert.equal(new Set(ids).size, 37)
-  assert.deepEqual(TAG_GROUPS.map(g => [g.id, g.max, g.tags.length]), [['play', 2, 8], ['action', 2, 6], ['scene', 2, 4], ['genre', 1, 5], ['mechanic', 3, 14]])
-  assert.equal(tagReport(['coop', 'nope']).project.unknown[0], 'nope')
-})
-
-test('tag findings: unknown, too many, repeated, no play tag, none at all', () => {
-  const codes = (tags) => tagFindings(tags).map(f => f.code)
-  assert.deepEqual(codes(['coop', 'jump']), [])
-  assert.deepEqual(codes(['jump']), ['W_TAG_NO_PLAY'])
-  assert.deepEqual(codes(undefined), ['W_TAGS_MISSING'])
-  assert.deepEqual(codes('coop'), ['E_TAGS_FORMAT'])
-  assert.deepEqual(codes(['coop', 'nope']), ['E_TAG_UNKNOWN'])
-  assert.deepEqual(codes(['coop', 'coop']), ['E_TAG_DUPLICATE'])
-  assert.deepEqual(codes(['coop', 'jump', 'step', 'party']), [])
-  assert.deepEqual(codes(['coop', 'versus', 'race', 'vehicle', 'rush']), ['E_TAG_GROUP_COUNT', 'E_TAG_GROUP_COUNT'])
-  assert.ok(tagFindings(['nope']).every(f => f.severity === 'error' || f.code === 'W_TAG_NO_PLAY') && tagFindings(['coop', 'nope'])[0].severity === 'error')
-})
-
-test('tags reach the manifest, a manifest without them is valid, bad tags refuse the package', async () => {
-  const withTags = await collectPackage(await readProjectConfig(project({ config: { tags: ['coop', 'jump'] } })))
-  assert.deepEqual(withTags.manifest.tags, ['coop', 'jump'])
-  const none = await collectPackage(await readProjectConfig(project()))
-  assert.equal('tags' in none.manifest, false)
+test('tags reach the manifest; export refuses no tags, no Genre tag, a version 2 id and an unknown one; the reader needs none', async () => {
+  const withTags = await collectPackage(await readProjectConfig(project({ config: { tags: ['arcade', 'coop', 'jump'] } })))
+  assert.deepEqual(withTags.manifest.tags, ['arcade', 'coop', 'jump'])
   const privateKey = generateKey()
-  for (const m of [withTags, none]) assert.equal(readPackage(buildPackage(m.manifest, m.data, privateKey)).ok, true)
-  await assert.rejects(collectPackage(await readProjectConfig(project({ config: { tags: ['coop', 'nope'] } }))), /not in the tag list/)
+  assert.equal(readPackage(buildPackage(withTags.manifest, withTags.data, privateKey)).ok, true)
+  const { tags, ...untagged } = withTags.manifest
+  assert.equal(readPackage(buildPackage(untagged, withTags.data, privateKey)).ok, true, 'a package without tags is still read')
+  const refused = async (config, pattern) => assert.rejects(collectPackage(await readProjectConfig(project({ config }))), pattern)
+  await refused({ tags: undefined }, /cannot export: game\.json has no "tags"; a game needs at least one tag from "Genre"/)
+  await refused({ tags: ['coop', 'jump'] }, /cannot export: no tag from "Genre"/)
+  await refused({ tags: ['vehicle', 'coop'] }, /cannot export: tag "vehicle" is from tag list version 2 .*mpstudio upgrade --apply/)
+  await refused({ tags: ['arcade', 'nope'] }, /not in the tag list/)
 })
 
 test('the three commands print JSON and a project without tags still lists them', () => {
-  const dir = project({ config: { tags: ['coop'] } })
+  const dir = project({ config: { tags: ['arcade', 'coop'] } })
   const env = { MPSTUDIO_KEY_DIR: join(temp('keys'), 'k'), MPSTUDIO_STATE_DIR: temp('state') }
   const tags = JSON.parse(run(['tags', dir, '--json'], env).stdout)
-  assert.deepEqual([tags.command, tags.listVersion, tags.groups.length, tags.project.tags], ['tags', 2, 5, ['coop']])
-  assert.equal(tags.groups[0].tags.find(t => t.id === 'coop').selected, true)
+  assert.deepEqual([tags.command, tags.listVersion, tags.groups.length, tags.project.tags], ['tags', 3, 6, ['arcade', 'coop']])
+  assert.equal(tags.groups[1].tags.find(t => t.id === 'coop').selected, true)
   const listing = JSON.parse(run(['listing', dir, '--json'], env).stdout)
   assert.equal(listing.created, true)
   assert.ok(existsSync(join(dir, 'listing.json')))
   const history = JSON.parse(run(['history', dir, '--json'], env).stdout)
   assert.deepEqual([history.exports, history.changedSinceExport], [[], 'unknown'])
-  assert.match(run(['status', dir], env).stdout, /tags: coop[\s\S]*last export: none recorded/)
+  assert.match(run(['status', dir], env).stdout, /tags: arcade, coop[\s\S]*last export: none recorded/)
 })
 
 test('LISTING.md, reports and history are not in the final package, whatever the output folder is', async () => {
@@ -111,7 +91,7 @@ test('export records the history; status and the version warning follow it', { s
   const keys = join(temp('keys'), 'k')
   const stateFolder = join(temp('state'), 's')
   await createAuthorKey(keys)
-  const dir = project({ dist: 'dist', config: { tags: ['coop'] } })
+  const dir = project({ dist: 'dist', config: { tags: ['arcade', 'coop'] } })
   const out = join(temp('out'), 'g.mpsg')
   const go = (lines) => exportGame({ projectDir: dir, keyFolder: keys, stateFolder, out, overwrite: existsSync(out), confirmNoBackup: async () => true, confirm: async (l) => { lines?.push(...l); return true } })
   const first = await go()
@@ -138,7 +118,7 @@ test('an export packs listing.json, check reads it from the package, and an edit
   const keys = join(temp('keys'), 'k')
   const stateFolder = join(temp('state'), 's')
   await createAuthorKey(keys)
-  const dir = project({ config: { tags: ['coop'], languages: ['zh-Hant', 'en'] } })
+  const dir = project({ config: { tags: ['arcade', 'coop'], languages: ['zh-Hant', 'en'] } })
   const out = join(temp('out'), 'g.mpsg')
   const go = (lines) => exportGame({ projectDir: dir, keyFolder: keys, stateFolder, out, overwrite: existsSync(out), confirmNoBackup: async () => true, confirm: async (l) => { lines?.push(...l); return true } })
   assert.equal((await go()).ok, true)
@@ -174,15 +154,17 @@ test('the final package of an export with a custom output folder has no draft or
   for (const n of read.files.keys()) assert.ok(!/LISTING|report|history|\.mpstudio/i.test(n), n)
 })
 
-test('check reports tag problems; a project without tags only warns', { skip }, () => {
+test('check reports tag problems, and a project without a Genre tag fails', { skip }, () => {
   const codes = (config) => {
     const r = run(['check', project({ config }), '--json'])
     const out = JSON.parse(r.stdout)
     return [r.status, out.findings.map(f => f.code).filter(c => /TAG/.test(c))]
   }
-  assert.deepEqual(codes({ tags: ['coop', 'nope'] }), [1, ['E_TAG_UNKNOWN']])
-  assert.deepEqual(codes({}), [0, ['W_TAGS_MISSING']])
-  assert.deepEqual(codes({ tags: ['coop'] }), [0, []])
+  assert.deepEqual(codes({ tags: ['arcade', 'nope'] }), [1, ['E_TAG_UNKNOWN']])
+  assert.deepEqual(codes({ tags: ['complement', 'coop'] }), [1, ['E_TAG_RETIRED']])
+  assert.deepEqual(codes({ tags: undefined }), [1, ['E_TAG_NO_KIND']])
+  assert.deepEqual(codes({ tags: ['coop'] }), [1, ['E_TAG_NO_KIND']])
+  assert.deepEqual(codes({ tags: ['arcade', 'coop'] }), [0, []])
 })
 
 test.after(() => stopEsbuild())

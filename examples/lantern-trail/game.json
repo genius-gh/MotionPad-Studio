@@ -1,15 +1,18 @@
 {
   "id": "lantern-trail",
   "title": "燈火小徑",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "cover": "cover.webp",
   "tags": [
+    "adventure",
     "coop",
     "quest"
   ],
   "languages": [
     "zh-Hant",
-    "en"
+    "zh-Hans",
+    "en",
+    "ja"
   ],
   "entry": "index.html",
   "kit": "webgl-2d",

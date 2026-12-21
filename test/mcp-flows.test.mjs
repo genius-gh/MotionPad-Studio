@@ -226,6 +226,13 @@ test('pair refuses a file outside the project, a link, a missing file and a file
     const bad = await call(second.client, 'pair', { projectDir: dir, file: 'bad.mpsg', host: '127.0.0.1' })
     assert.equal(bad.isError, true)
     assert.match(text(bad), /REJECTED/)
+    assert.equal(bad.structuredContent.result.next, 'Export the package again from its project (`mpstudio export`).')
+    // A package from a newer Studio: exporting again does not mend it, updating Studio does.
+    writeFileSync(join(dir, 'newer.mpsg'), makeFixtures().cases.find(c => c.code === 'manifest_version').bytes)
+    const newer = await call(second.client, 'pair', { projectDir: dir, file: 'newer.mpsg', host: '127.0.0.1' })
+    assert.equal(newer.isError, true)
+    assert.match(text(newer), /^REJECTED manifest_version: formatVersion 3 not supported\nnext: .*Update MotionPad Studio/)
+    assert.match(newer.structuredContent.result.next, /Update MotionPad Studio/)
   } finally { await second.close() }
 })
 

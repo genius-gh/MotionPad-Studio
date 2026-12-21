@@ -1,14 +1,16 @@
 {
   "id": "pedal-pals",
   "title": "踏踏小車隊",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "tags": [
     "race",
     "alternate"
   ],
   "languages": [
     "zh-Hant",
-    "en"
+    "zh-Hans",
+    "en",
+    "ja"
   ],
   "entry": "index.html",
   "cover": "cover.webp",
@@ -41,7 +43,8 @@
       "res://dev/bake_fonts.gd"
     ],
     "tests": [
-      "res://test/run.gd"
+      "res://test/run.gd",
+      "res://test/language_scene.gd"
     ],
     "static": "public",
     "engineLicenses": "licenses/godot-engine.txt"

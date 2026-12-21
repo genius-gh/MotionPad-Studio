@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,10 +7,13 @@ import { test } from 'node:test'
 import { createAuthorKey } from '../src/core/authorkey.js'
 import { buildProject, stopEsbuild } from '../src/core/build.js'
 import { createProject } from '../src/core/create.js'
-import { exportGame } from '../src/core/export.js'
-import { readProjectConfig } from '../src/core/package.js'
+import { exportGame, prepareExport } from '../src/core/export.js'
+import { generateKey } from '../src/core/keys.js'
+import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
 import { checkTarget, projectStatus } from '../src/core/project-check.js'
 import { chrome, run } from './helpers.mjs'
+import { addGenreTag } from './kit-helpers.mjs'
+import { COMPAT_GAME } from './make-compat-fixture.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
@@ -18,6 +21,7 @@ const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
 async function newGame(main) {
   const dir = join(temp('game'), 'my-game')
   await createProject({ dir, title: 'My Game' })
+  addGenreTag(dir)
   if (main) writeFileSync(join(dir, 'src', 'main.js'), main)
   return dir
 }
@@ -141,6 +145,59 @@ test('the whole-session sound run: a tone in code passes, one above the ceiling 
   assert.ok(bad.errors.some(e => /^session sound 1: high-frequency content/.test(e)), bad.errors.join('\n'))
   const without = await checkTarget(loud, { sessionAudio: false })
   assert.deepEqual(without.errors, [], 'the plain check does not run the session measurement')
+})
+
+const DIAG2 = COMPAT_GAME.pad.layouts[1]
+// Steps for diag2 only: two crosses, both turned 45°.
+const DIAG2_SETUP = { version: 1, layouts: { diag2: { steps: [{
+  text: { en: { title: 'Step on', body: 'Each player stands on the blank mat in the middle of their own cross.' } },
+  pieces: [
+    { at: [1, 1], turn: 45, tiles: { 1: [-1, 0], 3: [0, -1], 5: [0, 0], 7: [0, 1], 9: [1, 0] } },
+    { at: [5, 1], turn: 45, tiles: { 2: [0, -1], 4: [-1, 0], 6: [1, 0], 8: [0, 1], b1: [0, 0] } },
+  ],
+  feet: [[1, 1, 0], [5, 1, 1]],
+}] } } }
+
+// A game without a build step and with the custom layouts diag2 and diag3; extra: more files by path.
+function padGame(fields, extra = {}) {
+  const dir = join(temp('pad'), 'pad-game')
+  mkdirSync(join(dir, 'dist'), { recursive: true })
+  writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><meta charset="utf-8"><script src="game.js"></script>')
+  writeFileSync(join(dir, 'dist', 'game.js'), 'MotionPad.ready()\n')
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'pad-game', title: 'Pad Game', version: '1.0.0', entry: 'index.html', players: [1, 2], tags: ['rhythm'], pad: { layouts: [DIAG2, { ...DIAG2, id: 'diag3' }], players: { min: 1, max: 2 } }, ...fields }))
+  for (const [rel, text] of Object.entries(extra)) writeFileSync(join(dir, rel), text)
+  return dir
+}
+const padCodes = (findings) => findings.filter(f => /^(E_PAD_SETUP|W_PAD_SETUP_MISSING|W_MIN_PLAY)/.test(f.code))
+
+test('a game that names pad-setup.json: export reminds that it needs Play 1.1.0, and a check of the package warns of the layout without steps', { skip }, async () => {
+  const dir = padGame({ padSetup: 'pad-setup.json' }, { 'pad-setup.json': JSON.stringify(DIAG2_SETUP) })
+  const keyFolder = join(temp('keys'), 'k')
+  await createAuthorKey(keyFolder)
+  const prepared = await prepareExport({ projectDir: dir, keyFolder, stateFolder: temp('state'), out: join(temp('out'), 'pad.mpsg') })
+  assert.equal(prepared.ok, true, `${prepared.reason} ${prepared.errors ?? ''}`)
+  const reminder = 'warning: the package needs MotionPad Play 1.1.0 or newer because it carries pad-setup.json: older versions of the app do not show this game'
+  assert.ok(prepared.notices.includes(reminder), prepared.notices.join('\n'))
+  assert.ok(prepared.summary.includes(reminder))
+
+  const { manifest, data } = await collectPackage(await readProjectConfig(dir))
+  const file = join(temp('pkg'), 'pad.mpsg')
+  writeFileSync(file, buildPackage(manifest, data, generateKey()))
+  const checked = await checkTarget(file, { sessionAudio: false, outDir: temp('out') })
+  assert.deepEqual(checked.errors, [])
+  const found = padCodes(checked.findings)
+  assert.deepEqual(found.map(f => f.code), ['W_PAD_SETUP_MISSING', 'W_MIN_PLAY'])
+  assert.match(found[0].message, /^custom layout diag3 has no steps in pad-setup\.json: /)
+  assert.equal(found[1].message, reminder.replace('warning: ', ''))
+})
+
+test('a game.json without padSetup checks as before: files named pad-setup.json are the game\'s own, and a custom layout only warns', { skip }, async () => {
+  const dir = padGame({}, { 'pad-setup.json': '{"mine":1}', 'dist/pad-setup.json': '{"mine":1}' })
+  const checked = await checkTarget(dir, { sessionAudio: false, outDir: temp('out') })
+  assert.deepEqual(checked.errors, [])
+  const found = padCodes(checked.findings)
+  assert.deepEqual(found.map(f => f.code), ['W_PAD_SETUP_MISSING', 'W_PAD_SETUP_MISSING'])
+  assert.match(found[0].message, /^custom layout diag2 has no steps in pad-setup\.json \(game\.json has no "padSetup"\)/)
 })
 
 test('status and build through the command line', () => {

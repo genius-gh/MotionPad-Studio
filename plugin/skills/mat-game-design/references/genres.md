@@ -130,36 +130,36 @@ Each row: what the mechanic is on a mat, how it is controlled, what the screen m
 
 ## Tags from the genre and the mechanics
 
-The tag list (`mpstudio tags`) has a Genre group and a Mechanic group that match this page. Once the genre and the mechanics are chosen, suggest the matching ids for `tags` in `game.json` (and in `CONCEPT.md`), then add the Play style, Movement and Occasion tags that fit; at most 6 in all: 1 from Genre, 3 from Mechanic, 2 each from Play style, Movement and Occasion, and at least one from Play style. Pick the mechanics that carry the game, not every one it touches.
+The tag list (`mpstudio tags`, version 3) has six groups. Its Genre group (`kind`) is the kind of game a store files it under (arcade, puzzle, racing and so on), not the five designs on this page; the tables give the ids that match this page's genres and mechanics, and the group each id is in. Choose in this order: first the Genre, at least one, and the Play mode (`mode`); then Mechanics (`mechanic`), Theme & look (`theme`) and Occasion & mood (`mood`); add Movement (`move`) when what the feet do is part of the appeal. At most 8 in all: 3 from Mechanics and 2 from each other group. Suggest them for `tags` in `game.json` (and in `CONCEPT.md`). Pick the mechanics that carry the game, not every one it touches.
 
-| Genre | Tag id |
+| Genre | Tag ids |
 |---|---|
-| Shared-vehicle adventure | `vehicle` |
-| Complementary-ability puzzles | `complement` |
-| High-pressure time management | `rush` |
-| Physically tethered co-op | `tethered` |
-| Sandbox survival and building | `sandbox` |
+| Shared-vehicle adventure | `adventure` (Genre) |
+| Complementary-ability puzzles | `puzzle` (Genre) |
+| High-pressure time management | `rush` (Genre) |
+| Physically tethered co-op | `coop` (Play mode); choose the Genre from what the players do |
+| Sandbox survival and building | `survival` (Genre), `build` (Mechanics) |
 
-| Mechanic | Tag id |
+| Mechanic | Tag ids |
 |---|---|
-| Free positioning | `roam` |
-| Operating stations | `stations` |
-| Co-driving | `codrive` |
-| Asymmetric abilities | `asymmetric` |
-| Contraptions | `contraption` |
-| Spatial puzzles | `spatial` |
-| Division of labour | `roles` |
-| Carrying items | `carry` |
-| Production line | `assembly` |
-| Balance | `balance` (Movement group) |
-| Inertia | `momentum` |
-| Synchronised movement | `sync` (Movement group) |
-| Gathering | `gather` |
-| Building | `build` |
-| Management | `manage` |
-| Raising and growth | `nurture` |
+| Free positioning | `roam` (Movement) |
+| Operating stations | none |
+| Co-driving | `driving` (Genre), `coop` (Play mode) |
+| Asymmetric abilities | none |
+| Contraptions | `contraption` (Mechanics) |
+| Spatial puzzles | `puzzle` (Genre) |
+| Division of labour | `roles` (Play mode) |
+| Carrying items | `carry` (Mechanics) |
+| Production line | `rush` (Genre) |
+| Balance | `balance` (Movement) |
+| Inertia | `physics` (Mechanics) |
+| Synchronised movement | `sync` (Movement) |
+| Gathering | `gather` (Mechanics) |
+| Building | `build` (Mechanics) |
+| Management | `manage` (Mechanics) |
+| Raising and growth | `nurture` (Mechanics) |
 
-A game outside these five genres has no Genre tag; its mechanics may still have Mechanic tags.
+A game outside these five genres, or one whose design gives no Genre tag, still needs one: pick it with `mpstudio tags --group kind` by what the players do (for example `arcade` for short rounds played for a score, `rhythm`, `dance` or `sports`).
 
 ## Related
 

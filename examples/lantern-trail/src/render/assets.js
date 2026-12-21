@@ -1,5 +1,5 @@
-// Loads the sprite pages, the glyph atlas and the backgrounds through MotionPad.assets and
-// wraps them in two small drawing helpers: sprite() and text().
+// Loads the sprite pages, the backgrounds and a language's glyph page through MotionPad.assets
+// and wraps them in two small drawing helpers: sprite() and text().
 export async function loadImage(url) {
   const res = await fetch(url)
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
@@ -10,7 +10,7 @@ export async function loadVisuals(gl, url, onProgress = () => {}) {
   const json = async (p) => (await fetch(url(p))).json()
   const atlas = await json('assets/atlas.json')
   const font = await json('assets/font.json')
-  const names = [...Array.from({ length: atlas.pages }, (_, i) => `assets/atlas${i}.png`), 'assets/font.png']
+  const names = Array.from({ length: atlas.pages }, (_, i) => `assets/atlas${i}.png`)
   for (const t of ['wood', 'cave', 'ridge']) names.push(`assets/bg-${t}-far.png`, `assets/bg-${t}-mid.png`)
   const tex = {}
   let done = 0
@@ -19,7 +19,30 @@ export async function loadVisuals(gl, url, onProgress = () => {}) {
     onProgress(++done / names.length)
   }
   const pages = Array.from({ length: atlas.pages }, (_, i) => tex[`assets/atlas${i}.png`])
-  const fontTex = tex['assets/font.png']
+
+  // Only the shown language's glyph page stays on the GPU: another is loaded when the language
+  // changes, and the old one is released when the new one is put in use.
+  const ready = {}
+  const loading = {}
+  let shown = null
+
+  /** Loads the glyph page of `lang` and resolves with `lang` once use(lang) can take it; after a
+   * failure the next call loads it again. */
+  function prepare(lang) {
+    if (ready[lang]) return Promise.resolve(lang)
+    loading[lang] ??= loadImage(url(font.pages[lang].file))
+      .then((img) => { ready[lang] = gl.texture(img); return lang })
+      .finally(() => { delete loading[lang] })
+    return loading[lang]
+  }
+
+  /** Draws text in `lang` from now on and releases the other pages; false while it is not prepared. */
+  function use(lang) {
+    if (!ready[lang]) return false
+    shown = { tex: ready[lang], glyphs: font.pages[lang].glyphs }
+    for (const other of Object.keys(ready)) if (other !== lang) { gl.release(ready[other]); delete ready[other] }
+    return true
+  }
 
   /** Draws a named sprite with its pivot at (x, y). */
   function sprite(name, x, y, o = {}) {
@@ -34,7 +57,7 @@ export async function loadVisuals(gl, url, onProgress = () => {}) {
   function measure(str, size) {
     const k = size / font.size
     let w = 0
-    for (const ch of str) w += (font.glyphs[ch]?.[4] ?? font.size * 0.5) * k
+    for (const ch of str) w += (shown.glyphs[ch]?.[4] ?? font.size * 0.5) * k
     return w
   }
 
@@ -45,14 +68,14 @@ export async function loadVisuals(gl, url, onProgress = () => {}) {
     let cx = o.align === 'c' ? x - w / 2 : o.align === 'r' ? x - w : x
     const base = y + size * 0.36
     for (const ch of str) {
-      const g = font.glyphs[ch]
+      const g = shown.glyphs[ch]
       if (!g) { cx += font.size * 0.5 * k; continue }
-      if (ch !== ' ') gl.draw(fontTex, g[0], g[1], g[2], g[3], cx - (font.outline + 4) * k, base - font.baseline * k, g[2] * k, g[3] * k, 0, 0, 0, 1, o.a ?? 1, o.r ?? 1, o.g ?? 1, o.b ?? 1)
+      if (ch !== ' ') gl.draw(shown.tex, g[0], g[1], g[2], g[3], cx - (font.outline + 4) * k, base - font.baseline * k, g[2] * k, g[3] * k, 0, 0, 0, 1, o.a ?? 1, o.r ?? 1, o.g ?? 1, o.b ?? 1)
       cx += g[4] * k
     }
     return w
   }
 
   const bg = (id, layer) => tex[`assets/bg-${id}-${layer}.png`]
-  return { sprite, text, measure, bg, atlas, tex }
+  return { sprite, text, measure, bg, atlas, tex, prepare, use }
 }

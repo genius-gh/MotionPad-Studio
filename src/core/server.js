@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve, sep } from 'node:path'
 import { fixRoot, readConfinedFile } from './confine.js'
+import { PAD_SETUP_NAME, readPadSetupSource, usesPadSetup } from './package.js'
 import { bootConfig, padProblem } from './pad.js'
 import { MAX_REQUEST_BYTES, SAVES_ROUTE } from './preview-saves.js'
 import { MIME, SECURITY_HEADERS, extensionOf } from './spec.js'
@@ -15,6 +16,12 @@ import { MIME, SECURITY_HEADERS, extensionOf } from './spec.js'
 export const RUNTIME_ROUTE = '/__motionpad/runtime.js'
 export const SENSOR_ROUTE = '/__motionpad/sensor'
 export const RUNTIME_FILE = new URL('../../contracts/motionpad-web/motionpad.js', import.meta.url)
+// The preview's set-up page (src/web/), which plays pad-setup.json as a compatible app's lobby does.
+export const SETUP_ROUTE = '/__motionpad/setup'
+export const SETUP_DATA_ROUTE = '/__motionpad/setup.json'
+const WEB_ROUTE = '/__motionpad/web/'
+const WEB_DIR = new URL('../web/', import.meta.url)
+const WEB_FILES = ['mat-shape.js', 'mat-tile.js', 'setup-frames.js', 'setup-player.js', 'setup-page.js', 'setup.css']
 
 /**
  * Puts the runtime tag right after <head>, or after <html>, or at the very start. query: what
@@ -57,6 +64,17 @@ export function folderSource(dir, { beforeOpen } = {}) {
   }
 }
 
+/**
+ * A file source over a project: its output folder, and pad-setup.json at the top taken from the
+ * project folder when game.json names one ("padSetup"), which is where the exported package has
+ * it. Without "padSetup" a file of that name in the output folder is the game's own, as in 0.1.2.
+ */
+export function projectSource(config) {
+  const output = folderSource(config.distDir)
+  if (!usesPadSetup(config)) return output
+  return async (path) => (path === PAD_SETUP_NAME ? (await readPadSetupSource(config.projectDir).catch(() => ({}))).bytes ?? null : output(path))
+}
+
 /** A file source over the files of a package read by zip-read.js. */
 export function mapSource(files) {
   return async (path) => files.get(path) ?? null
@@ -68,10 +86,17 @@ export function mapSource(files) {
  * SENSOR_ROUTE, and the runtime is told to listen there.
  * storage: async (request) -> storageResult | null (null: not a storage request), e.g. answerStorage
  * bound to a game id; the runtime is then told to post its storage requests to SAVES_ROUTE.
+ * setup: async () -> what the set-up page plays (previewSetup in workflow.js); the page is served
+ * at SETUP_ROUTE only with it, so a check or a playtest serves the game alone.
  * Returns { url, origin, server, close() }.
  */
-export async function startGameServer({ source, manifest, entry = 'index.html', host = '127.0.0.1', port = 0, sensor = null, storage = null, log = () => {} }) {
+export async function startGameServer({ source, manifest, entry = 'index.html', host = '127.0.0.1', port = 0, sensor = null, storage = null, setup = null, log = () => {} }) {
   const runtime = await readFile(RUNTIME_FILE)
+  const web = new Map()
+  if (setup) {
+    web.set(SETUP_ROUTE, { type: MIME['.html'], body: await readFile(new URL('setup.html', WEB_DIR)) })
+    for (const name of WEB_FILES) web.set(`${WEB_ROUTE}${name}`, { type: MIME[extensionOf(name)], body: await readFile(new URL(name, WEB_DIR)) })
+  }
   // The layout the page asked for, as the line that sets it before the runtime's own code. A
   // manifest whose pad is wrong plays as one player on the whole mat; `check` reports the pad.
   const seatsOf = (text) => (text !== null && SEATS_PARAM.test(text) ? text.split(',').map(Number) : undefined)
@@ -125,6 +150,15 @@ export async function startGameServer({ source, manifest, entry = 'index.html', 
       const stop = sensor.subscribe((message) => res.write(`data: ${JSON.stringify(message)}\n\n`))
       res.on('close', stop)
       return
+    }
+    if (setup && `/${path}` === SETUP_DATA_ROUTE) {
+      let body
+      try { body = Buffer.from(JSON.stringify(await setup()), 'utf8') } catch (e) { log(`500 set-up (${e.code ?? e.message})`); return send(500, null, Buffer.alloc(0)) }
+      return send(200, MIME['.json'], body)
+    }
+    if (web.has(`/${path}`)) {
+      const file = web.get(`/${path}`)
+      return send(200, file.type, file.body)
     }
     if (path === 'manifest.json') {
       let body

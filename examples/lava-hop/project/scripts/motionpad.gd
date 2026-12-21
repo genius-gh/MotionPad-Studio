@@ -11,6 +11,8 @@ signal cell_down(player: int, key: String, cell: int)
 signal cell_up(player: int, key: String, cell: int)
 signal host_paused
 signal host_resumed
+## The host's display language changed (MotionPad's languagechange); tag is BCP 47.
+signal language_changed(tag: String)
 
 const KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C]
 const HOME := 5
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_listen("up", _on_up)
 	_listen("pause", _on_pause)
 	_listen("resume", _on_resume)
+	_listen("languagechange", _on_languagechange)
 
 
 func _listen(type: String, method: Callable) -> void:
@@ -84,6 +87,12 @@ func _on_resume(_args: Array) -> void:
 	_queue.append(["resume", {}])
 
 
+# Play sends the language with its first message to the page, which can come after the engine
+# has read MotionPad.language; the runtime then fires this event with the first value too.
+func _on_languagechange(args: Array) -> void:
+	_queue.append(["language", {"tag": str(args[0].language)}])
+
+
 func _process(_delta: float) -> void:
 	if not web:
 		for i in KEYS.size():
@@ -105,6 +114,8 @@ func _process(_delta: float) -> void:
 				host_paused.emit()
 			"resume":
 				host_resumed.emit()
+			"language":
+				language_changed.emit(e[1].tag)
 
 
 func _keyboard_event(cell: int) -> Dictionary:
@@ -122,6 +133,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_queue.append(["pause", {}])
 	elif event.physical_keycode == KEY_R:
 		_queue.append(["resume", {}])
+
+
+## The host's display language as a BCP 47 tag (MotionPad.language, proposed and not yet sent by
+## every host), else the browser's or system's locale (OS.get_locale(), for example "zh_TW").
+## Off the web `-- --lang=<tag>` stands in for the host.
+func language() -> String:
+	if _mp != null:
+		var tag: Variant = _mp.language
+		if tag is String and tag != "":
+			return tag
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lang="):
+			return arg.substr(7)
+	return OS.get_locale()
 
 
 ## The layout in use: from the player app on the web; off the web the keys stand in for cross2.

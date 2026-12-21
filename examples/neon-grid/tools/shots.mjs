@@ -1,9 +1,12 @@
-// Headless captures for visual review and the cover: title, how-to, countdown, mid-play, resume
-// countdown and results, played by a bot that steps on the chart with human-like timing error.
-// Usage: node tools/shots.mjs <out-dir> [width height] [--cover]
+// Headless captures for visual review: title, how-to, countdown, mid-play, resume countdown and
+// results, played by a bot that steps on the chart with human-like timing error.
+// Usage: node tools/shots.mjs <out-dir> [width height] [--lang <tag>] [--short] [--reduced-motion]
+// --lang sets the browser language (zh-TW, zh-CN, en, ja, ...): the keyboard preview has no host
+// language, so the game picks from the browser's. --reduced-motion sets the system's reduced-motion
+// setting. File names end in the language and in -reduced when given.
 // Serves dist/ through Studio's game server so the page runs under the same policy and runtime as check.
 // Build first: mpstudio build .
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -13,19 +16,22 @@ import { generateChart, tempoMap } from '../src/logic.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
-const out = resolve(args[0] ?? 'shots')
-const width = Number(args[1] ?? 1920)
-const height = Number(args[2] ?? 1080)
-const cover = args.includes('--cover')
+const langAt = args.indexOf('--lang')
+const locale = langAt >= 0 ? args[langAt + 1] : undefined
+const plain = args.filter((a, i) => !a.startsWith('--') && !(langAt >= 0 && i === langAt + 1))
+const out = resolve(plain[0] ?? 'shots')
+const width = Number(plain[1] ?? 1920)
+const height = Number(plain[2] ?? 1080)
 const full = !args.includes('--short')
+const reducedMotion = args.includes('--reduced-motion') ? 'reduce' : 'no-preference'
 mkdirSync(out, { recursive: true })
 
 const config = await readProjectConfig(ROOT)
 const served = await startGameServer({ source: folderSource(config.distDir), manifest: () => devManifest(config), entry: config.entry })
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
-const tag = `${width}x${height}`
+const tag = `${width}x${height}${locale ? `-${locale}` : ''}${reducedMotion === 'reduce' ? '-reduced' : ''}`
 try {
-  const page = await browser.newPage({ viewport: { width, height } })
+  const page = await browser.newPage({ viewport: { width, height }, locale, reducedMotion })
   const problems = []
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`) })
   page.on('pageerror', e => problems.push(`pageerror: ${e.message}`))
@@ -39,20 +45,6 @@ try {
   }
   await page.waitForTimeout(2500)
   await page.screenshot({ path: join(out, `title-${tag}.png`) })
-  if (cover) {
-    const png = await page.screenshot()
-    const webp = await page.evaluate(async (b64) => {
-      const img = new Image()
-      img.src = `data:image/png;base64,${b64}`
-      await img.decode()
-      const c = document.createElement('canvas')
-      c.width = 1280
-      c.height = 720
-      c.getContext('2d').drawImage(img, 0, 0, 1280, 720)
-      return c.toDataURL('image/webp', 0.86).split(',')[1]
-    }, png.toString('base64'))
-    writeFileSync(join(out, 'cover.webp'), Buffer.from(webp, 'base64'))
-  }
 
   await page.keyboard.press('KeyW')
   await waitState('howto')

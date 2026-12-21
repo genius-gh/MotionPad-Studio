@@ -222,7 +222,7 @@ test('a damaged or oversized picture is not listed and is not served', async () 
 // ---- 4. PASS never hides an error
 
 test('the one error is the 301st finding: the counts are for all of them and the list says it is cut', async () => {
-  const findings = Array.from({ length: 400 }, (_, i) => (i === 300 ? { code: 'E_CONSOLE_ERROR', severity: 'error', message: 'late' } : { code: 'W_TAGS_MISSING', message: `w${i}` }))
+  const findings = Array.from({ length: 400 }, (_, i) => (i === 300 ? { code: 'E_CONSOLE_ERROR', severity: 'error', message: 'late' } : { code: 'W_LANG_UNDECLARED', message: `w${i}` }))
   const { dir } = await sample({ report: JSON.stringify({ findings }) })
   const { dash } = await start(dir)
   const c = await getJson(dash, '/api/check')
@@ -497,7 +497,7 @@ test('in a real terminal the token is printed once, in one line for the person, 
 
 test('in a real browser: no request carries a Referer or the token, and a 401 text tells a person what to do', { skip: !chrome && 'no browser' }, async () => {
   const { chromium } = await import('playwright-core')
-  const findings = Array.from({ length: 400 }, (_, i) => (i === 300 ? { code: 'E_CONSOLE_ERROR', severity: 'error', message: 'late' } : { code: 'W_TAGS_MISSING', message: `w${i}` }))
+  const findings = Array.from({ length: 400 }, (_, i) => (i === 300 ? { code: 'E_CONSOLE_ERROR', severity: 'error', message: 'late' } : { code: 'W_LANG_UNDECLARED', message: `w${i}` }))
   const { dir, state } = await sample({ report: JSON.stringify({ findings }) })
   for (let i = 0; i < 6; i++) writeFileSync(join(state, `screenshot-${i}.png`), makePng({ width: 640, height: 360, idat: 1000, seed: i + 1 }))
   const { dash } = await start(dir)

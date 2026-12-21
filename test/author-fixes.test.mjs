@@ -14,6 +14,7 @@ import { listFiles } from '../src/core/package.js'
 import { parseShots } from '../src/core/shots.js'
 import { suggestPath } from '../src/core/spec.js'
 import { chrome, cleanProject as fixtureProject, run } from './helpers.mjs'
+import { addGenreTag } from './kit-helpers.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
 
@@ -31,6 +32,7 @@ test('top-level players: 1 and/or 2 pass; anything else gets a message that poin
 test('a game for 2 to 4 players declares [2] plus pad.players and the check path accepts it', { skip: chrome ? false : 'no system Chrome' }, async () => {
   const dir = join(temp('players'), 'g')
   await createProject({ dir })
+  addGenreTag(dir)
   const config = JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8'))
   writeFileSync(join(dir, 'game.json'), JSON.stringify({ ...config, players: [2, 3, 4], pad: { layouts: ['pairs4'], players: { min: 2, max: 4 } } }))
   const bad = run(['check', dir])

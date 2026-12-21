@@ -15,8 +15,8 @@ func run(h: RefCounted) -> void:
 	h.check(full > 0.9 * RaceSim.V_MAX, "a steady 1.8 strokes a second reaches near the top speed (%f)" % full)
 	var crng := RandomNumberGenerator.new()
 	crng.seed = 3
-	var child := _speed_after(D.pedal(0, 0.1, 13.0, 0.8, 0.35, crng), 12.0)
-	h.check(child > 0.35 * RaceSim.V_MAX and child < 0.65 * RaceSim.V_MAX, "a slow child (0.8 a second) still rolls at about half speed (%f)" % child)
+	var slow := _speed_after(D.pedal(0, 0.1, 13.0, 0.8, 0.35, crng), 12.0)
+	h.check(slow > 0.35 * RaceSim.V_MAX and slow < 0.65 * RaceSim.V_MAX, "a slow, uneven rider (0.8 a second) still rolls at about half speed (%f)" % slow)
 	var masher := _speed_after(D.mash(0, "left", 0.1, 9.0, 5.0), 8.0)
 	h.check(masher < 0.3 * full, "mashing one foot does little (%f against %f)" % [masher, full])
 	var both_fast := _speed_after(D.pedal(0, 0.1, 9.0, 8.0), 8.0)

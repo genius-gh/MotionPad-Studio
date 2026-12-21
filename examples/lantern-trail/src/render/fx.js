@@ -97,10 +97,15 @@ export function createFx() {
     }
   }
 
+  /** Drops the text pop-ups: they hold words of the old language, which the new glyph page may lack. */
+  function clearText() {
+    for (const p of ps) if (p.k === 'text') p.on = false
+  }
+
   function shake(nowMs) {
     const a = trauma * trauma * 22
     return { x: a * Math.sin(nowMs * 0.043), y: a * Math.sin(nowMs * 0.057 + 1.3) }
   }
 
-  return { emit, onEvent, update, draw, shake, addTrauma, trauma: () => trauma, burst }
+  return { emit, onEvent, update, draw, shake, addTrauma, trauma: () => trauma, burst, clearText }
 }

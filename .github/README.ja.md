@@ -19,7 +19,7 @@
 
 **MotionPad Studio** は、コーディングエージェント（Claude Code、Codex）が、3x3 のフロアマットを足で踏んで遊ぶウェブゲームを作るためのツールキットです。作りたいゲームを伝えると、エージェントがテンプレート（素の WebGL、three.js、Godot 4）からプロジェクトを作り、ヘッドレスブラウザで試遊し、ゲームアプリが適用するルールで検査し、署名済みの `.mpsg` ゲームパッケージを書き出します。ゲームはマットを `window.MotionPad` からしか読みません。パソコンではキーボードがマットの代わりになります。あなたの出番が必要な手順（スマートフォンでのスキャン、パスフレーズの入力）では、Studio がブラウザにページを開いて待ちます。
 
-Studio にはアカウントがなく、ツール自体は何も収集せず、サーバーにも接続しません（唯一の例外は、あなた自身が実行する `npm install` です。`create --kit webgl-3d` は three.js を取得します）。対応する公開サービスにパッケージをアップロードすると、そのサービスはパッケージとあなたのアカウントを受け取ります。
+Studio にはアカウントがなく、ツール自体は何も収集せず、サーバーにも接続しません（唯一の例外は、あなた自身が実行する `npm install` です。`create --kit webgl-3d` は three.js を取得します）。公開サービス（たとえば [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/)）にパッケージをアップロードすると、そのサービスはパッケージとあなたのアカウントを受け取ります。
 
 ## エージェントにそのまま渡すプロンプト
 
@@ -30,7 +30,7 @@ Studio にはアカウントがなく、ツール自体は何も収集せず、�
 ```text
 MotionPad Studio をインストールして、フロアマットのゲームを作り始めてください。
 1. Node.js が 24 以上か確認してください。足りなければ更新の方法を教えてください。自分ではインストールしないでください。
-2. 先に私に確認してから、次を実行してください：npm install -g motionpad-studio
+2. 先に私に確認してから、`npm install -g motionpad-studio` を実行してください。失敗したら止まって、どうするか私に聞いてください。代わりにこのフォルダーにインストールしたり、npx に切り替えたりしないでください。
 3. `mpstudio doctor`（Windows では `mpstudio.cmd doctor`）を実行し、このコンピューターに足りないものをわかりやすい言葉で教えてください。
 4. このフォルダーで `mpstudio init . --mcp` を実行し、表示された次の手順に従ってください。
 5. `mpstudio skill motionpad-game` の出力を読んで、それに従ってください。このフォルダーの中に新しいフォルダーを作ってゲームを作ってください：<あなたのアイデア。例：「二人で落ちてくる星を踏む速さを競う」>。質問は三つまでにして、最初に遊べる版を作り、開いて見せてください。
@@ -59,7 +59,7 @@ MotionPad Studio をインストールして、フロアマットのゲームを
 | 「音楽を足して。」 | `game-audio` がマットの邪魔にならない音を用意し、`check --session-audio` がゲームの再生するすべての音を測定します。 |
 | 「できた？」 | `check` が静的スキャン、マットのレイアウトごとのヘッドレス試遊、音の測定を行い、エージェントは PASS か、各指摘と対処を引用して報告します。 |
 | 「書き出して。」 | `export` がビルド、検査、署名をして `<id>.mpsg` を作ります。`waiting-for-person` と表示されたら、エージェントがページの求める内容を伝えて待ちます。 |
-| 「スマホで試したい。」 | `pair` がスキャン用ページを開きます。対応アプリの入ったスマートフォンで読み取ると、パッケージを 1 回だけダウンロードします。 |
+| 「スマホで試したい。」 | `pair` がスキャン用ページを開きます。MotionPad Play の入った Android スマートフォンで読み取ると、パッケージを 1 回だけダウンロードします。 |
 | 「プログラムは書けません。今どうなってる？」 | `dashboard` が読み取り専用のページを開き、プロジェクト、マット、結果、チュートリアルを表示します。 |
 
 ## インストール
@@ -74,7 +74,7 @@ mpstudio doctor      # このコンピューターにあるもの、足りない
 mpstudio init .      # ゲームのフォルダーで：エージェントをスキルにつなぐ（--mcp で MCP サーバーも）
 ```
 
-同じ行で最新版に更新できます（または `npm install -g motionpad-studio@latest`）。GitHub の各リリースにも、パッケージが決まった名前の一つのファイルとして付いています。npm のレジストリに届かないコンピューターや、特定のファイルを使い続けたいときのためです。`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` は最新のリリースを、`releases/download/v<版>/motionpad-studio.tgz` は特定のリリースをインストールします。グローバルにインストールしない場合は、各コマンドを `npx -y -p motionpad-studio mpstudio <コマンド>` として実行します。毎回 npx を通るので遅くなります（このとき `mpstudio-mcp` は PATH になく、`init --mcp` が書くサーバー設定は起動しないので、`--mcp` は付けないでください）。
+同じ行で最新版に更新できます（または `npm install -g motionpad-studio@latest`）。GitHub の各リリースにも、パッケージが決まった名前の一つのファイルとして付いています。npm のレジストリに届かないコンピューターや、特定のファイルを使い続けたいときのためです。`npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` は最新のリリースを、`releases/download/v<版>/motionpad-studio.tgz` は特定のリリースをインストールします。`npx -y -p motionpad-studio mpstudio <コマンド>` は、インストールせずにコマンドを一度だけ実行するためのものです（インストールするか決める前に `doctor` を実行する、など）。この方法でゲームを作らないでください。npx を通るコマンドは毎回遅く、`mpstudio-mcp` は PATH にないので、`init --mcp` が書くサーバー設定は起動しません。
 
 clone から（Studio 自体を変更する方法でもあります。Git が必要です）：
 
@@ -100,10 +100,28 @@ codex plugin add motionpad-studio@motionpad-studio
 
 リリースごとに上げる版番号は一つ、`package.json` のもので、プラグインのマニフェストはそれを写します。Claude Code はこの番号が変わったときだけプラグインを更新します。`claude plugin marketplace update motionpad-studio` と `claude plugin update motionpad-studio@motionpad-studio` を実行するか、`/plugin` でこのマーケットプレイスの自動更新をオンにします（既定ではオフ）。Codex では `codex plugin marketplace upgrade motionpad-studio` を実行します。ツールは `npm install -g motionpad-studio@latest` で更新します（リリースのファイルからインストールした場合は、同じ `npm install -g` の行をもう一度実行します）。clone では `git pull` と `npm ci` です。ゲームのプロジェクトは `mpstudio upgrade <dir>` で更新します。まず計画を表示し、`--apply` を付けたときだけ書き込み、あなたが変えたファイルは上書きしません。`mpstudio doctor` はツール、スキル、プロジェクトのどれが遅れているかを示し、[CHANGELOG.md](../CHANGELOG.md) には各版の変更と古いプロジェクトですることがあります。
 
+## 一つのフォルダー、複数のエージェント
+
+複数のエージェント（Claude Code、Codex、または同じエージェントの複数のセッション）が、同じフォルダーでそれぞれゲームを作れます。次のように準備します。
+
+- **ツールはグローバルに一度だけインストールします**（`npm install -g motionpad-studio`）。そうすれば、どのエージェントも同じ版、同じチェック、同じスキルで動きます。ゲームごとにコピーを入れると、同じ問題があるゲームでは止められ、別のゲームでは通ってしまうことがあります。共有フォルダーにインストールすると、そこに `package.json` と `node_modules` ができます（下を参照）。
+- **エージェントごとに自分のゲームフォルダーを決めます**。たとえば一つのエージェントは `mpstudio create racer`、別のエージェントは `mpstudio create puzzle` とし、それぞれ自分のフォルダーだけで作業するよう伝えます。Studio はエージェント同士を分けません。`mpstudio init . --mcp` が共有フォルダーに追加する MCP サーバーは、その中のどのゲームにも届きます。
+- **共有フォルダーには `package.json` と `node_modules` を置かず**、そこで `npm install` を実行しないでください。Node と Studio のビルドはゲームより上のフォルダーでもパッケージを探すので、ゲームが使っているのに書いていないパッケージが、このコンピューターでは共有フォルダーから見つかり、別のコンピューターではビルドに失敗します。また共有フォルダーに `package.json` があると、自分の `package.json` がないゲームフォルダーで実行した `npm install` は共有フォルダーにインストールされます。
+- **エージェントがそろっているか確かめます。** 各エージェントに次の三つのコマンドを実行してもらいます。三つの結果が、どのエージェントでも同じでなければなりません。
+
+```sh
+command -v mpstudio            # 同じパス（macOS と Linux のシェル）
+mpstudio doctor                # 同じ最初の行 studio-version: mpstudio <版>
+mpstudio status <そのゲーム>   # 同じ author key: present, fingerprint <...> の行
+```
+
+Node のバージョン管理ツールでは Node の版ごとにグローバルのパッケージが分かれることがあり、別の Node の版で起動したエージェントは別の Studio を動かしていることがあります。`doctor` の `node:` の行も比べてください。作者キーはホームフォルダーにあるので、このコンピューターであなたとして動くエージェントはどれも同じキーで署名し、どのゲームも同じ作者のものになります。コンテナーの中、別のホームフォルダー、または `MPSTUDIO_KEY_DIR` が別の場所を指しているエージェントはこのキーを見つけられず、最初の `export` で新しいキーを作ります。そのエージェントのゲームは別の作者のものになります。キーができていれば、三つ目のチェックで署名する前にわかります。どのエージェントもまだ `author key: none` と表示するときは、一つのエージェントでキーを作り（`mpstudio keygen`、またはその最初の `export`）、ほかのエージェントがエクスポートする前に、全員で三つ目のチェックをもう一度実行してください。ゲームがまだないときは、`mpstudio key show` が同じフィンガープリントを表示します。
+
 ## クイックスタート
 
 ```sh
 mpstudio create my-game --kit webgl-2d --title "My Game"   # テンプレート: webgl-2d、webgl-3d、godot
+mpstudio tags --group kind             # ジャンルを一つ選び、その id を my-game/game.json の "tags" に書く（例: ["arcade"]）
 mpstudio preview my-game --open        # 遊ぶ。キー Q W E / A S D / Z X C が 1 から 9 のマス
 mpstudio playtest my-game              # ヘッドレスで 1 回試遊し、スクリーンショットを保存
 mpstudio check my-game                 # PASS で終わること
@@ -134,7 +152,7 @@ mpstudio pair my-game/my-game.mpsg     # スマートフォンで読む QR コ�
 - **スマートフォンでのスキャン**。`pair`（と、スマートフォンがマットになる `preview --sensor`）で必要です。Studio が QR コード付きのページを開いて待ちます。
 - **パスフレーズ**。作者キーに設定している場合だけです。ブラウザに開くページで入力します。エージェントを通ることはありません。
 - **キーのバックアップ。** `mpstudio key backup` はページを開き、そこでバックアップ用のパスフレーズを設定すると、暗号化されたバックアップがブラウザーにダウンロードされます（ターミナルで `mpstudio key export <file>` を実行しても構いません）。これはあなた自身の作業です。エージェントはパスフレーズもファイルも受け取りません。エクスポート完了ページにも「キーをバックアップ」ボタンがあり、キーにパスフレーズがないあいだは「パスフレーズを設定」もあります。キーを失うと、共有済みのゲームを同じ作者として更新できなくなります。
-- **公開。** Studio はアップロードしません。`.mpsg` を対応する公開サービスに自分でアップロードするか、`pair` でスマートフォンで試してください。
+- **公開。** Studio はアップロードしません。`.mpsg` を公開サービス（たとえば MotionPad Plaza）に自分でアップロードするか、`pair` を使って MotionPad Play の入った Android スマートフォンで試してください。
 
 <p align="center"><img src="media/person-steps.jpg" alt="Studio が人のために開く三つのページ。QR コードのスキャンページ、パスフレーズのページ、次の二つの道を示す完了ページ（サンプルの値）" width="100%"></p>
 
@@ -164,17 +182,17 @@ mpstudio pair my-game/my-game.mpsg     # スマートフォンで読む QR コ�
 
 ## サンプル
 
-[`examples/`](../examples/README.md) に完成したゲームが五つあり、それぞれ専用の README と `DESIGN-CHOICES.md` があります。`mpstudio build examples/<name>` でビルドできます。
+[`examples/`](../examples/README.md) に完成したゲームが五つあり、それぞれ専用の README（エージェントへの指示の例を、README 用に書き直して載せています）と `DESIGN-CHOICES.md` があります。`mpstudio build examples/<name>` でビルドできます。五つとも [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/) で公開されていて、ゲームのページではブラウザで動き、キーボードがマットの代わりになります。足でマットを踏んで遊ぶには、Plaza のゲームをスマートフォンで遊ぶアプリ MotionPad Play を使ってください（[Google Play](https://play.google.com/store/apps/details?id=com.geniusholdings.motionpad.play)、[App Store](https://apps.apple.com/app/id6847628737)）。
 
 <table>
 <tr>
-<td width="33%"><a href="../examples/neon-grid/"><img src="media/example-neon-grid.jpg" alt="ネオングリッド：9 マスのうち光ったマスにリングが縮まる" width="100%"></a><br><b>Neon Grid</b>：9 マスを使う 1 人用リズムゲーム（three.js）。</td>
-<td width="33%"><a href="../examples/water-slide/"><img src="media/example-water-slide.jpg" alt="ウォータースライダー：スライダー上の浮き輪のそばに立つ 2 人のプレイヤー" width="100%"></a><br><b>Water Slide</b>：2〜4 人で一つの浮き輪を押す（three.js）。</td>
-<td width="33%"><a href="../examples/lantern-trail/"><img src="media/example-lantern-trail.jpg" alt="ランタン・トレイル：夜の森にいる 2 人のヒーロー" width="100%"></a><br><b>Lantern Trail</b>：協力型の横スクロール（WebGL 2D）。</td>
+<td width="33%"><a href="../examples/neon-grid/"><img src="media/example-neon-grid.jpg" alt="ネオングリッド：9 マスのうち光ったマスにリングが縮まる" width="100%"></a><br><b>Neon Grid</b>：9 マスを使う 1 人用リズムゲーム（three.js）。<br><a href="https://motionpad-plaza.genius-gh.com/games/u3seyx2bmlorwgrglyj7obngev">Plaza で試す</a></td>
+<td width="33%"><a href="../examples/water-slide/"><img src="media/example-water-slide.jpg" alt="ウォータースライダー：スライダー上の浮き輪のそばに立つ 2 人のプレイヤー" width="100%"></a><br><b>Water Slide</b>：2〜4 人で一つの浮き輪を押す（three.js）。<br><a href="https://motionpad-plaza.genius-gh.com/games/vt4st5dndmtvojqqriuocspdde">Plaza で試す</a></td>
+<td width="33%"><a href="../examples/lantern-trail/"><img src="media/example-lantern-trail.jpg" alt="ランタン・トレイル：夜の森にいる 2 人のヒーロー" width="100%"></a><br><b>Lantern Trail</b>：協力型の横スクロール（WebGL 2D）。<br><a href="https://motionpad-plaza.genius-gh.com/games/ccj42vlsfpu7ulomi2xds2kiyi">Plaza で試す</a></td>
 </tr>
 <tr>
-<td width="33%"><a href="../examples/lava-hop/"><img src="media/example-lava-hop.jpg" alt="ラバ・ホップ：難易度と盤面の大きさを選ぶ" width="100%"></a><br><b>Lava Hop</b>：割れていく石板を跳び渡る（Godot 4）。</td>
-<td width="33%"><a href="../examples/pedal-pals/"><img src="media/example-pedal-pals.jpg" alt="ペダル・パルズ：カートレースのコースを選ぶ" width="100%"></a><br><b>Pedal Pals</b>：左右の足を交互に踏んでカートをこぐ（Godot 4）。</td>
+<td width="33%"><a href="../examples/lava-hop/"><img src="media/example-lava-hop.jpg" alt="ラバ・ホップ：難易度と盤面の大きさを選ぶ" width="100%"></a><br><b>Lava Hop</b>：割れていく石板を跳び渡る（Godot 4）。<br><a href="https://motionpad-plaza.genius-gh.com/games/giejvqlskhm6tqgxl2up2bwxbt">Plaza で試す</a></td>
+<td width="33%"><a href="../examples/pedal-pals/"><img src="media/example-pedal-pals.jpg" alt="ペダル・パルズ：カートレースのコースを選ぶ" width="100%"></a><br><b>Pedal Pals</b>：左右の足を交互に踏んでカートをこぐ（Godot 4）。<br><a href="https://motionpad-plaza.genius-gh.com/games/pco6avod7u3rh23cehju5rpi2b">Plaza で試す</a></td>
 <td width="33%"></td>
 </tr>
 </table>

@@ -49,6 +49,10 @@ Always, whatever the answers: `instant-feedback`, `debounce`, `toybox-first`, `t
 
 A bare name in backticks (`debounce`, `telegraphing`) is a technique: its file is `references/techniques/<name>.md`.
 
+## If the game may be made with Godot
+
+When the person wants Godot, or you are weighing Godot for this game: Godot's web export has a known memory problem on phones (emscripten issue #21921: GL object numbers are never reused, so a game that redraws polygons every frame keeps growing while it plays). Before you recommend Godot, look up whether the issue is fixed and whether a Godot release the person can use has the fix; go by what you find, and if you cannot check, treat it as not fixed. Fixed: Godot may be recommended. Not fixed: recommend the web route (`mpstudio skill webgl-game`). If the person still wants Godot, tell them plainly that on a phone the game's memory may keep rising the longer it is played, and that it may stutter or be closed by the system; then use the three workarounds in `mpstudio skill godot-game web-export.md` ("Memory on phones": Studio's build, fewer polygons redrawn each frame, a long test on a phone).
+
 ## Categories
 
 | Category file in `references/` | About |

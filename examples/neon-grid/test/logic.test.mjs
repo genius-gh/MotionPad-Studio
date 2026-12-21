@@ -198,12 +198,13 @@ test('next rank: how many more Perfects reach it', () => {
 })
 
 test('results coaching: a goal line and a timing tip', () => {
-  assert.equal(coachLines({ perfect: 97, good: 0, miss: 0, early: 0, late: 0 }, 97)[0], '最高等級！換下一位來挑戰')
-  const [head, tip] = coachLines({ perfect: 60, good: 10, miss: 27, early: 8, late: 2 }, 97)
-  assert.match(head, /^再 \d+ 個 PERFECT 就升 [SABC]$/)
-  assert.match(tip, /偏早/)
-  assert.match(coachLines({ perfect: 60, good: 10, miss: 27, early: 1, late: 9 }, 97)[1], /偏晚/)
-  assert.match(coachLines({ perfect: 50, good: 2, miss: 45, early: 1, late: 1 }, 97)[1], /原位/)
+  assert.deepEqual(coachLines({ perfect: 97, good: 0, miss: 0, early: 0, late: 0 }, 97), { next: null, tip: null })
+  const { next, tip } = coachLines({ perfect: 60, good: 10, miss: 27, early: 8, late: 2 }, 97)
+  assert.deepEqual(next, nextRank({ perfect: 60, good: 10 }, 97))
+  assert.equal(tip, 'early')
+  assert.equal(coachLines({ perfect: 60, good: 10, miss: 27, early: 1, late: 9 }, 97).tip, 'late')
+  assert.equal(coachLines({ perfect: 50, good: 2, miss: 45, early: 1, late: 1 }, 97).tip, 'home')
+  assert.equal(coachLines({ perfect: 85, good: 2, miss: 10, early: 1, late: 1 }, 97).tip, 'beat')
 })
 
 test('exit hold arms only on a fresh press after the lockout', () => {

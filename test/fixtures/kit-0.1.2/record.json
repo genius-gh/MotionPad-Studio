@@ -1,0 +1,30 @@
+{
+  "about": "What create in Studio 0.1.2 recorded in game.json for these kit files (studio.files), and the files as it wrote them: a project made with 0.1.2 for the upgrade tests.",
+  "version": "0.1.2",
+  "files": {
+    "webgl-2d": {
+      "src/menu.js": {
+        "kit": "08208775feee2dfe032df2d2f4b9cb67",
+        "project": "08208775feee2dfe032df2d2f4b9cb67"
+      },
+      "src/menu-ui.js": {
+        "kit": "be7b83b857ae5416aab5e493deb160f0",
+        "project": "be7b83b857ae5416aab5e493deb160f0"
+      }
+    },
+    "godot": {
+      "project/scripts/menu.gd": {
+        "kit": "c86dfe45a842197f572ac1ffb6d5b1c0",
+        "project": "c86dfe45a842197f572ac1ffb6d5b1c0"
+      },
+      "project/scripts/board.gd": {
+        "kit": "fb01bc4e3f61ad865a167f54b17ee904",
+        "project": "fb01bc4e3f61ad865a167f54b17ee904"
+      },
+      "project/test/menu_test.gd": {
+        "kit": "a89871da09c9f683406638d8ca2f2647",
+        "project": "a89871da09c9f683406638d8ca2f2647"
+      }
+    }
+  }
+}

@@ -14,8 +14,24 @@ const SEAT_RGB = [[1, 0.42, 0.38], [1, 0.84, 0.3]]
 const markOf = (look) => (look === 0 ? 'ui_circle' : 'ui_square')
 const CELL_ICON = { left: 'ui_left', right: 'ui_right', jump: 'ui_jump', attack: 'ui_attack' }
 
-export function createScene({ gl, vis, fx, S, game }) {
+// The group as the player lays it out: a plus with the front tile on top, the back tile below,
+// left and right beside; the middle is where the feet rest and has no sensor.
+const PLUS_SPOT = { front: [0, -1], left: [-1, 0], right: [1, 0], back: [0, 1] }
+const plusBox = (tile) => 3 * tile + 12
+
+/** The tiles of a plus picture whose box starts at (x, y), as [key, left, top], each `tile` wide. */
+export function plusTiles(x, y, tile) {
+  const c = plusBox(tile) / 2
+  return SEAT_KEYS.map((key) => [key, x + c + PLUS_SPOT[key][0] * (tile + 6) - tile / 2, y + c + PLUS_SPOT[key][1] * (tile + 6) - tile / 2])
+}
+
+/** The results screen: a column per stage of the run, its name above its stars and time, and each
+ * player's plus picture on the side of their hero (pad.x by look). */
+export const RESULTS = { x: [W / 2 - 560, W / 2, W / 2 + 560], nameY: 640, lineY: 690, size: 36, pad: { x: [30, W - 30 - plusBox(44)], y: 560, tile: 44 } }
+
+export function createScene({ gl, vis, fx, S: strings, game }) {
   const { sprite, text, measure } = vis
+  let S = strings
   let decoFor = -1
   let deco = []
 
@@ -164,7 +180,8 @@ export function createScene({ gl, vis, fx, S, game }) {
   }
 
   function drawBoss(s, e, x, y) {
-    if (s.mode === 'results') return
+    // A defeated boss stays in the list, faded out, until the stage ends: no bar for it.
+    if (s.mode === 'results' || e.dead) return
     let n = 'boss_hover_' + (Math.floor(e.age / 9) % 2)
     const st = e.state
     if (st === 'swoop') n = 'boss_swoop'
@@ -247,19 +264,11 @@ export function createScene({ gl, vis, fx, S, game }) {
 
   // ------------------------------------------------------------ HUD
 
-  // The group as the player lays it out: a plus with the front tile on top, the back tile below,
-  // left and right beside; the middle is where the feet rest and has no sensor.
-  const PLUS_SPOT = { front: [0, -1], left: [-1, 0], right: [1, 0], back: [0, 1] }
   function plusPad(x, y, tile, seat, held, alpha = 1) {
     const rgb = SEAT_RGB[game.look(seat)]
-    const step = tile + 6
-    const cx = x + (3 * tile + 12) / 2
-    const cy = y + (3 * tile + 12) / 2
-    gl.rect(cx - tile * 0.2, cy - tile * 0.2, tile * 0.4, tile * 0.4, 0.12, 0.1, 0.2, 0.55 * alpha)
-    for (const key of SEAT_KEYS) {
-      const [dx, dy] = PLUS_SPOT[key]
-      const tx = cx + dx * step - tile / 2
-      const ty = cy + dy * step - tile / 2
+    const c = plusBox(tile) / 2
+    gl.rect(x + c - tile * 0.2, y + c - tile * 0.2, tile * 0.4, tile * 0.4, 0.12, 0.1, 0.2, 0.55 * alpha)
+    for (const [key, tx, ty] of plusTiles(x, y, tile)) {
       const on = !!held[seat]?.[key]
       gl.rect(tx, ty, tile, tile, on ? 1 : rgb[0] * 0.55, on ? 1 : rgb[1] * 0.55, on ? 1 : rgb[2] * 0.55, 0.95 * alpha)
       sprite(CELL_ICON[KEY_ACTIONS[key]], tx + tile / 2, ty + tile / 2, { sx: tile / 120, sy: tile / 120, a: alpha, r: on ? 0.2 : 1, g: on ? 0.1 : 1, b: on ? 0.3 : 1 })
@@ -285,11 +294,14 @@ export function createScene({ gl, vis, fx, S, game }) {
       if (p.power > 0) sprite('flame', px + 400, 62, { sx: 0.55, sy: 0.55 })
     }
     text(`${S.score} ${Math.round(s.score)}`, W / 2, 62, 58, { align: 'c' })
-    text([S.stage1, S.stage2, S.stage3][s.stageIndex], W / 2, 112, 30, { align: 'c', a: 0.9 })
+    text(S.stages[s.stageIndex], W / 2, 112, 30, { align: 'c', a: 0.9 })
     if (s.combo.n > 0) text(`${S.combo} x${s.combo.n}`, W / 2, 160, 38, { align: 'c', r: 1, g: 0.85, b: 0.3 })
   }
 
-  function bubble(x, y, w, lines, icons, rgb) {
+  // A prompt box at least `w` wide, wider when the text needs it, kept clear of the screen's outer band.
+  function bubble(cx, y, minW, lines, icons, rgb) {
+    const w = Math.max(minW, 40 + icons.length * 62 + measure(lines, 34) + 40)
+    const x = Math.max(70 + w / 2, Math.min(W - 70 - w / 2, cx))
     gl.rect(x - w / 2, y - 48, w, 96, 0.12, 0.08, 0.2, 0.85)
     gl.rect(x - w / 2, y - 48, w, 6, rgb[0], rgb[1], rgb[2], 1)
     let ix = x - w / 2 + 40
@@ -298,6 +310,9 @@ export function createScene({ gl, vis, fx, S, game }) {
   }
 
   function prompts(s, cam) {
+    // The boxes for the team strike, a fallen partner, the plate and the shield share one place in
+    // the middle: lifting a fallen partner comes first, and the others wait while it shows.
+    const down = s.players.some((p, i) => p.down && (i < game.nPlayers || p.helper) && p.downT < 420)
     if (s.stageIndex === 0 && s.phase !== 'clear') {
       for (let i = 0; i < game.nPlayers; i++) {
         const p = s.players[i]
@@ -308,11 +323,11 @@ export function createScene({ gl, vis, fx, S, game }) {
         else if (!s.tut.jump[i] && s.def.gaps.some((g) => g.x0 - p.x < 900 && g.x0 - p.x > -100)) bubble(x, y, 520, S.jump, ['ui_jump'], SEAT_RGB[game.look(i)])
         else if (!s.tut.attack[i] && s.enemies.some((e) => !e.dead && Math.abs(e.x - p.x) < 1000)) bubble(x, y, 520, S.attack, ['ui_attack'], SEAT_RGB[game.look(i)])
       }
-      if (game.nPlayers === 2 && !s.tut.team && s.tut.attack[0] && s.tut.attack[1] && s.enemies.filter((e) => !e.dead).length >= 2) bubble(W / 2, 400, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
+      if (!down && game.nPlayers === 2 && !s.tut.team && s.tut.attack[0] && s.tut.attack[1] && s.enemies.filter((e) => !e.dead).length >= 2) bubble(W / 2, 400, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
     }
-    if (s.players.some((p, i) => p.down && (i < game.nPlayers || p.helper) && p.downT < 420)) bubble(W / 2, 400, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
-    if (s.plate && !s.plate.latched && !s.plate.pressed && Math.abs(s.players[0].x - s.plate.x) < 900 && s.players[0].x < s.plate.gateX) bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), 400, 760, S.plate, [], [0.6, 0.9, 1])
-    if (s.boss && s.boss.shield > 0) bubble(W / 2, 400, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
+    if (down) bubble(W / 2, 400, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
+    else if (s.plate && !s.plate.latched && !s.plate.pressed && Math.abs(s.players[0].x - s.plate.x) < 900 && s.players[0].x < s.plate.gateX) bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), 400, 760, S.plate, [], [0.6, 0.9, 1])
+    else if (s.boss && s.boss.shield > 0) bubble(W / 2, 400, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
     if (s.guided && s.phase === 'clear') text(S.guided, W / 2, 330, 48, { align: 'c' })
   }
 
@@ -324,7 +339,7 @@ export function createScene({ gl, vis, fx, S, game }) {
     const a = Math.min(1, u * 6, (1 - u) * 5)
     const slide = (1 - Math.min(1, u * 5)) * 200
     gl.rect(0, 420, W, 150, 0.1, 0.06, 0.18, 0.7 * a)
-    text([S.stage1, S.stage2, S.stage3][s.stageIndex], W / 2 + slide, 495, 84, { align: 'c', a })
+    text(S.stages[s.stageIndex], W / 2 + slide, 495, 84, { align: 'c', a })
   }
 
   function clearScreen(s) {
@@ -332,16 +347,14 @@ export function createScene({ gl, vis, fx, S, game }) {
     const u = Math.min(1, s.phaseT / 20)
     gl.rect(W / 2 - 520, 250, 1040, 560, 0.1, 0.06, 0.18, 0.86 * u)
     text(S.clear, W / 2, 330, 96, { align: 'c', a: u })
-    const keys = ['clear', 'time', 'together', 'safe']
     s.clearLines.forEach((l, i) => {
       if (s.phaseT < 40 + i * 28) return
       const y = 450 + i * 70
       text(S.lines[l.k], W / 2 - 400, y, 46, { a: l.v ? 1 : 0.4 })
       text(`+${l.v}`, W / 2 + 400, y, 46, { align: 'r', r: 1, g: 0.85, b: 0.3, a: l.v ? 1 : 0.4 })
-      void keys
     })
     const r = s.stageResults[s.stageResults.length - 1]
-    text(`${S.stars} ${r.stars}    ${S.seconds === 's' ? '' : ''}${r.seconds}${S.seconds}`, W / 2, 750, 40, { align: 'c', a: 0.9 })
+    text(`${S.stars} ${r.stars}    ${r.seconds}${S.seconds}`, W / 2, 750, 40, { align: 'c', a: 0.9 })
   }
 
   function matDiagram(cx, cy, cell, seat, held, label) {
@@ -352,10 +365,16 @@ export function createScene({ gl, vis, fx, S, game }) {
     text(label, cx - w / 2 + 50, cy - 40, 40, { r: rgb[0], g: rgb[1], b: rgb[2] })
   }
 
+  // The menu's button and hint bar cover the bottom of the title picture, a quarter of it on a
+  // phone held sideways, so the heroes stand this much higher than the ground of play and the
+  // deep soil colour fills in below the ground strip.
+  const TITLE_LIFT = 64
   function title(s, now, held) {
     const t = now / 1000
     const cam = t * 120
     parallax('far', 'wood', cam, 0.06, 0, H)
+    gl.rect(0, GROUND_Y + 254 - TITLE_LIFT, W, H, 0.247, 0.165, 0.133)
+    gl.setOffset(0, -TITLE_LIFT)
     parallax('mid', 'wood', cam, 0.3, H - 700, 640)
     const fake = { def: stageDef(0), tick: s.tick, stageIndex: 0 }
     ground(fake, cam)
@@ -366,11 +385,13 @@ export function createScene({ gl, vis, fx, S, game }) {
       sprite(frame, i ? 1200 : 720, GROUND_Y - hop, { flip: i === 1, sx: 1.4, sy: 1.4 })
     }
     sprite('shrine_on', W / 2, GROUND_Y + 8, { sx: 0.9, sy: 0.9 })
+    gl.setOffset(0, 0)
     text(S.title, W / 2, 200, 190, { align: 'c' })
     text(S.subtitle, W / 2, 330, 52, { align: 'c', a: 0.95 })
+    // High enough that the seat badges at the left edge of a small phone leave the bottom tile alone.
     for (let i = 0; i < game.nPlayers; i++) {
       const look = game.look(i)
-      matDiagram(look === 0 ? 300 : W - 300, 560, 76, i, held, look === 0 ? S.p0 : S.p1)
+      matDiagram(look === 0 ? 300 : W - 300, 470, 76, i, held, look === 0 ? S.p0 : S.p1)
     }
   }
 
@@ -383,11 +404,10 @@ export function createScene({ gl, vis, fx, S, game }) {
     if (s.phaseT > 40 + lit * 18) text(S.ranks[Math.max(0, lit - 1)], W / 2, 430, 84, { align: 'c', r: 1, g: 0.86, b: 0.4 })
     text(`${S.total} ${Math.round(s.score)}`, W / 2, 530, 84, { align: 'c' })
     s.stageResults.forEach((r, i) => {
-      const x = W / 2 - 560 + i * 560
-      text([S.stage1, S.stage2, S.stage3][i].replace(/^.{0,3}\s*/, ''), x, 640, 36, { align: 'l', a: 0.9 })
-      text(`${S.stars} ${r.stars}   ${r.seconds}${S.seconds}`, x, 690, 36, { align: 'l', a: 0.8 })
+      text(S.stageNames[r.stage], RESULTS.x[i], RESULTS.nameY, RESULTS.size, { align: 'l', a: 0.9 })
+      text(`${S.stars} ${r.stars}   ${r.seconds}${S.seconds}`, RESULTS.x[i], RESULTS.lineY, RESULTS.size, { align: 'l', a: 0.8 })
     })
-    for (let i = 0; i < game.nPlayers; i++) plusPad(game.look(i) === 0 ? 30 : W - 30 - 144, 560, 44, i, held)
+    for (let i = 0; i < game.nPlayers; i++) plusPad(RESULTS.pad.x[game.look(i)], RESULTS.pad.y, RESULTS.pad.tile, i, held)
   }
 
   function draw(s, alpha, now, held) {
@@ -402,5 +422,5 @@ export function createScene({ gl, vis, fx, S, game }) {
     gl.flush()
   }
 
-  return { draw }
+  return { draw, setStrings(next) { S = next } }
 }

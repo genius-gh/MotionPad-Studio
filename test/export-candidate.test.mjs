@@ -9,6 +9,7 @@ import { createProject } from '../src/core/create.js'
 import { candidateDigest, exportGame, plain } from '../src/core/export.js'
 import { readPackage } from '../src/core/zip-read.js'
 import { chrome } from './helpers.mjs'
+import { addGenreTag } from './kit-helpers.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
@@ -17,6 +18,7 @@ const PASS = 'a throwaway passphrase'
 async function newGame() {
   const dir = join(temp('game'), 'my-game')
   await createProject({ dir, title: 'My Game', install: false })
+  addGenreTag(dir)
   return dir
 }
 
@@ -46,7 +48,7 @@ test('the key is opened only after the person has seen the summary and said yes'
   const summary = shown.join('\n')
   assert.match(summary, /My Game \(my-game\) 0\.1\.0: \d+ files, [\d.]+ MiB unpacked/)
   assert.match(summary, /content digest: [0-9a-f]{64}/)
-  assert.match(summary, /cover: .*; tags: none/)
+  assert.match(summary, /cover: .*; tags: arcade/)
   assert.ok(summary.includes(`output: ${out} (new file)`))
 
   order.length = 0

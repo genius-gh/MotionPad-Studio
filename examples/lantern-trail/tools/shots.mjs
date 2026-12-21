@@ -1,7 +1,10 @@
 // Screenshots through the Studio's own preview server (same page, same runtime, same security
 // policy). Input is sent as keyboard events (Q W E / A S D / Z X C), driven by the scripted bot
 // from test/bot.mjs bundled into the page. Usage:
-//   node tools/shots.mjs <out-dir> [--players 1|2] [--only title,boss,...] [--stats]
+//   node tools/shots.mjs <out-dir> [--players 1|2] [--only title,boss,stats,...] [--size 844x390]
+//     [--lang ja-JP] [--host-lang zh-Hans]
+// --lang is the browser's language; --host-lang is also sent as the app's display language
+// (MotionPad.language) once the page has loaded, as a compatible app does.
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +19,9 @@ const out = resolve(args[0] ?? 'shots')
 const flag = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
 const players = Number(flag('--players', 2))
 const only = flag('--only', '')?.split(',').filter(Boolean)
+const [width, height] = flag('--size', '1920x1080').split('x').map(Number)
+const locale = flag('--lang', 'zh-TW')
+const hostLang = flag('--host-lang', null)
 mkdirSync(out, { recursive: true })
 
 const bundled = await esbuild.build({ entryPoints: [join(ROOT, 'test', 'bot.mjs')], bundle: true, format: 'iife', globalName: 'BotLib', write: false, logLevel: 'silent' })
@@ -29,11 +35,12 @@ const problems = []
 const want = (n) => !only.length || only.includes(n)
 
 async function open(stage) {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  const page = await browser.newPage({ viewport: { width, height }, locale })
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
   await page.goto(`${served.url}?layout=cross2&players=${players}&stage=${stage}`)
   await page.waitForFunction(() => window.__game, null, { timeout: 20000 })
+  if (hostLang) await page.evaluate((language) => window.__mpDeliver(JSON.stringify({ t: 'language', language })), hostLang)
   await page.waitForTimeout(1200)
   return page
 }
@@ -99,10 +106,12 @@ try {
   }
   for (const [stage, name, test] of [
     [0, 'stage1-fight', (s) => s.mode === 'stage' && s.enemies.filter((e) => e.st === 'hop' || e.st === 'crouch').length >= 1 && s.enemies.length >= 2],
-    [1, 'stage2-fight', (s) => s.mode === 'stage' && s.enemies.some((e) => e.t === 'roller' && (e.st === 'warn' || e.st === 'roll'))],
-    [1, 'stage2-gate', (s) => s.mode === 'stage' && s.gate && s.gate.open === false && s.players[0].x > s.gate.plate - 300 && s.players[0].x < s.gate.x],
+    // The bots strike a roller before it winds up and the plate keeper opens the gate before the
+    // other hero gets there, so these two wait for the roller and for anyone at the closed gate.
+    [1, 'stage2-fight', (s) => s.mode === 'stage' && s.enemies.some((e) => e.t === 'roller')],
+    [1, 'stage2-gate', (s) => s.mode === 'stage' && s.gate && s.gate.open === false && s.players.some((p) => p.x > s.gate.plate - 300 && p.x < s.gate.x)],
     [2, 'stage3-fight', (s) => s.mode === 'stage' && s.enemies.some((e) => e.t === 'spitter' && e.st === 'charge')],
-    [2, 'boss-phase1', (s) => s.boss && s.boss.phase === 1 && s.boss.hp < s.boss.maxHp],
+    [2, 'boss-phase1', (s) => s.boss && s.boss.phase === 1 && s.boss.hp < (players === 2 ? 20 : 16)],
     [2, 'boss-phase3', (s) => s.boss && s.boss.phase === 3 && s.boss.shield > 0],
   ]) {
     if (!want(name)) continue

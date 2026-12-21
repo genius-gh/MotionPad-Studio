@@ -110,31 +110,26 @@ func set_captain(seat: int) -> void:
 	_act(menu.set_captain(seat))
 
 
-## The hint bar's two lines: Traditional Chinese, then English, written from the captain's scheme.
-func hint_lines() -> Array[String]:
-	var lines: Array[String] = []
-	var before := menu.lang
-	for lang in ["zh-TW", "en"]:
-		menu.lang = lang
-		lines.append(menu.idle_text() if menu.idle_hint() else menu.hint())
-	menu.lang = before
-	return lines
+## The number the captain wears: their mat group's, as on their marker and pill (a player's index
+## is not that when someone else holds the first group). 0 before anyone leads.
+func captain_number() -> int:
+	return menu.group_of(menu.captain) + 1 if menu.captain >= 0 else 0
 
 
-## The hint bar as entries (MatMenu.hint_items): Traditional Chinese, then English. Each entry
-## carries the captain's own tiles with the ones to step lit.
-func hint_rows() -> Array:
-	var rows: Array = []
-	var before := menu.lang
-	for lang in ["zh-TW", "en"]:
-		menu.lang = lang
-		if menu.idle_hint():
-			var text := menu.idle_text()
-			rows.append([{ "key": "", "glyph": {}, "word": text, "text": text }])
-		else:
-			rows.append(menu.hint_items())
-	menu.lang = before
-	return rows
+## The hint bar as one line of words, in the menu's language (menu.lang), written from the
+## captain's scheme.
+func hint_line() -> String:
+	return menu.idle_text() if menu.idle_hint() else menu.hint()
+
+
+## The hint bar as entries (MatMenu.hint_items), in the menu's language. Each entry carries the
+## captain's own tiles with the ones to step lit.
+func hint_items() -> Array[Dictionary]:
+	if menu.idle_hint():
+		var text := menu.idle_text()
+		var only: Array[Dictionary] = [{ "key": "", "glyph": {}, "word": text, "text": text }]
+		return only
+	return menu.hint_items()
 
 
 func _menu_event(e: Dictionary) -> Dictionary:

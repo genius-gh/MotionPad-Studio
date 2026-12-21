@@ -1,6 +1,6 @@
 {
   "name": "water-slide",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Water Slide: a co-op floor-mat example game for MotionPad Studio",
   "type": "module",

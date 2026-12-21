@@ -2,8 +2,10 @@ Water Slide: third-party notices
 
 This file holds two licence texts:
 1. three.js (MIT licence), bundled into the game's code.
-2. Noto Sans TC (subset), the font used for the game's text, under the SIL Open
-   Font License 1.1.
+2. Noto Sans TC, Noto Sans SC and Noto Sans JP (subsets), the fonts used for the
+   game's text in Traditional Chinese, Simplified Chinese and Japanese (and, from
+   the Traditional Chinese one, English), under the SIL Open Font License 1.1. The
+   three carry the same copyright notice and licence, given once below.
 The game's own code, pictures and sounds were made for this game and carry no
 third-party licence.
 
@@ -30,7 +32,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-== 2. Noto Sans TC (subset) ==
+== 2. Noto Sans TC, Noto Sans SC and Noto Sans JP (subsets) ==
 
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 

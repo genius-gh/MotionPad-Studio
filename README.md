@@ -19,7 +19,7 @@
 
 **MotionPad Studio** is a toolkit for a coding agent (Claude Code, Codex) to make web games that are played with the feet on a 3x3 floor mat. You describe the game; the agent scaffolds it from a kit (plain WebGL, three.js or Godot 4), plays it in a headless browser, checks it against the rules a game app applies, and exports a signed `.mpsg` game package. A game reads the mat only through `window.MotionPad`; on your computer the keyboard stands in for the mat. When a step needs you (a scan with your phone, a passphrase) Studio opens a page in your browser and waits.
 
-Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a compatible publishing service, that service receives the package and your account.
+Studio has no account; the tool itself collects nothing and never contacts a server (the one exception is your own `npm install` when `create --kit webgl-3d` fetches three.js). When you upload a package on a publishing service such as [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/), that service receives the package and your account.
 
 ## Prompts for your agent
 
@@ -30,7 +30,7 @@ Paste these to your coding agent (Claude Code, Codex or any agent that can run c
 ```text
 Install MotionPad Studio for me and start a floor-mat game.
 1. Check that Node.js is version 24 or newer. If it is not, tell me how to upgrade it; do not install it yourself.
-2. Ask me first, then run: npm install -g motionpad-studio
+2. Ask me first, then run `npm install -g motionpad-studio`. If it fails, stop and ask me what to do; do not install it into this folder instead, and do not switch to npx.
 3. Run `mpstudio doctor` (on Windows, `mpstudio.cmd doctor`) and tell me in plain words what this computer lacks.
 4. In this folder run `mpstudio init . --mcp`, then do what it prints next.
 5. Read the output of `mpstudio skill motionpad-game` and follow it. Make the game in a new folder inside this one: <your idea, for example "two players race to stomp the falling stars">. Ask me at most three questions, build a first playable version and open it for me.
@@ -59,7 +59,7 @@ Along the way, say what you want in your own words. Some examples and what they 
 | "Add music." | `game-audio` prepares sound that clears the mat; `check --session-audio` measures everything the game plays. |
 | "Is it ready?" | `check` runs a static scan, a headless session per mat layout and the sound measurement, and the agent quotes PASS or each finding with what to do. |
 | "Export it." | `export` builds, checks and signs `<id>.mpsg`. If it says `waiting-for-person`, the agent tells you what the page asks and waits. |
-| "Let me try it on my phone." | `pair` opens a scan page; a phone with a compatible app scans it and downloads the package once. |
+| "Let me try it on my phone." | `pair` opens a scan page; an Android phone with MotionPad Play scans it and downloads the package once. |
 | "I do not code. Where do things stand?" | `dashboard` opens a read-only page with the project, the mat, results and tutorials. |
 
 ## Install
@@ -74,7 +74,7 @@ mpstudio doctor      # what this computer has and lacks
 mpstudio init .      # in a game folder: connects your agent to the skills (add --mcp for the MCP server)
 ```
 
-The same line upgrades to the latest version (or `npm install -g motionpad-studio@latest`). Each release on GitHub also carries the package as one file with a fixed name, for a computer that cannot reach the npm registry or to keep a particular file: `npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` installs the latest release, and `releases/download/v<version>/motionpad-studio.tgz` a particular one. Without a global install, run each command as `npx -y -p motionpad-studio mpstudio <command>`; it is slower, since every command goes through npx (`mpstudio-mcp` is then not on the PATH, so `init --mcp` writes a server entry that will not start: leave out `--mcp`).
+The same line upgrades to the latest version (or `npm install -g motionpad-studio@latest`). Each release on GitHub also carries the package as one file with a fixed name, for a computer that cannot reach the npm registry or to keep a particular file: `npm install -g https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.tgz` installs the latest release, and `releases/download/v<version>/motionpad-studio.tgz` a particular one. `npx -y -p motionpad-studio mpstudio <command>` is only for running one command once without installing, such as `doctor` before you decide to install. Do not make games that way: every command through npx is slower, and `mpstudio-mcp` is not on the PATH, so the server entry `init --mcp` writes will not start.
 
 From a clone (also the way to change Studio itself; you need Git):
 
@@ -100,10 +100,28 @@ codex plugin add motionpad-studio@motionpad-studio
 
 Each release raises one version number, the one in `package.json`, which the plugin manifests copy. Claude Code updates the plugin only when that number changes: run `claude plugin marketplace update motionpad-studio` and `claude plugin update motionpad-studio@motionpad-studio`, or turn on auto-update for the marketplace under `/plugin` (it is off by default). In Codex run `codex plugin marketplace upgrade motionpad-studio`. Update the tools with `npm install -g motionpad-studio@latest` (from a release file: the same `npm install -g` line again), or in a clone with `git pull` and `npm ci`. A game project is updated with `mpstudio upgrade <dir>`: it prints a plan, writes with `--apply`, and never overwrites a file you changed. `mpstudio doctor` says which of the tools, the skills and the project is behind, and [CHANGELOG.md](CHANGELOG.md) says what changed and what an older project should do.
 
+## One folder, several agents
+
+Several agents (Claude Code, Codex, or several sessions of one) can each make a game in the same folder. Set it up this way:
+
+- **Install the tools once, globally** (`npm install -g motionpad-studio`), so that every agent runs the same version, with the same checks and the same skills. With a copy in each game, the same problem can be refused in one game and let through in another; a copy installed in the shared folder puts a `package.json` and `node_modules` there (see below).
+- **Give each agent its own game folder**, for example `mpstudio create racer` for one agent and `mpstudio create puzzle` for another, and tell each agent to work only in its own. Studio does not keep them apart: the MCP server that `mpstudio init . --mcp` adds to the shared folder can reach every game in it.
+- **Keep `package.json` and `node_modules` out of the shared folder**, and do not run `npm install` there. Node and Studio's build look for a package in the folders above a game, so a package a game uses but does not list is found in the shared folder on this computer, and the game fails to build on another. And while the shared folder has a `package.json`, `npm install` in a game folder that has none of its own installs into the shared folder.
+- **Check that the agents match.** Ask each agent to run these three commands; every agent must get the same three results:
+
+```sh
+command -v mpstudio            # the same path (macOS and Linux shells)
+mpstudio doctor                # the same first line, studio-version: mpstudio <version>
+mpstudio status <its game>     # the same line author key: present, fingerprint <...>
+```
+
+A Node version manager may give each Node version its own global packages, so an agent started with another Node version can run another copy of Studio: compare the `node:` line of `doctor` as well. The author key is kept in your home folder, so every agent that runs as you on this computer signs with the same key, and all the games come from the same author. An agent in a container, under another home folder, or with `MPSTUDIO_KEY_DIR` pointing elsewhere does not find that key, and its first `export` makes a new one: its games would then come from another author. The third check shows that before anything is signed, once the key exists. While every agent still says `author key: none`, make the key from one agent (`mpstudio keygen`, or its first `export`), then run the third check again in every agent before another one exports. Before a game exists, `mpstudio key show` prints the same fingerprint.
+
 ## Quickstart
 
 ```sh
 mpstudio create my-game --kit webgl-2d --title "My Game"   # kits: webgl-2d, webgl-3d, godot
+mpstudio tags --group kind             # pick a Genre and put its id in "tags" in my-game/game.json, e.g. ["arcade"]
 mpstudio preview my-game --open        # play it; keys Q W E / A S D / Z X C are cells 1 to 9
 mpstudio playtest my-game              # one headless session, screenshot saved
 mpstudio check my-game                 # must end with PASS
@@ -134,7 +152,7 @@ A pass on the computer is not a pass on a phone: the desktop browser is not the 
 - **Scanning with the phone**, for `pair` (and `preview --sensor`, where the phone acts as the mat). Studio opens a page with a QR code and waits.
 - **A passphrase**, only if your author key has one. You type it on a page that opens in your browser; it never passes through the agent.
 - **Backing up the key.** `mpstudio key backup` opens a page where you type a backup passphrase and your browser downloads the encrypted backup (or run `mpstudio key export <file>` in a terminal). It is yours to do: the agent never sees the passphrase or the file. After an export, the done page also has a "back up the key" button and, while the key has no passphrase, a "set a passphrase" button. If the key is lost, games you already shared cannot be updated as the same author.
-- **Publishing.** Studio never uploads. Upload the `.mpsg` yourself on a compatible publishing service, or try it on a phone with `pair`.
+- **Publishing.** Studio never uploads. Upload the `.mpsg` yourself on a publishing service such as MotionPad Plaza, or try it with `pair` on an Android phone with MotionPad Play.
 
 <p align="center"><img src=".github/media/person-steps.jpg" alt="The three pages Studio opens for a person: the scan page with a QR code, the passphrase page, and the done page with the two ways on (sample values)" width="100%"></p>
 
@@ -165,17 +183,17 @@ A project is trusted input: building it runs its scripts. Do not point an agent 
 
 ## Examples
 
-Five finished games in [`examples/`](examples/README.md), each with its own README and `DESIGN-CHOICES.md`. Build one with `mpstudio build examples/<name>`.
+Five finished games in [`examples/`](examples/README.md), each with its own README (with example prompts for an agent, rewritten for that README) and `DESIGN-CHOICES.md`. Build one with `mpstudio build examples/<name>`. All five are public on [MotionPad Plaza](https://motionpad-plaza.genius-gh.com/), where a game's page runs it in the browser with the keyboard standing in for the mat; to play them on the mat with your feet, use MotionPad Play, the app that plays Plaza's games on a phone ([Google Play](https://play.google.com/store/apps/details?id=com.geniusholdings.motionpad.play), [App Store](https://apps.apple.com/app/id6847628737)).
 
 <table>
 <tr>
-<td width="33%"><a href="examples/neon-grid/"><img src=".github/media/example-neon-grid.jpg" alt="Neon Grid: a ring closes on a lit cell of a nine-cell grid" width="100%"></a><br><b>Neon Grid</b>: one-player rhythm on the nine cells (three.js).</td>
-<td width="33%"><a href="examples/water-slide/"><img src=".github/media/example-water-slide.jpg" alt="Water Slide: two players beside a swim ring on a slide" width="100%"></a><br><b>Water Slide</b>: two to four players push one swim ring (three.js).</td>
-<td width="33%"><a href="examples/lantern-trail/"><img src=".github/media/example-lantern-trail.jpg" alt="Lantern Trail: two heroes in a night forest" width="100%"></a><br><b>Lantern Trail</b>: a co-op side-scroller (WebGL 2D).</td>
+<td width="33%"><a href="examples/neon-grid/"><img src=".github/media/example-neon-grid.jpg" alt="Neon Grid: a ring closes on a lit cell of a nine-cell grid" width="100%"></a><br><b>Neon Grid</b>: one-player rhythm on the nine cells (three.js).<br><a href="https://motionpad-plaza.genius-gh.com/games/u3seyx2bmlorwgrglyj7obngev">Try it on Plaza</a></td>
+<td width="33%"><a href="examples/water-slide/"><img src=".github/media/example-water-slide.jpg" alt="Water Slide: two players beside a swim ring on a slide" width="100%"></a><br><b>Water Slide</b>: two to four players push one swim ring (three.js).<br><a href="https://motionpad-plaza.genius-gh.com/games/vt4st5dndmtvojqqriuocspdde">Try it on Plaza</a></td>
+<td width="33%"><a href="examples/lantern-trail/"><img src=".github/media/example-lantern-trail.jpg" alt="Lantern Trail: two heroes in a night forest" width="100%"></a><br><b>Lantern Trail</b>: a co-op side-scroller (WebGL 2D).<br><a href="https://motionpad-plaza.genius-gh.com/games/ccj42vlsfpu7ulomi2xds2kiyi">Try it on Plaza</a></td>
 </tr>
 <tr>
-<td width="33%"><a href="examples/lava-hop/"><img src=".github/media/example-lava-hop.jpg" alt="Lava Hop: choosing a difficulty and board size" width="100%"></a><br><b>Lava Hop</b>: hop across cracking slabs (Godot 4).</td>
-<td width="33%"><a href="examples/pedal-pals/"><img src=".github/media/example-pedal-pals.jpg" alt="Pedal Pals: choosing a track for the kart race" width="100%"></a><br><b>Pedal Pals</b>: alternate feet to pedal a kart (Godot 4).</td>
+<td width="33%"><a href="examples/lava-hop/"><img src=".github/media/example-lava-hop.jpg" alt="Lava Hop: choosing a difficulty and board size" width="100%"></a><br><b>Lava Hop</b>: hop across cracking slabs (Godot 4).<br><a href="https://motionpad-plaza.genius-gh.com/games/giejvqlskhm6tqgxl2up2bwxbt">Try it on Plaza</a></td>
+<td width="33%"><a href="examples/pedal-pals/"><img src=".github/media/example-pedal-pals.jpg" alt="Pedal Pals: choosing a track for the kart race" width="100%"></a><br><b>Pedal Pals</b>: alternate feet to pedal a kart (Godot 4).<br><a href="https://motionpad-plaza.genius-gh.com/games/pco6avod7u3rh23cehju5rpi2b">Try it on Plaza</a></td>
 <td width="33%"></td>
 </tr>
 </table>

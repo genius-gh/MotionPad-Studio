@@ -2,7 +2,7 @@
 // steps of 1/60 s from a clock this file owns; drawing runs every animation frame and interpolates.
 import { createGame } from './core/game.js'
 import { H, TICK_MS, W } from './core/params.js'
-import { MENU_TEXT, STRINGS, pickLanguage } from './strings.js'
+import { LANGS, MENU_TEXT, STRINGS, pickLanguage } from './strings.js'
 import { presetSeats, seatGroups } from './core/menu.js'
 import { createMenuView } from './menu-ui.js'
 import { SEAT_KEYS } from './core/game.js'
@@ -15,14 +15,19 @@ import { createAudio } from './audio.js'
 const MP = window.MotionPad
 const canvas = document.getElementById('stage')
 const query = new URLSearchParams(location.search)
-const lang = pickLanguage(navigator.language)
-const S = STRINGS[lang]
-document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en'
+// The app's display language comes with its first message, after the page has started, so
+// MotionPad.language may still be null here. An app older than runtime 1.2.0 has neither the
+// field nor the languagechange event, and MotionPad.on throws for an event it does not know.
+const hostLanguage = 'language' in MP
+let lang = pickLanguage(hostLanguage ? MP.language : null, navigator.languages ?? [navigator.language])
+let wanted = lang
+let S = STRINGS[lang]
+let T = MENU_TEXT[lang]
+document.documentElement.lang = lang
 
 const seats = presetSeats(MP.layout, MP.players).filter((names) => names.length)
 const groupOf = seatGroups(MP.players)
 const count = Math.min(2, Math.max(1, seats.length))
-const T = MENU_TEXT[lang]
 // ?stage=N starts at stage N (0 to 2): a development hook for screenshots and playtests.
 const startStage = Math.max(0, Math.min(2, Number(query.get('stage')) || 0))
 const game = createGame({ players: count, seed: Number(query.get('seed')) || 20261210, startStage, lang: T.menuLang, groups: groupOf.slice(0, count) })
@@ -44,29 +49,75 @@ let frameMs = 0
 let worstMs = 0
 
 if (!gl) {
-  document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;inset:0;margin:0;display:grid;place-items:center;color:#fff;font:32px sans-serif">WebGL 2 is not available on this device.</p>')
+  const note = document.createElement('p')
+  note.className = 'no-webgl'
+  note.textContent = T.noWebgl
+  document.body.append(note)
   MP.ready()
 } else {
   start().catch((e) => { throw e })
+}
+
+function showLanguage(next) {
+  visuals.use(next)
+  lang = next
+  S = STRINGS[next]
+  T = MENU_TEXT[next]
+  game.setLang(T.menuLang)
+  document.documentElement.lang = next
+  scene?.setStrings(S)
+  fx.clearText()
+}
+
+// A change while the pictures load is picked up by start(); after that the new glyph page is
+// loaded first, and the text switches only if no later change came in meanwhile.
+function switchLanguage(next) {
+  wanted = next
+  if (!scene) return
+  visuals.prepare(next).then((ready) => { if (ready === wanted) showLanguage(ready) }, () => {})
 }
 
 async function start() {
   const bar = (u) => { gl.clear(0.05, 0.04, 0.1); gl.rect(W / 2 - 300, H / 2 - 10, 600, 20, 0.2, 0.16, 0.3); gl.rect(W / 2 - 300, H / 2 - 10, 600 * u, 20, 1, 0.83, 0.3); gl.flush() }
   bar(0)
   visuals = await loadVisuals(gl, (p) => MP.assets.url(p), bar)
+  showLanguage(await firstPage())
   scene = createScene({ gl, vis: visuals, fx, S, game })
+  // The wanted language differs from the shown one when its page failed or when it came in while
+  // another page loaded: it is tried once more now that a switch can take it.
+  if (wanted !== lang) switchLanguage(wanted)
   await document.fonts.ready
+  // On a phone the audio context may start suspended and nobody touches the screen on a mat:
+  // asking for it now lets the title music play before the first step.
+  audio.unlock()
   frame(performance.now())
   MP.ready()
   requestAnimationFrame(frame)
 }
 
+// The language to start in: the wanted one, following changes that come in while its glyph page
+// loads. If that page fails, the one already loaded, else the first other page that loads; only
+// when no page loads does start() fail, as it does for any other picture.
+async function firstPage() {
+  let loaded = null
+  let next
+  do {
+    next = wanted
+    loaded = await visuals.prepare(next).catch(() => loaded)
+  } while (next !== wanted)
+  if (loaded) return loaded
+  for (const other of ['en', ...LANGS.filter((l) => l !== 'en')]) {
+    if (other !== next && (await visuals.prepare(other).then(() => true, () => false))) return other
+  }
+  throw new Error('no glyph page loads')
+}
+
 const view = createMenuView(document.getElementById('menu'), {
   onPick: (id) => { audio.unlock(); game.pointer(id) },
   onCaptain: (player) => game.setCaptain(player),
-  captainNow: T.captainNow,
 })
 
+if (hostLanguage) MP.on('languagechange', (e) => switchLanguage(pickLanguage(e.language)))
 MP.on('down', (e) => {
   if (e.player === null || e.player >= count) return
   if (SEAT_KEYS.includes(e.key)) held[e.player][e.key] = true
@@ -116,7 +167,7 @@ function frame(now) {
   audio.music(trackFor(s))
   if (s.exitRequested) { s.exitRequested = false; MP.exit() }
   scene.draw(s, Math.min(1, acc / TICK_MS), now, held)
-  view.update(game.menu, { show: s.mode !== 'stage', title: '', subtitle: '', labels: T.labels })
+  view.update(game.menu, { show: s.mode !== 'stage', title: '', subtitle: '', labels: T.labels, captainNow: T.captainNow })
   document.getElementById('menu').dataset.page = s.mode
   requestAnimationFrame(frame)
 }
@@ -130,6 +181,6 @@ function adaptScale(dt) {
 
 window.__probe = () => {
   const s = game.snapshot()
-  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10 }
+  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10, lang }
 }
 window.__game = game

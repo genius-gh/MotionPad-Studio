@@ -11,11 +11,12 @@ import { historyReport } from '../core/history.js'
 import { LISTING_NAME } from '../core/listing.js'
 import { LISTING_MAX_BYTES, listingFindings } from '../core/listing-rules.js'
 import { parseStrictJson } from '../core/json-strict.js'
-import { listFiles, parseProjectConfig, PROJECT_FILE } from '../core/package.js'
-import { normalizePad, padProblem, SENSING_CELLS } from '../core/pad.js'
+import { judgePadSetup, listFiles, PAD_SETUP_NAME, parseProjectConfig, PROJECT_FILE, usesPadSetup } from '../core/package.js'
+import { normalizePad, padProblem, PRESETS, SENSING_CELLS } from '../core/pad.js'
+import { PAD_SETUP_MAX_BYTES } from '../core/pad-setup.js'
 import { stateDir } from '../core/project-check.js'
 import { CELL_KEYS } from '../core/shots.js'
-import { tagInfo } from '../core/tags.js'
+import { retiredTag, tagErrors, tagInfo } from '../core/tags.js'
 import { validatePng } from './png.js'
 import { checkRoot, fixRoot, listBounded, newBudget, readBounded } from './safe-read.js'
 
@@ -23,6 +24,7 @@ export const LIMITS = Object.freeze({
   reportBytes: 4 * 1024 * 1024,
   reportHardBytes: 32 * 1024 * 1024,
   listingBytes: LISTING_MAX_BYTES,
+  padSetupBytes: PAD_SETUP_MAX_BYTES,
   configBytes: 1024 * 1024,
   pngBytes: 8 * 1024 * 1024,
   findingsShown: 300,
@@ -135,7 +137,7 @@ async function readCheck(root, state, budget) {
 
 const cellList = () => Array.from({ length: 9 }, (_, i) => ({ n: i + 1, key: CELL_KEYS[i].slice(3), sensing: SENSING_CELLS.includes(i + 1) }))
 
-function matInfo(config) {
+function matInfo(config, setup) {
   const problem = padProblem(config.pad)
   const pad = normalizePad(problem ? undefined : config.pad)
   return {
@@ -144,11 +146,34 @@ function matInfo(config) {
     invalid: Boolean(problem),
     layouts: pad.layouts.map(l => ({
       id: plain(l.id, 40),
+      custom: !Object.hasOwn(PRESETS, l.id),
       seats: l.groups.map((g, i) => ({ seat: i + 1, cells: Object.entries(g.cells).map(([name, cell]) => ({ name: plain(name, 20), cell })) })),
     })),
     players: pad.players,
     checkin: pad.checkin,
+    setup,
   }
+}
+
+/** The file state words the page has a fixed sentence for. */
+const SETUP_STATE = { missing: 'missing', 'too-large': 'too-large', budget: 'budget', 'not-regular': 'unreadable', outside: 'unreadable' }
+
+/**
+ * pad-setup.json as the page's set-up player plays it: null when game.json names none
+ * ("padSetup"); else { state: 'ok', layouts: { <id>: { steps } } } once it passes the rules export
+ * applies, or { state, reason? } with a word the page has a sentence for. The steps' texts are the
+ * author's and go on the page as text.
+ */
+async function setupInfo(root, budget, config) {
+  if (!usesPadSetup(config)) return null
+  const file = await readBounded(root, join(root.real, PAD_SETUP_NAME), LIMITS.padSetupBytes, budget)
+  if (!file.data) return { state: SETUP_STATE[file.reason] ?? 'unreadable' }
+  if (padProblem(config.pad)) return { state: 'invalid' }
+  const judged = judgePadSetup(file.data, config.pad?.layouts)
+  if (!judged.ok) return { state: 'invalid', reason: sanitizeText(plain(judged.reason, 300), [root.real]) }
+  const layouts = {}
+  for (const [id, layout] of Object.entries(judged.setup.layouts)) layouts[id] = { steps: layout.steps }
+  return { state: 'ok', layouts }
 }
 
 /** listing.json as counts and language tags only; null when the project has none that can be read. */
@@ -170,7 +195,7 @@ export function nextSteps(p) {
   if (!p.built) steps.push({ id: 'build', who: 'agent' })
   if (!p.lastCheck) steps.push({ id: 'check', who: 'agent' })
   else if (p.lastCheck.errors > 0) steps.push({ id: 'fix', who: 'agent' })
-  if (p.tagCount === 0) steps.push({ id: 'tags', who: 'agent' })
+  if (p.tagsNeedWork) steps.push({ id: 'tags', who: 'agent' })
   if (p.listing === null || p.listing.errors > 0) steps.push({ id: 'listing', who: 'agent' })
   steps.push({ id: 'preview', who: 'person', command: 'mpstudio preview .' })
   const ready = p.lastCheck && p.lastCheck.errors === 0
@@ -218,8 +243,9 @@ export async function takeSnapshot({ projectDir, keyFolder, doctor, root: fixed,
   const state = await plainDirs(dir, ['.mpstudio', 'check'])
   const { result: check, shots, passed } = await readCheck(root, state, budget)
   const info = await authorKeyInfo(keyDir(keyFolder))
-  const tags = (Array.isArray(config.tags) ? config.tags.filter(t => typeof t === 'string').slice(0, 10) : []).map(id => ({ id: plain(id, 40), name: tagInfo(id)?.name ?? null }))
+  const tags = (Array.isArray(config.tags) ? config.tags.filter(t => typeof t === 'string').slice(0, 10) : []).map(id => ({ id: plain(id, 40), name: tagInfo(id)?.name ?? null, ...(retiredTag(id) ? { retired: true } : {}) }))
   const listing = await listingInfo(root, budget, config.languages)
+  const setup = await setupInfo(root, budget, config)
   const key = keyFields(info)
   const lastExport = history?.exports.at(-1) ?? null
   const project = {
@@ -240,12 +266,12 @@ export async function takeSnapshot({ projectDir, keyFolder, doctor, root: fixed,
     exports: (history?.exports ?? []).slice(-5).map(e => ({ version: plain(e.version, 64), date: plain(e.date, 20) })),
     key,
   }
-  project.next = nextSteps({ ...project, tagCount: tags.length })
+  project.next = nextSteps({ ...project, tagsNeedWork: tagErrors(config.tags).length > 0 })
   const roots = [dir, resolve(keyDir(keyFolder)), homedir()]
   return {
     at: new Date().toISOString(),
     project,
-    mat: matInfo(config),
+    mat: matInfo(config, setup),
     check,
     environment: {
       ok: doctor.ok,

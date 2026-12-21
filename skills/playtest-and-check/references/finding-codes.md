@@ -27,7 +27,8 @@ failure of a command (a thrown error):
 - `version`: dotted numbers (one to four groups) with an optional `-` pre-release tag: `1`, `1.2.3`, `1.2.3-beta.1`.
 - `title`: 1 to 200 characters.
 - `cover`: a file in the output folder, `.png`, `.jpg` or `.webp`.
-- `tags` (optional): up to 6 distinct ids from the fixed list (`mpstudio tags`), at most 1 from Genre, 3 from Mechanic and 2 from each of Play style, Movement and Occasion; unknown, repeated, more than 6 or over a group's limit is an error; no "Play style" tag, or no `tags` at all, is a warning.
+- `tags`: up to 8 distinct ids from the fixed list (`mpstudio tags`, tag list version 3), at most 3 from Mechanics and 2 from each other group, and at least one from Genre (`kind`); unknown, from tag list version 2 (`mpstudio upgrade --apply .` rewrites them), repeated, more than 8, over a group's limit, no Genre tag or no `tags` at all is an error, and export refuses it.
+- `pad-setup.json` (optional, next to game.json, named in game.json with `"padSetup": "pad-setup.json"`): judged by the package reader's rules. Any other `padSetup` value, a named file that is missing and a file the reader would refuse are errors and export refuses them; a custom layout it gives no steps for, or no `padSetup` for a game with a custom layout, is a warning; a valid file makes the package `formatVersion` 2 with `minPlay` 1.1.0, which `W_MIN_PLAY` reminds of. Without `padSetup` a file of that name is an ordinary file: packed when it is in the output folder, not read otherwise.
 - `licenses/third_party.txt`: a warning when the output has font or sound files, or the project lists libraries or uses the godot kit, and the file is missing.
 
 ## Codes
@@ -136,6 +137,10 @@ What the static scan finds in text a player reads: string literals in the built 
 |---|---|---|
 | `E_PAD` | The "pad" field in game.json is not valid | Fix "pad" as `mpstudio skill mat-game-design layouts.md` describes. |
 | `E_PLAYERS_LIST` | The top-level "players" list in game.json is not valid | Keep "players" to [1], [2] or [1, 2] and declare the real range in "pad.players". |
+| `E_PAD_SETUP` | pad-setup.json breaks a rule of the pad-setup format (the message names the layout, step, piece or tile) | Fix pad-setup.json where the message says, as `mpstudio skill mat-game-design layouts.md` describes; steps, pieces and feet count from 1, groups from 0. |
+| `E_PAD_SETUP_FILE` | game.json names pad-setup.json (`"padSetup"`), but the project folder has none, or it is not a regular file of at most 64 KiB | Keep pad-setup.json a plain file (not a link or a folder) of at most 64 KiB next to game.json, or remove `"padSetup"` from game.json. |
+| `E_PAD_SETUP_IN_OUTPUT` | A pad-setup.json at the top of the output folder, which is not the project folder, in a game whose game.json names one (`"padSetup"`) | Move it next to game.json (out of the static folder): the package's pad-setup.json is always taken from the project folder. |
+| `W_PAD_SETUP_MISSING` | A custom mat layout that pad-setup.json gives no steps for, so a compatible app lays the mats out for it on its own | Add the layout to pad-setup.json next to game.json (one to three steps that show how to put its pieces together) and name the file in game.json with `"padSetup": "pad-setup.json"`, as `mpstudio skill mat-game-design layouts.md` describes. Without it the game still exports and plays, and any version of the app shows it. |
 
 ### metadata
 
@@ -145,13 +150,13 @@ What the static scan finds in text a player reads: string literals in the built 
 | `E_COVER_TYPE` | The cover is not a png, jpg or webp image | Convert the cover to webp or png. |
 | `E_VERSION_FORMAT` | The version does not look like 1.2.3 or 1.2.3-beta.1 | Set "version" in game.json to dotted numbers, optionally followed by - and a pre-release tag. |
 | `E_TITLE_LENGTH` | The title is empty or too long | Give the game a title of 1 to 200 characters. |
-| `E_TAGS_FORMAT` | The "tags" field in game.json is not a list | Write "tags" as a list of up to 6 ids from `mpstudio tags`, for example ["coop", "jump"]. |
+| `E_TAGS_FORMAT` | The "tags" field in game.json is not a list | Write "tags" as a list of up to 8 ids from `mpstudio tags`, with at least one from "Genre", for example ["arcade", "coop", "jump"]. |
 | `E_TAG_UNKNOWN` | A tag that is not in the fixed tag list | Pick ids from `mpstudio tags`; tags cannot be invented. |
-| `E_TAG_COUNT` | More than 6 tags | Keep the 6 tags that describe the game best. |
-| `E_TAG_GROUP_COUNT` | More tags from one group than it allows (Genre 1, Mechanic 3, Play style, Movement and Occasion 2 each) | Keep the tags from that group that describe the game best, within its limit (see `mpstudio tags`). |
+| `E_TAG_RETIRED` | A tag from tag list version 2 that version 3 no longer has | Run `mpstudio upgrade .` in the project folder to see the plan (the tags it rewrites by the version 2 to 3 table, and any kit files), then `mpstudio upgrade --apply .`, which prints what it replaced and dropped. Check that the result still describes the game. |
+| `E_TAG_COUNT` | More than 8 tags | Keep the 8 tags that describe the game best. |
+| `E_TAG_GROUP_COUNT` | More tags from one group than it allows (Mechanics 3, Genre, Play mode, Movement, Theme & look and Occasion & mood 2 each) | Keep the tags from that group that describe the game best, within its limit (see `mpstudio tags`). |
 | `E_TAG_DUPLICATE` | The same tag twice | Remove the repeated tag. |
-| `W_TAG_NO_PLAY` | No tag from the "Play style" group | Add one play-style tag (see `mpstudio tags`); a publishing service may require it. |
-| `W_TAGS_MISSING` | game.json has no "tags" | Add "tags" (up to 6 ids from `mpstudio tags`) to game.json. |
+| `E_TAG_NO_KIND` | No tag from the "Genre" group (kind), or no "tags" at all | Add the one or two Genre tags that say what kind of game it is (`mpstudio tags --group kind`), then the Play mode; export refuses a game without a Genre tag. |
 | `E_LANGUAGES_FORMAT` | The "languages" field in game.json is not a list of 1 to 32 different language tags | Write "languages" as a list of the BCP 47 tags of the languages the game's text is in, each once, for example ["en"] or ["zh-Hant", "en"]. |
 | `W_LANG_UNDECLARED` | game.json does not say which languages the game's text is in | Add "languages" to game.json, for example ["en"] or ["zh-Hant", "en"]; a host can then show players which languages the game has. |
 | `W_LANG_NO_EN` | The game's "languages" has no English | English is recommended, so more players can read the game: add English text and "en" to "languages". A game in one language only is still accepted. |
@@ -175,7 +180,8 @@ What the static scan finds in text a player reads: string literals in the built 
 
 | Code | Meaning | Next |
 |---|---|---|
-| `E_PACKAGE_REJECTED` | A .mpsg file the import rules refuse | Rebuild and export the package again; run `mpstudio verify <file>` for the reason. |
+| `E_PACKAGE_REJECTED` | A .mpsg file the import rules refuse | Export the package again from its project (`mpstudio export`). For `manifest_version` (a newer format, API or runtime version than this Studio reads, so a newer Studio made it): update MotionPad Studio, then verify again. |
+| `W_MIN_PLAY` | The package needs a newer MotionPad Play than the first version (its minPlay); older versions of the app do not show the game | Nothing to fix: players update MotionPad Play to that version or newer. The message names the feature that needs it; leave that feature out only if the game must reach older versions of the app. |
 
 ### review
 
@@ -205,7 +211,7 @@ What the static scan finds in text a player reads: string literals in the built 
 | `E_PROJECT_MISSING` | The project folder or file does not exist | Pass the folder that holds game.json; `mpstudio create <dir>` makes a new project there. |
 | `E_PROJECT_CONFIG` | game.json is missing or not valid | Run the command inside the project folder, or fix the field the message names. |
 | `E_BUILD_FAILED` | The build step failed | Fix the error the build printed in the source, then build again. |
-| `W_BUILD` | The build finished with a warning | Read the warning; fix it if it names your code. |
+| `W_BUILD` | The build finished with a warning | Read the warning; fix it if it names your code. One that ends "(check memory on a phone)" is about the Godot engine runtime: play the game for 10 minutes or more on a phone and watch its memory (`mpstudio skill godot-game web-export.md`). |
 | `E_GODOT_MISSING` | Godot was not found | Install Godot 4.7 with its web export templates and put it on the PATH, or set MPSTUDIO_GODOT to its path; `mpstudio doctor` shows what was found. |
 | `W_GODOT_VERSION` | Godot is not the tested version line | Install the tested Godot version, or rely on `check` rather than on the build. |
 | `E_LIMITS` | The limits given are not valid | Pass limits as { "name": whole number } with values at or below the built-in ones. |

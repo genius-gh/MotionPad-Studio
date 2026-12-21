@@ -23,10 +23,12 @@ const el = (tag, className, text) => {
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 // One hint entry: the seat's own tiles with the one to step lit, then the action word. An entry
-// with no tile, or a tile the glyph cannot place, is words only.
+// with no tile, or a tile the glyph cannot place, is words only. A glyph from a pad-setup.json
+// carries `turn`, the angle every tile of the seat is turned by.
 function hintEntry({ key, glyph, word, text }) {
   if (key === null || !glyph) return `<span class="step">${escape(text)}</span>`
-  const tile = (x, y, cls) => `<rect class="${cls}" x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="1.6"/>`
+  const turned = (x, y) => (glyph.turn ? ` transform="rotate(${glyph.turn} ${x * 10 + 5} ${y * 10 + 5})"` : '')
+  const tile = (x, y, cls) => `<rect class="${cls}" x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="1.6"${turned(x, y)}/>`
   const home = glyph.home ? tile(glyph.home[0], glyph.home[1], 'home') : ''
   const tiles = glyph.tiles.map((t) => tile(t.x, t.y, t.lit ? 'lit' : 'tile')).join('')
   return `<span class="step"><svg class="pad${glyph.rows === 1 ? ' row' : ''}" viewBox="0 0 ${glyph.cols * 10} ${glyph.rows * 10}" aria-hidden="true">${home}${tiles}</svg>${escape(word)}</span>`

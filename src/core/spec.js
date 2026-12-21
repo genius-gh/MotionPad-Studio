@@ -1,7 +1,8 @@
 // Constants of the .mpsg format and the host security settings (contract proposal, parts C and D).
 
 export const FORMAT = 'motionpad-studio-game'
-export const FORMAT_VERSIONS = [1]
+// 2 only for a package that needs a newer Play than the first (minPlay, pad-setup.js); raised once.
+export const FORMAT_VERSIONS = [1, 2]
 export const API_VERSIONS = [1]
 export const RUNTIME_VERSION = '1.3.0'
 

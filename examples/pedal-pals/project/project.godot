@@ -13,6 +13,10 @@ boot_splash/bg_color=Color(0.043, 0.051, 0.078, 1)
 
 MP="*res://scripts/motionpad.gd"
 
+[compression]
+
+formats/zstd/compression_level=19
+
 [display]
 
 window/size/viewport_width=1920
@@ -22,8 +26,15 @@ window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[importer_defaults]
+
+wav={
+"compress/mode": 0
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.043, 0.051, 0.078, 1)

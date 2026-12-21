@@ -2,13 +2,28 @@
 
 ## Tags (proposed manifest field)
 
-`game.json` may carry `"tags"`: a list of at most 6 distinct ids from a fixed, versioned list (list version 2: 37 ids in 5 groups; `mpstudio tags` prints it). Each group has its own limit: Genre (`genre`) at most 1, Mechanic (`mechanic`) at most 3, Play style (`play`), Movement (`action`) and Occasion (`scene`) at most 2 each. The Genre and Mechanic groups match the five genres and the mechanics of the `mat-game-design` skill; its balance and moving-in-sync mechanics are the Movement tags `balance` and `sync`. The ids are not free text and are never renamed or reused. The list lives in `src/core/tags.js`.
+`game.json` may carry `"tags"`: a list of at most 8 distinct ids from a fixed, versioned list (list version 3: 86 ids in 6 groups; `mpstudio tags` prints it, `mpstudio tags --group <id>` one group). Each group has its own limit and answers one question about the game:
 
-`test/vectors/tags-v2.json` is a list of cases another implementation of the same rules can run: each case has `tags`, `ok` (no error finding) and, when there is a finding, `code` (the only finding expected). A case without `code` expects no finding at all. `test/tags-listing-history.test.mjs` runs every case through `tagFindings`, so the file stays true.
+| Group | id | Limit | What it says |
+|---|---|---|---|
+| Genre | `kind` | at least 1, at most 2 | the kind of game a store files it under: arcade, puzzle, racing |
+| Play mode | `mode` | at most 2 | how people play together: co-op, versus, take turns |
+| Movement | `move` | at most 2 | what the feet do on the mat |
+| Mechanics | `mechanic` | at most 3 | what players do in the game: reaction, memory, collecting |
+| Theme & look | `theme` | at most 2 | what it is about and how it looks: space, animals, pixel art |
+| Occasion & mood | `mood` | at most 2 | when it fits and how it feels: family, party, cozy |
 
-`tags` is a proposed field of the package manifest. It is not in the contract copy under `contracts/` and nothing in the package reader requires it: a package without `tags` is valid, and Studio writes it into the manifest when `game.json` has it. How another version of the reader treats a manifest field it does not know has not been tested here. Studio copies `tags` from `game.json` into the manifest when it is there.
+Every game needs at least one Genre tag. Pick the Genre and the Play mode first, then Mechanics, Theme & look and Occasion & mood; Movement when what the feet do is part of the game's appeal. The ids are not free text; an id keeps its meaning, and an id a list version retires is never used again with another meaning.
 
-`check` reports: an unknown id, more than 6, more than a group allows (`E_TAG_GROUP_COUNT`), a repeat or a field that is not a list as errors; no tag from the "Play style" group, or no `tags` at all, as warnings (the "Play style" warning is left out when there is another tag error). `export` runs the same check and prints the errors; it stops on them. To set tags, edit `game.json`.
+The list, its English names, the mapping from list version 2 and a set of test cases are one file, `src/core/tags-v3/vectors.json`, a pinned copy of the file the player app uses too. `src/core/tags-v3/UPSTREAM.json` records where it comes from and its sha256, and `test/tags-v3.test.mjs` checks the hash and runs every case. Do not edit the copy here.
+
+**From list version 2.** Version 3 keeps 27 version 2 ids with the same meaning (`coop`, `puzzle`, `step`, `family` and others, some now in another group) and retires 10: `vehicle`, `complement`, `tethered`, `sandbox`, `stations`, `codrive`, `asymmetric`, `spatial`, `assembly` and `momentum`. The groups of version 2 (`play`, `action`, `scene`, `genre`) are gone. A list is turned into version 3 by one rule, the same in Studio, the player app and the publishing service: a version 3 id stays, with priority 1; a retired id is replaced by what the table gives it, with the table's priority (`stations` and `asymmetric` have no successor and are dropped); any other string is dropped; an id reached twice keeps the smaller priority; the ids are then placed in order of priority and list order, and one is dropped when the total of 8 or its group is full; the result is in list order. `vectors.json` states the rule (`rule`, `order`), the table (`fromV2`) and the expected result of 169 inputs (`cases`: `tags`, `dropped`, `replaced`, `noSuccessor`, `unknown` and `codes`).
+
+`mpstudio upgrade <dir>` applies the rule to a `game.json` that has a retired id and prints what it replaces, what it drops and the result; `--apply` writes it (with the kit files, or alone for a project with no kit) and reminds you to choose a Genre tag when none is left. Nothing else in `game.json` changes. Check that the result still describes the game.
+
+`tags` is a proposed field of the package manifest. It is not in the contract copy under `contracts/` and the package reader does not look at it: a package without `tags` is still read. Studio copies `tags` from `game.json` into the manifest.
+
+`check` reports, as errors: a field that is not a list (`E_TAGS_FORMAT`), an id in neither list (`E_TAG_UNKNOWN`), a retired version 2 id (`E_TAG_RETIRED`, with what it becomes and the `mpstudio upgrade --apply` line), more than 8 (`E_TAG_COUNT`), more than a group allows (`E_TAG_GROUP_COUNT`), a repeat (`E_TAG_DUPLICATE`), and no Genre tag or no `tags` at all (`E_TAG_NO_KIND`, left out while there is another tag error). `export` runs the same check and stops on them. To set tags, edit `game.json`.
 
 ## listing.json (the listing texts)
 

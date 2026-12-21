@@ -9,22 +9,39 @@
   canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; touch-action: none; }
   #menu { position: fixed; inset: 0; pointer-events: none; color: #f3f5fa; font-family: system-ui, 'Noto Sans TC', 'PingFang TC', sans-serif; user-select: none; }
   #menu[hidden] { display: none; }
+  :lang(zh-Hans) #menu { font-family: system-ui, 'Noto Sans SC', 'PingFang SC', sans-serif; }
+  :lang(ja) #menu { font-family: system-ui, 'Noto Sans JP', 'Hiragino Sans', sans-serif; }
   #menu h1, #menu .sub { display: none; }
-  #menu .options { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); list-style: none; margin: 0; padding: 0; display: flex; flex-direction: row; gap: 2vw; pointer-events: auto; }
+  /* The bar grows with the tile pictures and with the larger smallest text of a phone, so what sits above it is laid out on it rather than at a fixed height. */
+  #menu .dock { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+  /* The options stay centred while the seat badges beside them leave room, and move right rather than run into them on a narrow phone. */
+  #menu .above { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding-bottom: 2.4vh; }
+  #menu .options { grid-column: 2; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: row; gap: 2vw; pointer-events: auto; }
   #menu .option { position: relative; display: flex; align-items: center; justify-content: center; min-width: 22vw; padding: 1.4vh 3vw; border: 0.6vh solid #5a4a86; border-radius: 2vh; background: rgba(26, 18, 52, 0.92); font-size: clamp(26px, 4.8vh, 58px); font-weight: 700; overflow: hidden; cursor: pointer; touch-action: none; }
   #menu .option.focus { border-color: var(--seat, #fff); background: #3a2a6e; }
-  #menu .tag { position: absolute; left: 0.8vw; display: inline-flex; align-items: center; gap: 0.5vw; padding: 0.3vh 0.8vw; border-radius: 99px; background: var(--seat); color: #0b0d14; font-size: clamp(20px, 3.6vh, 44px); }
+  #menu .tag { display: inline-flex; align-items: center; gap: 0.5vw; margin: 0 1.2vw 0 -2.2vw; padding: 0.3vh 0.8vw; border-radius: 99px; background: var(--seat); color: #0b0d14; font-size: clamp(20px, 3.6vh, 44px); }
   #menu .tag[hidden] { display: none; }
-  #menu .option .label { margin-left: 3vw; }
+  #menu .tag.away { visibility: hidden; }
   #menu svg { height: 1em; width: 1.5em; fill: currentColor; }
   #menu svg.shape { width: 1em; }
-  #menu .seats { position: fixed; left: 5vw; bottom: 11.5vh; display: flex; gap: 1.4vw; pointer-events: auto; }
+  /* A column at the left edge: in a row, two badges ran into the two results buttons on a phone held sideways. */
+  #menu .seats { grid-column: 1; justify-self: start; margin-left: 2.5vw; display: flex; flex-direction: column; align-items: flex-start; gap: 1.2vh; pointer-events: auto; }
   #menu .badge { display: inline-flex; align-items: center; gap: 0.5vw; padding: 0.6vh 1.4vw; border: 0.5vh solid var(--seat); border-radius: 99px; background: #151025; color: #f3f5fa; font: 700 clamp(22px, 4vh, 44px) system-ui, sans-serif; cursor: pointer; transition: transform 0.1s; }
   #menu .badge svg { color: var(--seat); }
   #menu .badge.wave { transform: translateY(-1.6vh) rotate(-6deg); }
-  #menu .banner { position: fixed; left: 0; right: 0; bottom: 22vh; text-align: center; font-size: clamp(22px, 4vh, 44px); color: #ffd23f; text-shadow: 0 0 0.6vh #05070d, 0 0 1.2vh #05070d; }
-  #menu .hint { position: fixed; left: 0; right: 0; bottom: 0; padding: 2vh 3vw 2.6vh; background: #05070d; border-top: 0.4vh solid #3a4668; text-align: center; font-size: clamp(22px, 4.2vh, 52px); pointer-events: auto; }
+  #menu .banner { position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 1.6vh; text-align: center; font-size: clamp(22px, 4vh, 44px); color: #ffd23f; text-shadow: 0 0 0.6vh #05070d, 0 0 1.2vh #05070d; }
+  /* On one line the bar is short enough to leave the results rows in view: below about 810 px of width the text goes under 22 px rather than wrap. */
+  #menu .hint { position: relative; padding: 2vh 3vw 2.6vh; background: #05070d; border-top: 0.4vh solid #3a4668; text-align: center; font-size: clamp(18px, max(4.2vh, min(22px, 2.7vw)), 52px); pointer-events: auto; }
+  #menu .hint > span { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6em 0.8em; }
+  #menu .hint .step { display: inline-flex; align-items: center; gap: 0.35em; }
+  /* A glyph stands 1.5 times the text, read from a few metres; a one-row seat at half that, or its tiles would be huge. */
+  #menu .hint svg.pad { height: 1.5em; width: auto; }
+  #menu .hint svg.pad.row { height: 0.75em; }
+  #menu .hint .pad .tile { fill: none; stroke: #8a94b2; stroke-width: 1.2; }
+  #menu .hint .pad .lit { fill: var(--seat); }
+  #menu .hint .pad .home { fill: #ffffff; opacity: 0.12; }
   #menu .hint i { position: absolute; left: 0; top: 0; height: 0.6vh; width: 0; background: #ff5d73; }
+  .no-webgl { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; padding: 0 8vw; color: #fff; font: 32px system-ui, sans-serif; text-align: center; }
 </style>
 </head>
 <body>

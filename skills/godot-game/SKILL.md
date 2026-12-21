@@ -9,6 +9,16 @@ Where to go instead: no concept or layout yet: `mpstudio skill mat-game-design`;
 
 Use `mat-game-design` and `technique-picker` first. This skill covers what is different about Godot inside a package: the export settings, the page that starts the engine, and the bridge to `window.MotionPad`.
 
+## Before you build: memory on phones
+
+When the person wants to make a game with Godot, do this first. Godot's web export has a known problem on phones: its WebGL layer never reuses GL object numbers (emscripten issue #21921), so a game that redraws polygons every frame keeps growing in memory while it plays.
+
+1. Look up the upstream state yourself: is the issue fixed, and does a Godot release the person can use have the fix? Go by what you find; if you cannot check, treat it as not fixed.
+2. Fixed: go on with Godot. Not fixed: recommend the web route (`mpstudio skill webgl-game`).
+3. If the person still wants Godot, tell them plainly: on a phone the game's memory may keep rising the longer it is played, and it may stutter or be closed by the system. Then use the workarounds: build with Studio (it changes the engine's GL numbering, and warns when it cannot), redraw fewer polygons each frame, and play it for 10 minutes or more on a phone while watching its memory.
+
+How to check, the build's warnings and the Godot practices: `references/web-export.md`, "Memory on phones". For a game that is already made with Godot, tell the person this once, then use the workarounds.
+
 ## What the person must have
 
 - Godot 4.7.x (the tested line) and its web export templates, installed by the person. If `godot --version` fails or the templates are missing, say so and offer the WebGL route (`webgl-game`). Do not download or install them yourself.
@@ -36,7 +46,7 @@ public/                copied into dist/ as it is (licence texts, cover)
 dist/                  output (never edit)
 ```
 
-Start from the kit: `mpstudio create <dir> --kit godot`. It makes this layout with the `MP` autoload, a board scene, rules with a headless test, the export preset, the page and the boot script, and `mpstudio check` passes on it straight away. Change the game, keep the wiring. The `build` entry in `game.json` is what exports: `prepare` and `tests` list `res://` scripts run before the export (a failure stops the build), `static` is copied into `dist/`, `engineLicenses` writes the engine's licence text. `mpstudio build` needs Godot 4.7.x and its web export templates; it says so when they are missing. The `references/` files explain what the kit contains and why; read them when you change the wiring, not to copy files by hand. Only if no kit can be used, make the layout by hand, set `game.json` `dist` to `dist` with no `build` field, and `build` reports that `dist` is used as it is.
+Start from the kit: `mpstudio create <dir> --kit godot`. It makes this layout with the `MP` autoload, a board scene, rules with a headless test, the export preset, the page and the boot script, and `mpstudio check` passes on it as soon as `game.json` has a Genre tag (`mpstudio tags --group kind`). Change the game, keep the wiring. The `build` entry in `game.json` is what exports: `prepare` and `tests` list `res://` scripts run before the export (a failure stops the build), `static` is copied into `dist/`, `engineLicenses` writes the engine's licence text. `mpstudio build` needs Godot 4.7.x and its web export templates; it says so when they are missing. The `references/` files explain what the kit contains and why; read them when you change the wiring, not to copy files by hand. Only if no kit can be used, make the layout by hand, set `game.json` `dist` to `dist` with no `build` field, and `build` reports that `dist` is used as it is.
 
 ## Loop
 
@@ -69,7 +79,7 @@ Typed GDScript, warnings treated seriously, rules separated from nodes: `referen
 
 ## Files
 
-- `references/web-export.md`: preset, project settings, what the export produces.
+- `references/web-export.md`: preset, project settings, what the export produces, memory on phones.
 - `references/boot-shell.md`: the page, boot script, and export script.
 - `references/motionpad-autoload.md`: the autoload and a small board scene.
 - `references/gdscript-style.md`: typing, tests, scene flow, pause.

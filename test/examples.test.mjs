@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { stopEsbuild } from '../src/core/build.js'
 import { chrome } from './helpers.mjs'
 import { buildAndCheck, copyExample, godotSkipReason, npmInstall, STUDIO_ROOT } from './kit-helpers.mjs'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { MUSIC_BAND, bandNoise, wav16 } from './signals.mjs'
 
@@ -15,7 +15,7 @@ test.after(() => stopEsbuild())
 test('neon-grid: rule tests, build, check', { skip: skipChrome }, async (t) => {
   const dir = copyExample('neon-grid')
   if (!existsSync(join(dir, 'node_modules')) && !npmInstall(dir, ['ci'])) return t.skip('npm could not install three.js (offline?)')
-  const rules = spawnSync(process.execPath, ['--test', 'test/logic.test.mjs'], { cwd: dir, encoding: 'utf8' })
+  const rules = spawnSync(process.execPath, ['--test', 'test/logic.test.mjs', 'test/strings.test.mjs'], { cwd: dir, encoding: 'utf8' })
   assert.equal(rules.status, 0, rules.stdout + rules.stderr)
   const { built, checked } = await buildAndCheck(dir, { sessionAudio: true })
   assert.ok(built.files.includes('main.js') && built.files.includes('assets/track.m4a') && built.files.includes('cover.webp'))
@@ -66,4 +66,9 @@ test('lava-hop: build (fonts, rule tests, web export) and check', { skip: skipCh
   const { built, checked } = await buildAndCheck(dir, { sessionAudio: true })
   assert.ok(built.files.includes('index.wasm') && built.files.includes('cover.webp'))
   assert.deepEqual(checked.errors, [])
+  // The only place the real engine runtime meets the two changes the build makes to it.
+  assert.deepEqual(built.warnings.filter(w => w.includes('Godot web runtime')), [])
+  const runtime = readFileSync(join(dir, 'dist', 'index.js'), 'utf8')
+  assert.ok(runtime.includes('getAudioBuffer(){return this._audioBuffer}'))
+  assert.ok(runtime.includes('GL.vaos.freeIds') && !runtime.includes('GL.counter'))
 })

@@ -1,0 +1,16 @@
+{
+  "note": "vectors.json is a byte-for-byte copy of the tag list version 3: the groups, the tags with their names, the mapping from version 2 and the cases every implementation of the rules runs. The player app copies the same file. Do not edit it here; changes come from where the list is kept, and a test compares the hash.",
+  "source": {
+    "project": "tag list version 3",
+    "file": "vectors.json",
+    "commit": "d4f41a8368817dc05af8b4a3b45a274d12f89802"
+  },
+  "listVersion": 3,
+  "copiedOn": "2026-12-18",
+  "files": [
+    {
+      "path": "vectors.json",
+      "sha256": "19d53ab76c32514233e17a32d7e0a8e07d8d411468873af1d10e8499e060b55b"
+    }
+  ]
+}

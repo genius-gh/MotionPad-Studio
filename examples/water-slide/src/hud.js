@@ -5,6 +5,20 @@ import { CROWN, pushSvg, shapeSvg, tilesSvg } from './shapes.js'
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
+/** Seconds into a run after which the "any tile = push" line leaves the middle of the view; the cards keep the mapping. */
+export const CARD_HINT_S = 10
+
+/**
+ * The string keys of the intro panel's two lines, or null when the panel shows none (the
+ * countdown has only its number). The first run's ready page asks everyone to step; a later
+ * run's short intro starts by itself, so it states the goal instead.
+ */
+export function introKeys(st, ticks) {
+  if (st.mode !== 'intro') return null
+  if (st.introShort) return { head: 'introHelp', sub: 'goal' }
+  return { head: 'introHelp', sub: st.seats.some((x) => !ticks.includes(x.player)) ? 'introWait' : 'introNext' }
+}
+
 function div(cls, text) {
   const d = document.createElement('div')
   if (cls) d.className = cls
@@ -12,7 +26,8 @@ function div(cls, text) {
   return d
 }
 
-export function createHud(root, t, { layout = 'pairs4' } = {}) {
+export function createHud(root, text, { layout = 'pairs4' } = {}) {
+  let t = text
   const $ = (id) => root.querySelector(`#${id}`)
   const el = {
     hud: root,
@@ -30,21 +45,25 @@ export function createHud(root, t, { layout = 'pairs4' } = {}) {
     cache[key] = value
     node.textContent = value
   }
-  const playerNames = [t('playerRed'), t('playerYellow'), t('playerGreen'), t('playerPurple')]
+  let playerNames = []
   let onCaptain = () => {}
   let tipTimer = 0
   let seatKey = ''
   let cardEls = []
   let legendEls = []
 
-  el.logo.textContent = t('title')
-  el.sub.textContent = t('subtitle')
-  el.pick.textContent = t('pickCourse')
-  el.pausehead.textContent = t('paused')
-  el.pausesub.textContent = t('resumeHint')
-  el.totalcap.textContent = t('total')
-  el.cardhint.textContent = `${t('anyTile')} · ${t('standHint')}`
-  el.scorecap.textContent = t('score')
+  function writeFixed() {
+    playerNames = [t('playerRed'), t('playerYellow'), t('playerGreen'), t('playerPurple')]
+    el.logo.textContent = t('title')
+    el.sub.textContent = t('subtitle')
+    el.pick.textContent = t('pickCourse')
+    el.pausehead.textContent = t('paused')
+    el.pausesub.textContent = t('resumeHint')
+    el.totalcap.textContent = t('total')
+    el.cardhint.textContent = `${t('anyTile')} · ${t('standHint')}`
+    el.scorecap.textContent = t('score')
+  }
+  writeFixed()
 
   function buildSeats(seats) {
     const key = JSON.stringify(seats.map(x => [x.player, x.group, x.deg]))
@@ -166,6 +185,13 @@ export function createHud(root, t, { layout = 'pairs4' } = {}) {
     setLoad(p) { el.loadfill.style.width = `${Math.round(p * 100)}%`; if (p >= 1) el.loadbar.classList.add('done') },
     /** onCaptain(player): a touch on a seat's legend box makes that seat captain. */
     onCaptain(fn) { onCaptain = fn },
+    /** Another language: every text is written again, the seat boxes and the result pages rebuilt. */
+    setText(next) {
+      t = next
+      writeFixed()
+      for (const key of Object.keys(cache)) delete cache[key]
+      seatKey = ''
+    },
     /** ui: { ticks, captain, marker } from the menu: who has ticked the ready page, who leads. */
     update(st, ui = { ticks: [], captain: null, marker: false }) {
       if (cache.mode !== st.mode) { cache.mode = st.mode; el.hud.dataset.mode = st.mode }
@@ -180,9 +206,11 @@ export function createHud(root, t, { layout = 'pairs4' } = {}) {
       })
       if (st.mode === 'intro' || st.mode === 'countdown') {
         set('coursename', el.coursename, t(`course${st.courseIndex}`))
-        const waiting = st.seats.filter(x => !ui.ticks.includes(x.player)).length
-        set('introhead', el.introhead, st.mode === 'countdown' ? t('introNext') : t('introHelp'))
-        set('introsub', el.introsub, st.mode === 'countdown' ? t('goal') : (waiting > 0 ? t('introWait') : t('introNext')))
+        const keys = introKeys(st, ui.ticks)
+        if (keys) {
+          set('introhead', el.introhead, t(keys.head))
+          set('introsub', el.introsub, t(keys.sub))
+        }
       } else if (st.mode === 'play' || st.mode === 'finish') {
         set('coursename', el.coursename, t(`course${st.courseIndex}`))
         const p = Math.min(1, st.s / st.course.length)
@@ -190,6 +218,8 @@ export function createHud(root, t, { layout = 'pairs4' } = {}) {
         el.pmark.style.left = `${(p * 100).toFixed(1)}%`
         set('stars', el.statstars, `★ ${st.stars}/${st.starsTotal}`)
         set('time', el.stattime, fmtTime(st.timeS))
+        const hintDone = st.timeS > CARD_HINT_S
+        if (cache.hintDone !== hintDone) { cache.hintDone = hintDone; el.cardhint.classList.toggle('done', hintDone) }
       } else if (st.mode === 'results') renderResults(st)
       else if (st.mode === 'summary') renderSummary(st)
     },

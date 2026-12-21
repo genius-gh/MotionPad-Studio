@@ -5,9 +5,11 @@ import {
   cellCol, cellRow, coachLines, countInCalls, generateChart, multiplier, rank, tempoMap, timingSide,
 } from './logic.js'
 import { COLORS, Stage } from './scene.js'
+import { HTML_KEYS, STRINGS, chooseLanguage, coachText } from './strings.js'
 
 const MP = window.MotionPad
 const $ = (id) => document.getElementById(id)
+const browserLanguages = () => (navigator.languages?.length ? navigator.languages : [navigator.language])
 
 const MAP = tempoMap()
 const CHART = generateChart()
@@ -54,12 +56,13 @@ const BEATS = []
 
 const hud = $('hud')
 const el = {
-  title: $('title'), loadFill: $('load-fill'), loadText: $('load-text'),
+  title: $('title'), logo: $('logo'), loadFill: $('load-fill'), loadText: $('load-text'), leave: $('leave-text'),
   combo: $('combo'), mult: $('mult'), score: $('score'), banner: $('banner'), hint: $('hint'),
   timefill: $('timefill'), section: $('section-label'), count: $('count'),
   howto: $('howto'),
   results: $('results'), rank: $('rank'), rankFlash: $('rank-flash'), resScore: $('res-score'), resCombo: $('res-combo'), resAcc: $('res-acc'),
   resP: $('res-p'), resG: $('res-g'), resM: $('res-m'), holdFill: $('hold-fill'), coachHead: $('coach-head'), coachTip: $('coach-tip'),
+  actions: document.querySelector('.res-actions'),
 }
 const judges = [...document.querySelectorAll('.judge')].map(node => ({
   node, pop: node.querySelector('.pop'), word: node.querySelector('.word'), side: node.querySelector('.side'),
@@ -95,10 +98,58 @@ let demoHit = -1
 let countIndex = -1
 let revealed = false
 let coached = false
+let coach = { next: null, tip: null }
+let loadPercent = 0
+let loadFailed = false
+let lang = chooseLanguage(MP.language, browserLanguages())
+let T = STRINGS[lang]
 // Count-up text for the results, built once per results screen so the frames only pick from it.
 const countText = { score: [], combo: [], acc: [], p: [], g: [], m: [] }
 
-window.__probe = () => ({ state, score: scorer.score, combo: scorer.combo, paused })
+window.__probe = () => ({ state, score: scorer.score, combo: scorer.combo, paused, lang })
+
+// --- language ------------------------------------------------------------------------------------
+
+function sectionName(s) { return T.sections[SECTIONS[s].id] }
+
+/** Shows every text in `next`, the ones on screen now included. */
+function applyLanguage(next) {
+  lang = next
+  T = STRINGS[lang]
+  const root = document.documentElement
+  root.lang = lang
+  root.style.setProperty('--font', T.font)
+  // The logo keeps its Traditional Chinese letterforms, as on the cover, except in Simplified.
+  el.logo.lang = lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant'
+  root.style.setProperty('--font-logo', lang === 'zh-Hans' ? STRINGS['zh-Hans'].font : STRINGS['zh-Hant'].font)
+  document.title = T.logo
+  for (const node of document.querySelectorAll('[data-t]')) {
+    const text = T[node.dataset.t]
+    if (HTML_KEYS.includes(node.dataset.t)) node.innerHTML = text
+    else node.textContent = text
+  }
+  el.leave.textContent = T.leave(EXIT_HOLD_MS / 1000)
+  el.loadText.textContent = loadFailed ? T.loadError : T.loading(loadPercent)
+  stage.setLabels(T.tileLeave, T.tileHome, T.font)
+  fitActions()
+  if (state === 'countdown' && sectionShown < 0) showReady()
+  else if (state === 'countdown' || state === 'play') showSection(sectionShown)
+  if (state === 'results') showCoach()
+}
+
+function showReady() {
+  el.section.textContent = T.ready(SECTIONS.length, Math.round(MAP.playEnd - MAP.playStart))
+}
+
+function showSection(s) {
+  el.section.textContent = `${s + 1} / ${SECTIONS.length}　${sectionName(s)} · ${SECTIONS[s].bpm} BPM`
+}
+
+function showCoach() {
+  const text = coachText(T, coach)
+  el.coachHead.innerHTML = text.head
+  el.coachTip.textContent = text.tip
+}
 
 // --- screens -------------------------------------------------------------------------------------
 
@@ -136,7 +187,7 @@ function startGame() {
   missStreak = 0
   resetHud()
   setScreen('countdown')
-  el.section.textContent = `準備　${SECTIONS.length} 段 · ${Math.round(MAP.playEnd - MAP.playStart)} 秒`
+  showReady()
   // A short lead lets the audio thread take the schedule before song time 0.
   songOrigin = MP.now() + 250
   beatIndex = 0
@@ -167,10 +218,8 @@ function toResults() {
   buildCountText(countText.m, scorer.counts.miss, String)
   countIndex = -1
   showCount(0)
-  const [head, tip] = coachLines(scorer.counts, CHART.length)
-  // "再 n 個 PERFECT 就升 X" reads as two lines: the task, then the reward.
-  el.coachHead.innerHTML = head.replace(/(PERFECT)/, '<span class="perfect">$1</span>').replace(/ 就升 ([SABC])$/, '<br>就升 <b class="next">$1</b> 級')
-  el.coachTip.textContent = tip
+  coach = coachLines(scorer.counts, CHART.length)
+  showCoach()
   el.results.classList.add('locked')
   el.results.classList.remove('revealed', 'coached')
   revealed = false
@@ -222,7 +271,6 @@ function restartAnimation(node, className) {
 
 const projected = { x: 0, y: 0 }
 const JUDGE_WORD = { perfect: 'PERFECT', good: 'GOOD', miss: 'MISS' }
-const SIDE_TEXT = { early: '偏早', late: '偏晚' }
 
 const projected2 = { x: 0, y: 0 }
 
@@ -242,7 +290,7 @@ function judgeOn(cell, grade, side, pairCell = 0) {
   j.node.style.left = `${Math.round(projected.x * hudW)}px`
   j.node.style.top = `${Math.round(projected.y * hudH)}px`
   j.word.textContent = JUDGE_WORD[grade]
-  j.side.textContent = side ? SIDE_TEXT[side] : ''
+  j.side.textContent = side ? T[side] : ''
   restartAnimation(j.node, `judge show ${grade}`)
 }
 
@@ -336,6 +384,41 @@ MP.on('up', (e) => {
   if (e.player === 0) exitHold.up(e.cell)
 })
 
+// Menus take a touch as well as a step (the app passes touches while the route is "menu"): a tap
+// anywhere starts from the title and the how-to; on the results the two buttons are the targets.
+// Play itself takes steps only.
+window.addEventListener('pointerdown', (e) => {
+  if (paused || !e.isPrimary) return
+  sound.unlock()
+  switch (state) {
+    case 'boot':
+    case 'title':
+      if (loaded) toHowto()
+      else startRequested = true
+      return
+    case 'howto':
+      if (screenMs >= HOWTO_MIN_MS) startGame()
+      return
+    case 'results': {
+      if (screenMs < RESULTS_LOCK_MS || exitSent) return
+      const act = e.target instanceof Element ? e.target.closest('.act') : null
+      if (act?.classList.contains('leave')) {
+        exitSent = true
+        MP.exit()
+      } else if (act?.classList.contains('replay')) startGame()
+    }
+  }
+})
+
+// MotionPad.on throws for an event the runtime does not have: runtimes before 1.2.0 have neither
+// MotionPad.language nor languagechange, and there the game keeps the browser's language.
+if ('language' in MP) {
+  MP.on('languagechange', (e) => {
+    const next = chooseLanguage(e.language, browserLanguages())
+    if (next !== lang) applyLanguage(next)
+  })
+}
+
 MP.on('pause', () => {
   if (paused) return
   paused = true
@@ -385,13 +468,17 @@ function countInShown(ms) {
 
 function setLoad(p) {
   el.loadFill.style.transform = `scaleX(${p})`
-  el.loadText.textContent = `載入中… ${Math.round(p * 100)}%`
+  loadPercent = Math.round(p * 100)
+  el.loadText.textContent = T.loading(loadPercent)
 }
 
 async function load() {
   try {
     await MP.assets.load('boot')
     await Promise.all(BOOT_FILES.map(p => sound.decode(p)))
+    // A phone's audio context can start suspended and nobody touches the screen on a mat: ask it to
+    // run before the first sound instead of waiting for the first step.
+    sound.unlock()
     sound.startTitle()
     await MP.assets.load('stage', (p) => setLoad(p * 0.85))
     // The runtime keeps the loaded bytes to itself; decoding fetches each file once more.
@@ -401,7 +488,8 @@ async function load() {
     el.title.classList.add('loaded')
     if (startRequested && (state === 'title' || state === 'boot')) toHowto()
   } catch (error) {
-    el.loadText.textContent = '載入失敗，請重新開啟遊戲'
+    loadFailed = true
+    el.loadText.textContent = T.loadError
     console.warn(`neon-grid: ${error && error.message}`)
   }
 }
@@ -532,9 +620,9 @@ function playFrame(now) {
     if (songMs >= MAP.sections[s].start * 1000) {
       if (sectionShown !== s) {
         sectionShown = s
-        el.section.textContent = `${s + 1} / ${SECTIONS.length}　${SECTIONS[s].name} · ${SECTIONS[s].bpm} BPM`
+        showSection(s)
         if (s > 0) {
-          el.banner.innerHTML = `${SECTIONS[s].name}！<small>${SECTIONS[s].bpm} BPM</small>`
+          el.banner.innerHTML = T.banner(sectionName(s), SECTIONS[s].bpm)
           restartAnimation(el.banner, 'show')
         }
       }
@@ -600,6 +688,18 @@ function layout() {
   hud.style.width = `${hudW}px`
   hud.style.height = `${hudH}px`
   hud.style.transform = `scale(${s})`
+  fitActions()
+}
+
+// The results buttons in English and Japanese are together wider than a 16:9 HUD (and system
+// fonts differ between phones): the row is scaled to fit, keeping each label on one line.
+const ACTIONS_MARGIN = 60
+function fitActions() {
+  const first = el.actions.firstElementChild
+  const last = el.actions.lastElementChild
+  const need = last.offsetLeft + last.offsetWidth - first.offsetLeft
+  const room = hudW - 2 * ACTIONS_MARGIN
+  el.actions.style.transform = need > room ? `scale(${room / need})` : ''
 }
 
 const canvas = $('view')
@@ -607,6 +707,12 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = 
 canvas.addEventListener('webglcontextrestored', () => { stage.markTexturesDirty(); lost = false })
 window.addEventListener('resize', layout)
 
+// The system's reduced-motion setting calms the hits: no shake, softer flashes, fewer sparks.
+const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+stage.setCalm(!!calm?.matches)
+calm?.addEventListener?.('change', (e) => stage.setCalm(e.matches))
+
+applyLanguage(lang)
 layout()
 setScreen('boot')
 el.title.classList.remove('loaded')

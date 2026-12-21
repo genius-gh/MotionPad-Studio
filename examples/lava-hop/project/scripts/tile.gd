@@ -3,12 +3,12 @@ extends Node2D
 ## a shadow on the lava. The game calls sync() each frame with the slab's state from the rules,
 ## and fall() / rise() on the moments it breaks and comes back; everything else animates here.
 ## A cracking slab is told apart by three things that do not depend on colour: a bold zig-zag
-## crack, a ring that empties as the time runs out, and a "!" in it.
+## crack, a ring that empties as the time runs out, and a "!" in it. The top's shader draws them
+## (tile.gdshader): drawn as lines and arcs, they were polygons rebuilt every frame for every
+## cracking slab.
 
 const FINAL_TICKS := 24
 const SIDE := Color(0.17, 0.125, 0.105)
-const HOT := Color(1.0, 0.62, 0.12)
-const HOT_WHITE := Color(1.0, 0.97, 0.85)
 
 var cell := 0
 var top := Vector2(120, 80)
@@ -31,12 +31,12 @@ var _dim := 0.0
 # The body is drawn as nine-patches of one rounded-rectangle texture shared by every slab, not as
 # StyleBoxFlat: a rounded StyleBoxFlat is a polygon, and the compatibility renderer gives every
 # polygon its own draw call, two per slab; nine-patches with the same texture batch.
-static var _round_tex := {}
 var _side := StyleBoxTexture.new()
 var _shadow := StyleBoxTexture.new()
 var _drawn_key := -1
 var _drawn_dim := -1.0
 var _params := {}
+var _outlined := false
 
 
 ## The tops and the marks sit on their own z layers so all slab bodies draw first, then all tops,
@@ -71,7 +71,7 @@ func set_geometry(p_top: Vector2, p_thick: float, parity: int) -> void:
 	_set_param("tint", float(parity))
 	var radius := int(minf(top.y * 0.2, thick * 1.2))
 	for sb in [_side, _shadow]:
-		sb.texture = _rounded(radius)
+		sb.texture = LavaDisc.rounded(radius)
 		sb.set_texture_margin_all(radius + 2)
 	reset()
 
@@ -151,6 +151,8 @@ func _process(delta: float) -> void:
 	_set_param("flash", maxf(0.32 * blink, 0.7 * _rise))
 	_set_param("cool", _rise)
 	_set_param("dim", _dim)
+	_set_param("final_ring", 1.0 if _final else 0.0)
+	_set_param("white", blink)
 	# Calm: no warning, not moving, so drawn exactly at its cell with all effects off.
 	var calm := calm_mat != null and _warn <= 0.0 and _fall <= 0.0 and _rise <= 0.0
 	var want: Material = calm_mat if calm else _mat
@@ -162,8 +164,10 @@ func _process(delta: float) -> void:
 		_drawn_key = key
 		_drawn_dim = _dim
 		queue_redraw()
-	if _warn > 0.0 or _return > 0.0 or _fall > 0.0 or _rise > 0.0:
+	var outline := _return > 0.0 and _gone
+	if outline or _outlined:
 		_marks.queue_redraw()
+		_outlined = outline
 
 
 ## A material whose parameters change is uploaded again; most slabs are calm most of the time.
@@ -171,24 +175,6 @@ func _set_param(name: StringName, value: float) -> void:
 	if _params.get(name) != value:
 		_params[name] = value
 		_mat.set_shader_parameter(name, value)
-
-
-## A white rounded rectangle with [param radius] corners and a one-pixel soft edge, as StyleBoxFlat
-## draws it; margins of radius + 2 leave a 2-pixel centre that stretches.
-static func _rounded(radius: int) -> Texture2D:
-	if _round_tex.has(radius):
-		return _round_tex[radius]
-	var size := 2 * radius + 6
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var r := float(radius)
-	for y in size:
-		for x in size:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var c := Vector2(clampf(p.x, r, size - r), clampf(p.y, r, size - r))
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(r - p.distance_to(c) + 0.5, 0.0, 1.0) if r > 0.0 else 1.0))
-	var tex := ImageTexture.create_from_image(img)
-	_round_tex[radius] = tex
-	return tex
 
 
 func _draw() -> void:
@@ -205,34 +191,15 @@ func _draw() -> void:
 
 
 func _draw_marks() -> void:
-	var w := top.x
-	var h := top.y
-	if _return > 0.0 and _gone:
-		# The slab is about to be back: a pale outline grows where it will be.
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
-		var rect := Rect2(-top * 0.5, top)
-		var c := Color(1.0, 0.85, 0.5, 0.25 + 0.5 * _return * (0.6 + 0.4 * pulse))
-		_marks.draw_rect(rect.grow(-2), c, false, maxf(2.0, h * 0.045))
-	if _warn <= 0.0 or _gone:
+	if not (_return > 0.0 and _gone):
 		return
-	var ms := Time.get_ticks_msec()
-	var white := _final and (ms / 55) % 2 == 0
-	var hot := HOT.lerp(Color(1.0, 0.22, 0.04), _warn)
-	if white:
-		hot = HOT_WHITE
-	var z := PackedVector2Array([
-		Vector2(-0.40 * w, -0.16 * h), Vector2(-0.24 * w, 0.14 * h), Vector2(-0.09 * w, -0.2 * h),
-		Vector2(0.07 * w, 0.2 * h), Vector2(0.22 * w, -0.14 * h), Vector2(0.40 * w, 0.16 * h)])
-	var a := clampf(_warn * 2.2, 0.0, 1.0)
-	_marks.draw_polyline(z, Color(0.12, 0.03, 0.01, 0.9 * a), h * 0.13, true)
-	_marks.draw_polyline(z, Color(hot, a), h * 0.075, true)
-	# The countdown ring with a "!" in it.
-	var rr := minf(h * 0.3, w * 0.2)
-	var ww := rr * 0.42 * (1.3 if _final else 1.0)
-	LavaDisc.draw(_marks, Vector2.ZERO, rr + ww * 0.9, Color(0.08, 0.025, 0.012, 0.88))
-	_marks.draw_arc(Vector2.ZERO, rr, 0.0, TAU, 48, Color(0.35, 0.12, 0.05, 0.95), ww, true)
-	var left_frac := clampf(1.0 - _warn, 0.0, 1.0)
-	_marks.draw_arc(Vector2.ZERO, rr, -PI * 0.5, -PI * 0.5 + TAU * left_frac, 48, hot, ww, true)
-	var bar := Rect2(Vector2(-rr * 0.13, -rr * 0.5), Vector2(rr * 0.26, rr * 0.62))
-	_marks.draw_rect(bar, HOT_WHITE if not white else Color(0.9, 0.2, 0.05))
-	LavaDisc.draw(_marks, Vector2(0, rr * 0.38), rr * 0.15, HOT_WHITE if not white else Color(0.9, 0.2, 0.05))
+	# The slab is about to be back: a pale outline grows where it will be. Four rects, which batch.
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
+	var t := maxf(2.0, top.y * 0.045)
+	# The line is centred on the edge, as draw_rect draws an outline.
+	var rect := Rect2(-top * 0.5, top).grow(-2.0 + t * 0.5)
+	var c := Color(1.0, 0.85, 0.5, 0.25 + 0.5 * _return * (0.6 + 0.4 * pulse))
+	_marks.draw_rect(Rect2(rect.position, Vector2(rect.size.x, t)), c)
+	_marks.draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - t), Vector2(rect.size.x, t)), c)
+	_marks.draw_rect(Rect2(rect.position + Vector2(0, t), Vector2(t, rect.size.y - 2.0 * t)), c)
+	_marks.draw_rect(Rect2(rect.position + Vector2(rect.size.x - t, t), Vector2(t, rect.size.y - 2.0 * t)), c)

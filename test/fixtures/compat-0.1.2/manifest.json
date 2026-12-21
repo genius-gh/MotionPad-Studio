@@ -1,0 +1,95 @@
+{
+  "format": "motionpad-studio-game",
+  "formatVersion": 1,
+  "apiVersion": 1,
+  "id": "compat",
+  "title": "Compat",
+  "version": "1.0.0",
+  "players": [
+    1,
+    2
+  ],
+  "pad": {
+    "layouts": [
+      "cross2",
+      {
+        "id": "diag2",
+        "groups": [
+          {
+            "cells": {
+              "up-left": 1,
+              "up-right": 3,
+              "down-left": 7,
+              "down-right": 9
+            }
+          },
+          {
+            "cells": {
+              "up-left": 4,
+              "up-right": 2,
+              "down-left": 8,
+              "down-right": 6
+            }
+          }
+        ]
+      }
+    ],
+    "players": {
+      "min": 1,
+      "max": 2
+    },
+    "checkin": "host"
+  },
+  "orientation": "landscape",
+  "logicalSize": {
+    "width": 1280,
+    "height": 720
+  },
+  "entry": "index.html",
+  "cover": "cover.png",
+  "tags": [
+    "rhythm",
+    "coop"
+  ],
+  "languages": [
+    "zh-Hant",
+    "en"
+  ],
+  "listing": "listing.json",
+  "minRuntime": "1.3",
+  "assets": {
+    "groups": {
+      "boot": [
+        "cover.png"
+      ]
+    }
+  },
+  "studioVersion": "mpstudio 0.1.2",
+  "files": [
+    {
+      "path": "index.html",
+      "size": 90,
+      "sha256": "cfce5006f4daf85bfc2ff009ebc3dc48806bbe1d1849c133bd0d8d80208fdbf8"
+    },
+    {
+      "path": "cover.png",
+      "size": 16,
+      "sha256": "02a3e298f1533f62558c58e4c70edcab9af5a50d62d925fd5390942020fb0fb8"
+    },
+    {
+      "path": "game.js",
+      "size": 72,
+      "sha256": "d5798374c4f7aa8f0a01755a2a72143a772e79be242807f46fe0470eef7cd267"
+    },
+    {
+      "path": "listing.json",
+      "size": 126,
+      "sha256": "00750ac40b7789f6aa1fb394f7d158fb7e5479a2391324dd00aa06a6643adf2b"
+    },
+    {
+      "path": "sounds/tap.txt",
+      "size": 29,
+      "sha256": "885c02afa48db456fe5b80689d8f38b30ca65ca402a61d97e86927dd76280ed2"
+    }
+  ]
+}

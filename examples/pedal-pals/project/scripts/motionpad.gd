@@ -1,20 +1,32 @@
 extends Node
 ## Autoload "MP": the only input path. On the web it listens to window.MotionPad; elsewhere (the
-## editor, a desktop run) the keys Q W E / A S D / Z X C stand in for cells 1 to 9 and the pairs4
-## layout is applied here. JavaScript delivers events outside the frame, so they are queued and
-## emitted at the start of the next frame: game code never runs inside a JavaScript callback.
+## editor, a desktop run) the keys Q W E / A S D / Z X C stand in for cells 1 to 9, grouped like
+## the pairs4 layout (see KEYBOARD_LAYOUTS). JavaScript delivers events outside the frame, so they
+## are queued and emitted at the start of the next frame: game code never runs inside a
+## JavaScript callback.
 
 signal stepped(player: int, key: String, cell: int, t: float, strength: float)
 signal released(player: int, key: String, cell: int, t: float)
 signal host_paused
 signal host_resumed
+## The host's display language changed (MotionPad's languagechange); tag is BCP 47.
+signal language_changed(tag: String)
 
 const KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C]
 
-## pairs4 off the web: cell -> [player, position name].
-const PAIRS4 := { 1: [0, "left"], 2: [0, "right"], 3: [1, "left"], 6: [1, "right"], 9: [2, "left"], 8: [2, "right"], 7: [3, "left"], 4: [3, "right"] }
+## Off the web only: cell -> [player, position name] for each layout the game declares in game.json
+## `pad.layouts`. `full` is every cell as player 0. A cell in no group (5) is player -1, key "".
+const KEYBOARD_LAYOUTS := {
+	"pairs4": {
+		1: [0, "left"], 2: [0, "right"], 3: [1, "left"], 6: [1, "right"],
+		9: [2, "left"], 8: [2, "right"], 7: [3, "left"], 4: [3, "right"],
+	},
+}
 
 var web := false
+## "full" or "pairs4"; set by `-- --layout=<id>` off the web. This game has pairs4 only, so the
+## keys start grouped like it.
+var keyboard_layout := "pairs4"
 var _mp: JavaScriptObject
 var _state: JavaScriptObject
 # JavaScriptBridge frees a callback as soon as GDScript stops referencing it.
@@ -30,6 +42,9 @@ func _ready() -> void:
 	_keys_down.resize(KEYS.size())
 	web = OS.has_feature("web")
 	if not web:
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--layout=") and (KEYBOARD_LAYOUTS.has(arg.substr(9)) or arg.substr(9) == "full"):
+				keyboard_layout = arg.substr(9)
 		return
 	_mp = JavaScriptBridge.get_interface("MotionPad")
 	_state = JavaScriptBridge.get_interface("__gameState")
@@ -40,6 +55,7 @@ func _ready() -> void:
 	_listen("up", _on_up)
 	_listen("pause", _on_pause)
 	_listen("resume", _on_resume)
+	_listen("languagechange", _on_languagechange)
 
 
 func _listen(type: String, method: Callable) -> void:
@@ -63,6 +79,12 @@ func _on_pause(_args: Array) -> void:
 
 func _on_resume(_args: Array) -> void:
 	_queue.append({ "type": "resume" })
+
+
+# Play sends its language with its first message to the page, which can come after the game has
+# read MotionPad.language; the runtime then fires this event with that first value too.
+func _on_languagechange(args: Array) -> void:
+	_queue.append({ "type": "language", "tag": str(args[0].language) })
 
 
 # player is -1 for a cell nobody owns; int(null) is an error, so test for null first.
@@ -94,6 +116,8 @@ func _process(_delta: float) -> void:
 				host_paused.emit()
 			"resume":
 				host_resumed.emit()
+			"language":
+				language_changed.emit(e["tag"])
 
 
 func _poll_keyboard() -> void:
@@ -102,12 +126,16 @@ func _poll_keyboard() -> void:
 		var down := 1 if Input.is_physical_key_pressed(KEYS[i]) else 0
 		if down != _keys_down[i]:
 			_keys_down[i] = down
-			var owner: Array = PAIRS4.get(i + 1, [-1, ""])
-			_queue.append({ "type": "down" if down == 1 else "up", "player": owner[0], "key": owner[1], "cell": i + 1, "t": t, "strength": 1.0 })
+			var seat: Array = [0, str(i + 1)]
+			if keyboard_layout != "full":
+				seat = KEYBOARD_LAYOUTS[keyboard_layout].get(i + 1, [-1, ""])
+			_queue.append({ "type": "down" if down == 1 else "up", "player": seat[0], "key": seat[1], "cell": i + 1, "t": t, "strength": 1.0 })
 
 
-## How many players are seated. The player app seats them before the game starts (the manifest
-## asks for check-in by the host); off the web there are four, or `-- --players=N`.
+## How many players are seated, 1 to 4: pairs4 has four pairs, and there are four colours and
+## shapes (game.json `pad.players.max`). The player app seats them before the game starts when
+## game.json `pad.checkin` is "host" (the default); off the web it is the number of groups of the
+## keyboard layout, or `-- --players=N`.
 func player_count() -> int:
 	if _mp != null:
 		var list: Variant = _mp.players
@@ -116,7 +144,45 @@ func player_count() -> int:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--players="):
 			return clampi(int(arg.substr(10)), 1, 4)
-	return 4
+	match keyboard_layout:
+		"pairs4":
+			return 4
+	return 1
+
+
+## The host's display language as a BCP 47 tag (MotionPad.language, proposed and not yet sent by
+## every host), else the browser's or system's locale (OS.get_locale(), for example "zh_TW").
+## Off the web `-- --lang=<tag>` stands in for the host.
+func language() -> String:
+	if _mp != null:
+		var tag: Variant = _mp.language
+		if tag is String and tag != "":
+			return tag
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lang="):
+			return arg.substr(7)
+	return OS.get_locale()
+
+
+## The layout id in use: from the player app on the web, the keyboard layout elsewhere.
+func layout_id() -> String:
+	if _mp != null:
+		return str(_mp.layout)
+	return keyboard_layout
+
+
+## The indices of the seated players, in order (players are numbered by seat, not by arrival).
+func seated_players() -> Array[int]:
+	var out: Array[int] = []
+	if _mp != null:
+		var list: Variant = _mp.players
+		if list != null:
+			for i in int(list.length):
+				out.append(int(list.at(i).player))
+			return out
+	for p in player_count():
+		out.append(p)
+	return out
 
 
 ## The mat group of each seated player, indexed by player: where they stand, which decides their
@@ -134,27 +200,6 @@ func groups_by_player() -> Array[int]:
 				while out.size() <= player:
 					out.append(out.size())
 				out[player] = int(entry.group) if entry.group != null else player
-			return out
-	for p in player_count():
-		out.append(p)
-	return out
-
-
-## The layout id in use: from the player app on the web, pairs4 elsewhere (the only layout this game has).
-func layout_id() -> String:
-	if _mp != null:
-		return str(_mp.layout)
-	return "pairs4"
-
-
-## The indices of the seated players, in order (players are numbered by seat, not by arrival).
-func seated_players() -> Array[int]:
-	var out: Array[int] = []
-	if _mp != null:
-		var list: Variant = _mp.players
-		if list != null:
-			for i in int(list.length):
-				out.append(int(list.at(i).player))
 			return out
 	for p in player_count():
 		out.append(p)

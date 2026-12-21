@@ -1,6 +1,7 @@
-// The picture of a menu: option buttons, the captain's crown tag on the focused option, a row of
-// seat badges, and a fixed hint bar at the bottom. It reads a menu from menu.js and writes nothing
-// back except through the callbacks. Styles live in public/index.html (no inline styles at run time).
+// The picture of a menu: option buttons, the captain's crown tag on the focused option, the seat
+// badges, and a fixed hint bar at the bottom. It reads a menu from menu.js and writes nothing back
+// except through the callbacks. Styles live in public/index.html (no inline styles at run time).
+// The hint bar is the kit's (webgl-2d, Studio 0.2.0).
 
 // Seat colours match the two heroes in the game and follow the mat group, never the arrival order;
 // the number and shape are printed too, so colour alone never carries who is who.
@@ -23,14 +24,28 @@ const el = (tag, className, text) => {
   return node
 }
 
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+
+// One hint entry: the seat's own tiles with the one to step lit, then the action word. An entry
+// with no tile, or a tile the glyph cannot place, is words only. A glyph from a pad-setup.json
+// carries `turn`, the angle every tile of the seat is turned by.
+function hintEntry({ key, glyph, word, text }) {
+  if (key === null || !glyph) return `<span class="step">${escape(text)}</span>`
+  const turned = (x, y) => (glyph.turn ? ` transform="rotate(${glyph.turn} ${x * 10 + 5} ${y * 10 + 5})"` : '')
+  const tile = (x, y, cls) => `<rect class="${cls}" x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="1.6"${turned(x, y)}/>`
+  const home = glyph.home ? tile(glyph.home[0], glyph.home[1], 'home') : ''
+  const tiles = glyph.tiles.map((t) => tile(t.x, t.y, t.lit ? 'lit' : 'tile')).join('')
+  return `<span class="step"><svg class="pad${glyph.rows === 1 ? ' row' : ''}" viewBox="0 0 ${glyph.cols * 10} ${glyph.rows * 10}" aria-hidden="true">${home}${tiles}</svg>${escape(word)}</span>`
+}
+
 // Rewriting identical markup every frame would restart the browser's work for nothing.
 const setHtml = (node, html) => { if (node.dataset.html !== html) { node.dataset.html = html; node.innerHTML = html } }
 
 /**
- * host: the #menu element. labels: option id -> text. Callbacks: onPick(id) for a touch on an
- * option, onCaptain(player) for a touch on a seat badge (a hand may change the captain).
+ * host: the #menu element. Callbacks: onPick(id) for a touch on an option, onCaptain(player) for
+ * a touch on a seat badge (a hand may change the captain).
  */
-export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, captainNow = (n) => `Captain is now ${n}` } = {}) {
+export function createMenuView(host, { onPick = () => {}, onCaptain = () => {} } = {}) {
   const heading = el('h1')
   const sub = el('p', 'sub')
   const list = el('ul', 'options')
@@ -39,7 +54,12 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, 
   const hint = el('div', 'hint')
   const holdBar = el('i')
   hint.append(el('span'), holdBar)
-  host.append(heading, sub, list, badges, banner, hint)
+  // The options, the badges and the banner stand on the hint bar, however tall it is.
+  const above = el('div', 'above')
+  above.append(banner, badges, list)
+  const dock = el('div', 'dock')
+  dock.append(above, hint)
+  host.append(heading, sub, dock)
   const buttons = new Map()
   let shownOptions = ''
   const waveUntil = new Map()
@@ -49,8 +69,7 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, 
     buttons.clear()
     for (const id of ids) {
       const button = el('li', 'option')
-      const text = el('span', 'label', labels[id] ?? id)
-      button.append(text, el('b', 'tag'))
+      button.append(el('b', 'tag'), el('span', 'label', labels[id] ?? id))
       button.addEventListener('pointerdown', (event) => { event.preventDefault(); onPick(id) })
       list.append(button)
       buttons.set(id, button)
@@ -59,11 +78,15 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, 
 
   return {
     wave(player) { waveUntil.set(player, performance.now() + 600) },
-    /** page: { title, subtitle, labels, show }; call it every frame, it only touches what changed. Heading and subtitle may be empty when the canvas draws them. */
+    /**
+     * page: { title, subtitle, labels, captainNow, show }; call it every frame, it only touches
+     * what changed. Heading and subtitle may be empty when the canvas draws them; labels (option
+     * id -> text) and captainNow(number) follow the language shown.
+     */
     update(menu, page) {
       host.hidden = !page.show
       if (!page.show) return
-      const key = menu.options.join('|')
+      const key = menu.options.map((id) => `${id}=${page.labels[id] ?? id}`).join('|')
       if (key !== shownOptions) { shownOptions = key; build(menu.options, page.labels) }
       if (heading.textContent !== page.title) heading.textContent = page.title
       if (sub.textContent !== page.subtitle) sub.textContent = page.subtitle ?? ''
@@ -74,8 +97,11 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, 
         const focused = id === menu.focus && menu.mode === 'choose'
         button.classList.toggle('focus', focused)
         button.style.setProperty('--seat', colour)
+        // Every option keeps the tag's room, so the tag never covers a label and the options keep
+        // their width as the focus moves.
         const tag = button.querySelector('.tag')
-        tag.hidden = !(focused && marker)
+        tag.hidden = !(marker && captainLook)
+        tag.classList.toggle('away', !focused)
         if (!tag.hidden) setHtml(tag, `${CROWN}${shapeSvg(captainLook.shape)}<span>${captainLook.number}</span>`)
       }
       const now = performance.now()
@@ -102,9 +128,16 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {}, 
         const text = `${seat.number}${ticked ? ' ✓' : ''}`
         setHtml(badge, `${crowned ? CROWN : ''}${shapeSvg(seat.shape)}<span>${text}</span>`)
       }
-      banner.textContent = menu.changed ? captainNow(captainLook.number) : ''
-      const text = menu.idleHint ? menu.idleText : menu.hint
-      if (hint.firstChild.textContent !== text) hint.firstChild.textContent = text
+      banner.textContent = menu.changed && page.captainNow ? page.captainNow(captainLook.number) : ''
+      hint.style.setProperty('--seat', colour)
+      const line = hint.firstChild
+      if (menu.idleHint) {
+        setHtml(line, `<span class="step">${escape(menu.idleText)}</span>`)
+        line.setAttribute('aria-label', menu.idleText)
+      } else {
+        setHtml(line, menu.hintItems.map(hintEntry).join(''))
+        line.setAttribute('aria-label', menu.hint)
+      }
       holdBar.style.width = `${Math.round(menu.holdProgress * 100)}%`
     },
   }

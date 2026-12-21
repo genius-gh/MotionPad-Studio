@@ -10,14 +10,17 @@
 //   4 the two fixed entries (Z8): manifest.sig absent or empty -> sig_missing, misplaced -> zip_order
 //   5 manifest.json size limit, CRC of the two fixed entries
 //   6 signature over the raw manifest bytes
-//   7 manifest JSON rules, then fields, then versions
+//   7 manifest JSON rules, then fields, then versions; minPlay against formatVersion right after
+//     minRuntime, the padSetup pointer right after listing
 //   8 entries against files (Z9), then every file: length, CRC, sha256 (Z10)
+//   9 pad-setup.json, when the manifest names it (pad-setup.js), once its bytes are the signed ones
 import { createHash } from 'node:crypto'
 import { crc32, inflateRawSync } from 'node:zlib'
 import { parseStrictJson, StrictJsonError } from './json-strict.js'
 import { fingerprint, originKey, verifyManifestSig } from './keys.js'
 import { API_VERSIONS, FORMAT, FORMAT_VERSIONS, GAME_ID, LIMITS, LISTING_NAME, MANIFEST_NAME, MIME, RUNTIME_VERSION, SIG_NAME, extensionOf, languagesProblem, pathProblem, resolveLimits } from './spec.js'
 import { padProblem } from './pad.js'
+import { minPlayProblem, PAD_SETUP_NAME, padSetupFieldProblem, validatePadSetup } from './pad-setup.js'
 
 class Reject extends Error {
   constructor(code, detail) {
@@ -31,7 +34,8 @@ const reject = (code, detail) => { throw new Reject(code, detail) }
 
 /**
  * Reads a whole package. Returns
- *   { ok: true, manifest, manifestBytes, publicKey, originKey, fingerprint, files: Map<path, Buffer> }
+ *   { ok: true, manifest, manifestBytes, publicKey, originKey, fingerprint, files: Map<path, Buffer>, padSetup }
+ * (padSetup: the parsed pad-setup.json the manifest names, or null)
  * or { ok: false, code, detail }. Never throws for any input bytes.
  * options.limits: limits lower than the built-in ones (see resolveLimits); an invalid object throws
  * before any byte is read. The result of a read carries `limits`, the values it applied.
@@ -95,6 +99,13 @@ function readOrThrow(buf, limits) {
     files.set(entry.name, data)
   }
 
+  let padSetup = null
+  if (manifest.padSetup !== undefined) {
+    const judged = validatePadSetup({ manifest, gameLayouts: manifest.pad?.layouts, padSetup: files.get(PAD_SETUP_NAME) })
+    if (!judged.ok) reject(judged.code, judged.reason)
+    padSetup = judged.setup
+  }
+
   return {
     ok: true,
     manifest,
@@ -103,6 +114,7 @@ function readOrThrow(buf, limits) {
     originKey: originKey(manifest.id, sig.publicKey),
     fingerprint: fingerprint(sig.publicKey),
     files,
+    padSetup,
     limits,
   }
 }
@@ -268,6 +280,8 @@ function validateManifest(m, limits) {
     const [major, minor] = RUNTIME_VERSION.split('.').map(Number)
     if (Number(mr[1]) !== major || Number(mr[2]) > minor) reject('manifest_version', `minRuntime ${m.minRuntime} not supported`)
   }
+  const versions = minPlayProblem(m)
+  if (versions) reject('manifest_field', versions)
   field(typeof m.id === 'string' && GAME_ID.test(m.id), 'id')
   displayString(m.title, 'title', limits)
   displayString(m.version, 'version', limits)
@@ -299,6 +313,10 @@ function validateManifest(m, limits) {
   }
   // Only the pointer and the file's presence: the texts are checked by `check` and by whoever reads them.
   if (m.listing !== undefined) field(m.listing === LISTING_NAME && paths.has(LISTING_NAME), 'listing')
+  if (m.padSetup !== undefined) {
+    const problem = padSetupFieldProblem(m)
+    if (problem) reject('manifest_field', problem)
+  }
   if (m.orientation !== undefined) field(m.orientation === 'landscape' || m.orientation === 'portrait', 'orientation')
   if (m.logicalSize !== undefined) {
     const s = m.logicalSize

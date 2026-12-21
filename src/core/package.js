@@ -8,6 +8,7 @@ import { signManifest } from './keys.js'
 import { padProblem } from './pad.js'
 import { tagErrors } from './tags.js'
 import { LISTING_MAX_BYTES, listingErrors } from './listing-rules.js'
+import { PAD_SETUP_MAX_BYTES, PAD_SETUP_NAME, packageVersions, validatePadSetup } from './pad-setup.js'
 import { makeFinding, StudioError } from './findings.js'
 import { API_VERSIONS, DEFLATE_EXTENSIONS, FORMAT, FORMAT_VERSIONS, GAME_ID, LIMITS, LISTING_NAME, MANIFEST_NAME, MIME, SIG_NAME, extensionOf, languagesProblem, pathAdvice, pathProblem, suggestPath } from './spec.js'
 import { writeZip } from './zip-write.js'
@@ -15,7 +16,7 @@ import { writeZip } from './zip-write.js'
 export const PROJECT_FILE = 'game.json'
 // The older plain-text listing draft; it never goes into a package, wherever the output folder is.
 export const LISTING_FILE = 'LISTING.md'
-export { LISTING_NAME }
+export { LISTING_NAME, PAD_SETUP_NAME }
 
 // The one place the version is written is package.json.
 export const VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
@@ -69,6 +70,7 @@ export async function parseProjectConfig(text, projectDir) {
   await confineProject(projectDir, config)
   const pad = padProblem(config.pad)
   if (pad) throw new Error(`${PROJECT_FILE}: ${pad}`)
+  if (config.padSetup !== undefined && config.padSetup !== PAD_SETUP_NAME) throw new Error(`${PROJECT_FILE}: "padSetup" must be "${PAD_SETUP_NAME}" (got ${JSON.stringify(config.padSetup)})`)
   return { ...config, projectDir: resolve(projectDir), distDir: resolve(projectDir, config.dist ?? 'dist') }
 }
 
@@ -97,12 +99,48 @@ export async function readListingSource(projectDir, { budget } = {}) {
 }
 
 /**
- * Every file under dir as a package path, sorted. Names starting with "." are skipped (editor
- * and OS litter), and so are LISTING.md and listing.json at the top: the package's listing.json
- * is taken from the project folder. A listing.json at the top of an output folder that is not
- * the project folder (`projectDir`) is reported. Returns { files: [path], problems: [message], findings }.
+ * Whether the project carries pad-setup.json: game.json says so with "padSetup". Without it a file
+ * of that name is an ordinary file of the project, so a project that never meant it as mat setup
+ * steps exports the same package it always did.
  */
-export async function listFiles(dir, { projectDir } = {}) {
+export const usesPadSetup = (config) => config.padSetup !== undefined
+
+/**
+ * The project's pad-setup.json, read like listing.json (readListingSource): { present: false },
+ * { present: true, bytes } or, for a link, a folder or a file over 64 KiB, { present: true, bytes: null }.
+ */
+export async function readPadSetupSource(projectDir, { budget } = {}) {
+  const path = join(projectDir, PAD_SETUP_NAME)
+  const present = await lstat(path).then(() => true, (error) => { if (error.code === 'ENOENT') return false; throw error })
+  if (!present) return { present }
+  const read = await readConfinedFile(projectDir, path, { maxBytes: PAD_SETUP_MAX_BYTES })
+  if (read !== null && budget) {
+    if (read.length > budget.bytes) throw new Error('the project is larger than the read budget')
+    budget.bytes -= read.length
+  }
+  return { present, bytes: read }
+}
+
+/**
+ * Judges the project's pad-setup.json as the package reader will, in the package export would
+ * write. Returns { ok: true, setup, minPlay } or { ok: false, reason }.
+ */
+export function judgePadSetup(bytes, gameLayouts) {
+  const versions = packageVersions(['padSetup'])
+  const manifest = { ...versions, padSetup: PAD_SETUP_NAME, files: [{ path: PAD_SETUP_NAME }] }
+  const judged = validatePadSetup({ manifest, gameLayouts, padSetup: bytes })
+  return judged.ok ? { ok: true, setup: judged.setup, minPlay: versions.minPlay } : { ok: false, reason: judged.reason }
+}
+
+/**
+ * Every file under dir as a package path, sorted. Names starting with "." are skipped (editor
+ * and OS litter), and so are LISTING.md and listing.json at the top, and pad-setup.json there for
+ * a project that uses one (`padSetup`, see usesPadSetup): the package's listing.json and
+ * pad-setup.json are taken from the project folder. Either of them at the top of an output folder
+ * that is not the project folder (`projectDir`) is reported.
+ * Returns { files: [path], problems: [message], findings }.
+ */
+export async function listFiles(dir, { projectDir, padSetup = false } = {}) {
   const files = []
   const problems = []
   const findings = []
@@ -113,7 +151,10 @@ export async function listFiles(dir, { projectDir } = {}) {
       if (!sub && entry.name === LISTING_NAME && projectDir !== undefined && resolve(dir) !== resolve(projectDir)) {
         problem('E_LISTING_IN_OUTPUT', `${LISTING_NAME} is at the top of the output folder; the package's ${LISTING_NAME} is taken from the project folder, next to ${PROJECT_FILE}`, { file: LISTING_NAME })
       }
-      if (entry.name.startsWith('.') || (!sub && (entry.name === LISTING_FILE || entry.name === LISTING_NAME))) continue
+      if (padSetup && !sub && entry.name === PAD_SETUP_NAME && projectDir !== undefined && resolve(dir) !== resolve(projectDir)) {
+        problem('E_PAD_SETUP_IN_OUTPUT', `${PAD_SETUP_NAME} is at the top of the output folder; the package's ${PAD_SETUP_NAME} is taken from the project folder, next to ${PROJECT_FILE}`, { file: PAD_SETUP_NAME })
+      }
+      if (entry.name.startsWith('.') || (!sub && (entry.name === LISTING_FILE || entry.name === LISTING_NAME || (padSetup && entry.name === PAD_SETUP_NAME)))) continue
       const rel = sub ? `${sub}/${entry.name}` : entry.name
       if (entry.isSymbolicLink()) problem('E_SYMLINK', `${rel}: symbolic links are not packed`, { file: rel })
       else if (entry.isDirectory()) await walk(rel)
@@ -133,7 +174,7 @@ export async function listFiles(dir, { projectDir } = {}) {
 
 /** Builds the manifest object and the data of every file, in package order (entry first). */
 export async function collectPackage(config, { budget } = {}) {
-  const { files, problems } = await listFiles(config.distDir, { projectDir: config.projectDir })
+  const { files, problems } = await listFiles(config.distDir, { projectDir: config.projectDir, padSetup: usesPadSetup(config) })
   if (problems.length) throw new Error(`cannot export:\n  ${problems.join('\n  ')}`)
   if (!files.includes(config.entry)) throw new Error(`entry ${config.entry} is not in ${config.distDir}`)
   {
@@ -141,7 +182,7 @@ export async function collectPackage(config, { budget } = {}) {
     if (cover) throw new Error(cover.message)
   }
   const tagProblems = tagErrors(config.tags)
-  if (config.tags !== undefined && tagProblems.length) throw new Error(`cannot export: ${tagProblems.join('; ')}`)
+  if (tagProblems.length) throw new Error(`cannot export: ${tagProblems.join('; ')}`)
   const languages = config.languages === undefined ? null : languagesProblem(config.languages)
   if (languages) throw new Error(`cannot export: ${PROJECT_FILE}: ${languages}`)
   const listing = await readListingSource(config.projectDir, { budget })
@@ -150,8 +191,17 @@ export async function collectPackage(config, { budget } = {}) {
     const errors = listingErrors(listing.bytes, { languages: config.languages })
     if (errors.length) throw new Error(`cannot export: ${errors.join('; ')}`)
   }
-  const ordered = [config.entry, ...files.filter(f => f !== config.entry)]
-  if (listing.present) ordered.push(LISTING_NAME)
+  const padSetup = usesPadSetup(config) ? await readPadSetupSource(config.projectDir, { budget }) : { present: false }
+  if (usesPadSetup(config) && !padSetup.present) throw new Error(`cannot export: ${PROJECT_FILE} names ${PAD_SETUP_NAME} ("padSetup"), but the project folder has no ${PAD_SETUP_NAME} next to ${PROJECT_FILE}`)
+  if (padSetup.present && padSetup.bytes === null) throw new Error(`cannot export: ${PAD_SETUP_NAME} is not a regular file of at most ${PAD_SETUP_MAX_BYTES} bytes in the project folder`)
+  if (padSetup.present) {
+    const judged = judgePadSetup(padSetup.bytes, config.pad?.layouts)
+    if (!judged.ok) throw new Error(`cannot export: ${judged.reason}`)
+  }
+  const versions = packageVersions(padSetup.present ? ['padSetup'] : [])
+  // The project-folder files that go into the package beside the output folder's.
+  const fromProject = new Map([...(listing.present ? [[LISTING_NAME, listing.bytes]] : []), ...(padSetup.present ? [[PAD_SETUP_NAME, padSetup.bytes]] : [])])
+  const ordered = [config.entry, ...files.filter(f => f !== config.entry), ...fromProject.keys()]
   ordered.splice(1, Infinity, ...ordered.slice(1).sort())
   const data = new Map()
   const list = []
@@ -160,14 +210,14 @@ export async function collectPackage(config, { budget } = {}) {
   const sizes = new Map()
   if (budget) {
     let sum = 0
-    for (const path of ordered) { if (path === LISTING_NAME && listing.present) continue; const size = (await stat(join(config.distDir, path))).size; sizes.set(path, size); sum += size }
+    for (const path of ordered) { if (fromProject.has(path)) continue; const size = (await stat(join(config.distDir, path))).size; sizes.set(path, size); sum += size }
     if (sum > budget.bytes) throw new Error('the output folder is larger than the read budget')
     budget.bytes -= sum
   }
   for (const path of ordered) {
     let bytes
-    if (path === LISTING_NAME && listing.present) {
-      bytes = listing.bytes
+    if (fromProject.has(path)) {
+      bytes = fromProject.get(path)
     } else if (budget) {
       const read = await readRegularFile(join(config.distDir, path), { maxBytes: sizes.get(path) })
       if (read === null) throw new Error(`${path} changed or is not a plain file`)
@@ -180,7 +230,7 @@ export async function collectPackage(config, { budget } = {}) {
   }
   const manifest = {
     format: FORMAT,
-    formatVersion: FORMAT_VERSIONS.at(-1),
+    formatVersion: versions.formatVersion,
     apiVersion: API_VERSIONS.at(-1),
     id: config.id,
     title: config.title,
@@ -194,7 +244,9 @@ export async function collectPackage(config, { budget } = {}) {
     ...(config.tags !== undefined ? { tags: [...config.tags] } : {}),
     ...(config.languages !== undefined ? { languages: [...config.languages] } : {}),
     ...(listing.present ? { listing: LISTING_NAME } : {}),
+    ...(padSetup.present ? { padSetup: PAD_SETUP_NAME } : {}),
     ...(config.minRuntime !== undefined ? { minRuntime: config.minRuntime } : {}),
+    ...(versions.minPlay !== undefined ? { minPlay: versions.minPlay } : {}),
     assets: { groups: config.assets?.groups ?? {} },
     studioVersion: STUDIO_VERSION,
     files: list,
@@ -218,11 +270,11 @@ export function buildPackage(manifest, data, privateKey) {
  * (files with sizes, assets.groups), built from the folder as it is now, problems or not.
  */
 export async function devManifest(config) {
-  const { files } = await listFiles(config.distDir)
+  const { files } = await listFiles(config.distDir, { padSetup: usesPadSetup(config) })
   const list = []
   for (const path of files) list.push({ path, size: (await stat(join(config.distDir, path))).size })
   return Buffer.from(JSON.stringify({
-    format: FORMAT, formatVersion: FORMAT_VERSIONS.at(-1), apiVersion: API_VERSIONS.at(-1),
+    format: FORMAT, formatVersion: FORMAT_VERSIONS[0], apiVersion: API_VERSIONS.at(-1),
     id: config.id, title: config.title, version: config.version, entry: config.entry,
     ...(config.pad !== undefined ? { pad: config.pad } : {}),
     ...(config.languages !== undefined ? { languages: config.languages } : {}),

@@ -151,15 +151,89 @@ const SPOTS = { front: [1, 0], left: [0, 1], right: [2, 1], back: [1, 2] }
 const cellSpot = (n) => (/^[1-46-9]$/.test(n) ? [(n - 1) % 3, Math.floor((n - 1) / 3)] : null)
 
 /**
+ * Where a seat's tiles lie once the mat is laid out as the last step of the layout's
+ * pad-setup.json leaves it, for tileGlyph: { turn, home: [x, y], spots: { <name>: [x, y] } }, the
+ * centres in tiles (y grows away from the phone), `home` where the player's feet are and `turn`
+ * the angle the seat's piece is turned by. `file` is the parsed pad-setup.json of a game whose
+ * game.json names one ("padSetup"; the package has it at the top, next to the entry page),
+ * `group` the seat's mat group and `cells` that group's { position name: cell }, as game.json
+ * declares the layout. Null when the file gives the layout no steps or does not place every cell
+ * of the seat.
+ */
+export function setupSeat(file, layoutId, group, cells) {
+  const steps = file?.layouts?.[layoutId]?.steps
+  const last = Array.isArray(steps) ? steps[steps.length - 1] : undefined
+  const feet = Array.isArray(last?.feet) ? last.feet.find((f) => Array.isArray(f) && f[2] === group) : undefined
+  if (!feet || !Array.isArray(last.pieces) || !cells) return null
+  let turn = null
+  const spots = {}
+  for (const [name, cell] of Object.entries(cells)) {
+    const piece = last.pieces.find((p) => p && p.tiles && Object.hasOwn(p.tiles, String(cell)))
+    if (!piece) return null
+    // A group is laid in one piece, so every tile of a seat turns by the same angle.
+    if (turn !== null && (piece.turn ?? 0) !== turn) return null
+    turn = piece.turn ?? 0
+    const [dx, dy] = piece.tiles[String(cell)]
+    const a = (turn * Math.PI) / 180
+    spots[name] = [piece.at[0] + dx * Math.cos(a) - dy * Math.sin(a), piece.at[1] + dx * Math.sin(a) + dy * Math.cos(a)]
+  }
+  return turn === null ? null : { turn, home: [feet[0], feet[1]], spots }
+}
+
+/**
+ * setupSeat for each player MotionPad.players lists, indexed by player (null for a seat it cannot
+ * place). `table` is the layout as game.json declares it: one { position name: cell } per group.
+ * MotionPad.players gives each player's cells without their names, so the names come from the
+ * table, never from the order of those cells.
+ */
+export function setupSeats(file, layoutId, players, table) {
+  const seats = []
+  for (const { player, group } of players) {
+    while (seats.length <= player) seats.push(null)
+    const cells = table?.[group ?? player]
+    seats[player] = cells ? setupSeat(file, layoutId, group ?? player, cells) : null
+  }
+  return seats
+}
+
+const round4 = (v) => Math.round(v * 10000) / 10000 + 0
+
+// A glyph from setupSeat: the seat's tiles round the player's feet, as the laid-out mat has them.
+function seatGlyph(names, keys, seat) {
+  if (!names.every((n) => Object.hasOwn(seat.spots, n))) return null
+  const a = (seat.turn * Math.PI) / 180
+  const half = 0.5 * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)))
+  const centres = names.length === 1 ? [seat.spots[names[0]]] : [seat.home, ...names.map((n) => seat.spots[n])]
+  const x0 = Math.min(...centres.map((c) => c[0])) - half
+  const y0 = Math.min(...centres.map((c) => c[1])) - half
+  const box = (c) => [round4(c[0] - 0.5 - x0), round4(c[1] - 0.5 - y0)]
+  return {
+    cols: round4(Math.max(...centres.map((c) => c[0])) + half - x0),
+    rows: round4(Math.max(...centres.map((c) => c[1])) + half - y0),
+    turn: seat.turn,
+    home: names.length === 1 ? null : box(seat.home),
+    tiles: names.map((n) => {
+      const [x, y] = box(seat.spots[n])
+      return { x, y, lit: keys.includes(n) }
+    }),
+  }
+}
+
+/**
  * A small picture of a seat's own tiles with the ones to step lit, so a player sees which tile to
  * step without reading a cell number: { cols, rows, home, tiles: [{ x, y, lit }] }, `home` being
  * the faded spot the player stands on ([x, y] or null). `key` is one position name, or an array
  * of them for tiles stepped together. Null for names it cannot place (a custom layout): show the
  * name instead.
+ * With `seat` (setupSeat of a game with a pad-setup.json) the picture is the seat as that file
+ * lays it out, any custom layout included, and carries `turn`: each tile (and the home spot) is
+ * the box at x, y turned by `turn` degrees about its middle, and x, y, cols and rows may be
+ * fractions.
  */
-export function tileGlyph(names, key) {
+export function tileGlyph(names, key, seat = null) {
   const keys = Array.isArray(key) ? key : [key]
   if (!names || !keys.length || !keys.every((k) => names.includes(k))) return null
+  if (seat) return seatGlyph(names, keys, seat)
   if (names.length === 1) return { cols: 1, rows: 1, home: null, tiles: [{ x: 0, y: 0, lit: true }] }
   const spots = names.every((n) => Object.hasOwn(SPOTS, n)) ? names.map((n) => SPOTS[n]) : names.map(cellSpot)
   if (spots.includes(null)) return null
@@ -224,8 +298,10 @@ export function resolveRoles(names, overrides = {}) {
  * options: the ids of the choices, in the order they are drawn.
  * mode: 'choose' (pick one option) or 'ready' (every seated player ticks; see setPage).
  * captain: a player index when the host says who it is; otherwise the first seated stepper.
+ * setup: setupSeats of a game with a pad-setup.json, indexed by player; the hint bar's pictures
+ * then show each seat as that file lays it out.
  */
-export function createMenu({ seats, groups = [], options = [], mode = 'choose', captain = null, roles = {}, timings = {}, lang = 'en' }) {
+export function createMenu({ seats, groups = [], options = [], mode = 'choose', captain = null, roles = {}, timings = {}, lang = 'en', setup = [] }) {
   const T = { ...TIMINGS, ...timings }
   const seated = () => seats.map((names, p) => (names && names.length ? p : -1)).filter((p) => p >= 0)
   let clock = 0
@@ -417,7 +493,7 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
     /**
      * The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
      * { key, glyph, word, text }: `key` is the position name to step (null for plain text),
-     * `glyph` is tileGlyph of the captain's seat for that key, `word` follows the glyph, and
+     * `glyph` is tileGlyph of the captain's seat for that key (with its `setup`), `word` follows the glyph, and
      * `text` says the same in words alone, for screen readers and for a bar drawn as text.
      */
     get hintItems() {
@@ -429,7 +505,7 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
         return plain(waited && ticked.includes(who) && ticked.length < seated().length ? W.forceStart : W.ready)
       }
       const label = (n) => W.names[n] ?? W.cells[n] ?? n
-      const item = (key, word, text) => ({ key, glyph: tileGlyph(seats[who], key), word, text })
+      const item = (key, word, text) => ({ key, glyph: tileGlyph(seats[who], key, setup[who] ?? null), word, text })
       if (plan.scheme === 'tap') {
         const own = plan.roles.confirm
         return own === undefined ? plain(W.tap) : [...plain(W.tap), item(own, W.confirm, W.eq(W.yours, W.confirm))]

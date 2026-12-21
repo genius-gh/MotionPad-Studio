@@ -1,6 +1,7 @@
 extends SceneTree
-## Pre-renders every glyph of the two bundled weights as a multichannel signed distance field
-## and saves them as fonts/*.res, which the game loads instead of the .ttf files. One field
+## Pre-renders every glyph of every bundled font file (two weights, and each language's own subset;
+## see LavaText) as a multichannel signed distance field and saves them as fonts/*.res, which the
+## game loads instead of the .ttf files. One field
 ## serves every size, so nothing is rasterised or uploaded to the GPU while the game runs
 ## (each new size of a bitmap font re-uploaded its atlas and froze the web build for up to a
 ## second); generating the fields at run time would cost seconds of loading on a phone.
@@ -12,9 +13,12 @@ const RANGE := 16
 
 
 func _init() -> void:
-	for name in ["heavy", "bold"]:
+	for file in DirAccess.get_files_at("res://fonts"):
+		if not file.ends_with(".ttf"):
+			continue
+		var name := file.get_basename()
 		var font := FontFile.new()
-		font.data = FileAccess.get_file_as_bytes("res://fonts/lavahop-%s.ttf" % name)
+		font.data = FileAccess.get_file_as_bytes("res://fonts/" + file)
 		font.multichannel_signed_distance_field = true
 		font.msdf_size = SIZE
 		font.msdf_pixel_range = RANGE
@@ -22,12 +26,12 @@ func _init() -> void:
 		font.render_range(0, Vector2i(SIZE, 0), 0x20, 0xFFFF)
 		_repack(font, Vector2i(SIZE, 0))
 		var glyphs := font.get_glyph_list(0, Vector2i(SIZE, 0)).size()
-		var err := ResourceSaver.save(font, "res://fonts/lavahop-%s.res" % name, ResourceSaver.FLAG_COMPRESS)
+		var err := ResourceSaver.save(font, "res://fonts/%s.res" % name, ResourceSaver.FLAG_COMPRESS)
 		if err != OK or glyphs < font.get_supported_chars().length():
 			printerr("font bake failed for %s: error %d, %d glyphs" % [name, err, glyphs])
 			quit(1)
 			return
-		print("fonts/lavahop-%s.res: %d glyphs, %d texture(s)" % [name, glyphs, font.get_texture_count(0, Vector2i(SIZE, 0))])
+		print("fonts/%s.res: %d glyphs, %d texture(s)" % [name, glyphs, font.get_texture_count(0, Vector2i(SIZE, 0))])
 	quit(0)
 
 

@@ -1,0 +1,775 @@
+{
+ "about": "Pictures of a seat laid out by a pad-setup.json, shared by the JavaScript and GDScript menu tests (setupSeat, setupSeats and tileGlyph in menu.js, setup_seat, setup_seats and tile_glyph in menu.gd). cases: names are the keys of cells in order; placed says whether the seat is placed; expect null is no picture. seats: players is MotionPad.players as the runtime gives it (cells a list, without names), table the layout as game.json declares it, expect the seat of each player (null: none), with spots by position name. Numbers are rounded to 4 decimals.",
+ "padSetup": {
+  "version": 1,
+  "layouts": {
+   "diag2": {
+    "steps": [
+     {
+      "text": {
+       "zh-Hant": {
+        "title": "拼成兩個十字",
+        "body": "四邊的四片（黑色）拿到右邊，照原本的位置拼在一片空白地墊四周，是玩家 2。四角各往逆時針方向滑一格，拼在中央那片四周，是玩家 1。"
+       },
+       "en": {
+        "title": "Make two crosses",
+        "body": "Edge mats go right around a spare blank mat: player 2. Each corner slides one place anticlockwise: player 1."
+       }
+      },
+      "pieces": [
+       {
+        "at": [
+         1,
+         1
+        ],
+        "tiles": {
+         "1": [
+          -1,
+          0
+         ],
+         "3": [
+          0,
+          -1
+         ],
+         "5": [
+          0,
+          0
+         ],
+         "7": [
+          0,
+          1
+         ],
+         "9": [
+          1,
+          0
+         ]
+        }
+       },
+       {
+        "at": [
+         5,
+         1
+        ],
+        "tiles": {
+         "2": [
+          0,
+          -1
+         ],
+         "4": [
+          -1,
+          0
+         ],
+         "6": [
+          1,
+          0
+         ],
+         "8": [
+          0,
+          1
+         ],
+         "b1": [
+          0,
+          0
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "text": {
+       "zh-Hant": {
+        "title": "站上去",
+        "body": "兩人各站在自己那塊中央的空白地墊上。手機放在前方 1 到 2 公尺。"
+       },
+       "en": {
+        "title": "Step on",
+        "body": "Each player stands on the blank mat in the middle of their own piece. The phone goes 1 to 2 metres in front."
+       }
+      },
+      "pieces": [
+       {
+        "at": [
+         1,
+         1
+        ],
+        "turn": 45,
+        "tiles": {
+         "1": [
+          -1,
+          0
+         ],
+         "3": [
+          0,
+          -1
+         ],
+         "5": [
+          0,
+          0
+         ],
+         "7": [
+          0,
+          1
+         ],
+         "9": [
+          1,
+          0
+         ]
+        }
+       },
+       {
+        "at": [
+         5,
+         1
+        ],
+        "turn": 45,
+        "tiles": {
+         "2": [
+          0,
+          -1
+         ],
+         "4": [
+          -1,
+          0
+         ],
+         "6": [
+          1,
+          0
+         ],
+         "8": [
+          0,
+          1
+         ],
+         "b1": [
+          0,
+          0
+         ]
+        }
+       }
+      ],
+      "feet": [
+       [
+        1,
+        1,
+        0
+       ],
+       [
+        5,
+        1,
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   "lane": {
+    "steps": [
+     {
+      "text": {
+       "en": {
+        "title": "Step on",
+        "body": "Stand in the middle."
+       }
+      },
+      "pieces": [
+       {
+        "at": [
+         1,
+         1
+        ],
+        "turn": -90,
+        "tiles": {
+         "1": [
+          0,
+          -1
+         ],
+         "5": [
+          0,
+          0
+         ],
+         "9": [
+          0,
+          1
+         ]
+        }
+       }
+      ],
+      "feet": [
+       [
+        1,
+        1,
+        0
+       ]
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "diag2 seat 0: the four corners as diamonds round the feet, one lit",
+   "layout": "diag2",
+   "group": 0,
+   "cells": {
+    "up-left": 1,
+    "up-right": 3,
+    "down-left": 7,
+    "down-right": 9
+   },
+   "key": "up-right",
+   "placed": true,
+   "expect": {
+    "cols": 2.8284,
+    "rows": 2.8284,
+    "turn": 45,
+    "home": [
+     0.9142,
+     0.9142
+    ],
+    "tiles": [
+     {
+      "x": 0.2071,
+      "y": 0.2071,
+      "lit": false
+     },
+     {
+      "x": 1.6213,
+      "y": 0.2071,
+      "lit": true
+     },
+     {
+      "x": 0.2071,
+      "y": 1.6213,
+      "lit": false
+     },
+     {
+      "x": 1.6213,
+      "y": 1.6213,
+      "lit": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "diag2 seat 1: a chord lights two tiles",
+   "layout": "diag2",
+   "group": 1,
+   "cells": {
+    "up-left": 4,
+    "up-right": 2,
+    "down-left": 8,
+    "down-right": 6
+   },
+   "key": [
+    "up-left",
+    "down-right"
+   ],
+   "placed": true,
+   "expect": {
+    "cols": 2.8284,
+    "rows": 2.8284,
+    "turn": 45,
+    "home": [
+     0.9142,
+     0.9142
+    ],
+    "tiles": [
+     {
+      "x": 0.2071,
+      "y": 0.2071,
+      "lit": true
+     },
+     {
+      "x": 1.6213,
+      "y": 0.2071,
+      "lit": false
+     },
+     {
+      "x": 0.2071,
+      "y": 1.6213,
+      "lit": false
+     },
+     {
+      "x": 1.6213,
+      "y": 1.6213,
+      "lit": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "a piece turned -90: its front tile lies on the left of the feet",
+   "layout": "lane",
+   "group": 0,
+   "cells": {
+    "front": 1,
+    "back": 9
+   },
+   "key": "front",
+   "placed": true,
+   "expect": {
+    "cols": 3,
+    "rows": 1,
+    "turn": -90,
+    "home": [
+     1,
+     0
+    ],
+    "tiles": [
+     {
+      "x": 0,
+      "y": 0,
+      "lit": true
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "lit": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "a cell the last step does not place: no picture",
+   "layout": "lane",
+   "group": 0,
+   "cells": {
+    "front": 1,
+    "side": 3
+   },
+   "key": "front",
+   "placed": false,
+   "expect": null
+  },
+  {
+   "name": "a layout the file gives no steps: the preset picture as before",
+   "layout": "cross2",
+   "group": 0,
+   "cells": {
+    "front": 1,
+    "left": 7,
+    "right": 3,
+    "back": 9
+   },
+   "key": "left",
+   "placed": false,
+   "expect": {
+    "cols": 3,
+    "rows": 3,
+    "home": [
+     1,
+     1
+    ],
+    "tiles": [
+     {
+      "x": 1,
+      "y": 0,
+      "lit": false
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "lit": true
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "lit": false
+     },
+     {
+      "x": 1,
+      "y": 2,
+      "lit": false
+     }
+    ]
+   }
+  }
+ ],
+ "seats": [
+  {
+   "name": "diag2, one player on group 1 as MotionPad.players gives it (cells a list): group 1's seat, its names from the table",
+   "layout": "diag2",
+   "players": [
+    {
+     "player": 0,
+     "group": 1,
+     "cells": [
+      4,
+      2,
+      8,
+      6
+     ]
+    }
+   ],
+   "table": [
+    {
+     "up-left": 1,
+     "up-right": 3,
+     "down-left": 7,
+     "down-right": 9
+    },
+    {
+     "up-left": 4,
+     "up-right": 2,
+     "down-left": 8,
+     "down-right": 6
+    }
+   ],
+   "expect": [
+    {
+     "turn": 45,
+     "home": [
+      5,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       4.2929,
+       0.2929
+      ],
+      "up-right": [
+       5.7071,
+       0.2929
+      ],
+      "down-left": [
+       4.2929,
+       1.7071
+      ],
+      "down-right": [
+       5.7071,
+       1.7071
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "diag2, two players: each seat from its own group",
+   "layout": "diag2",
+   "players": [
+    {
+     "player": 0,
+     "group": 0,
+     "cells": [
+      1,
+      3,
+      7,
+      9
+     ]
+    },
+    {
+     "player": 1,
+     "group": 1,
+     "cells": [
+      4,
+      2,
+      8,
+      6
+     ]
+    }
+   ],
+   "table": [
+    {
+     "up-left": 1,
+     "up-right": 3,
+     "down-left": 7,
+     "down-right": 9
+    },
+    {
+     "up-left": 4,
+     "up-right": 2,
+     "down-left": 8,
+     "down-right": 6
+    }
+   ],
+   "expect": [
+    {
+     "turn": 45,
+     "home": [
+      1,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       0.2929,
+       0.2929
+      ],
+      "up-right": [
+       1.7071,
+       0.2929
+      ],
+      "down-left": [
+       0.2929,
+       1.7071
+      ],
+      "down-right": [
+       1.7071,
+       1.7071
+      ]
+     }
+    },
+    {
+     "turn": 45,
+     "home": [
+      5,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       4.2929,
+       0.2929
+      ],
+      "up-right": [
+       5.7071,
+       0.2929
+      ],
+      "down-left": [
+       4.2929,
+       1.7071
+      ],
+      "down-right": [
+       5.7071,
+       1.7071
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "position names that look like numbers: each keeps its own cell, whatever order the runtime lists the cells in",
+   "layout": "diag2",
+   "players": [
+    {
+     "player": 0,
+     "group": 0,
+     "cells": [
+      7,
+      3,
+      1,
+      9
+     ]
+    }
+   ],
+   "table": [
+    {
+     "1": 7,
+     "2": 3,
+     "b": 1,
+     "a": 9
+    },
+    {
+     "up-left": 4,
+     "up-right": 2,
+     "down-left": 8,
+     "down-right": 6
+    }
+   ],
+   "expect": [
+    {
+     "turn": 45,
+     "home": [
+      1,
+      1
+     ],
+     "spots": {
+      "1": [
+       0.2929,
+       1.7071
+      ],
+      "2": [
+       1.7071,
+       0.2929
+      ],
+      "b": [
+       0.2929,
+       0.2929
+      ],
+      "a": [
+       1.7071,
+       1.7071
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a group the table does not list: no seat for that player",
+   "layout": "diag2",
+   "players": [
+    {
+     "player": 0,
+     "group": 0,
+     "cells": [
+      1,
+      3,
+      7,
+      9
+     ]
+    },
+    {
+     "player": 1,
+     "group": 1,
+     "cells": [
+      4,
+      2,
+      8,
+      6
+     ]
+    }
+   ],
+   "table": [
+    {
+     "up-left": 1,
+     "up-right": 3,
+     "down-left": 7,
+     "down-right": 9
+    }
+   ],
+   "expect": [
+    {
+     "turn": 45,
+     "home": [
+      1,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       0.2929,
+       0.2929
+      ],
+      "up-right": [
+       1.7071,
+       0.2929
+      ],
+      "down-left": [
+       0.2929,
+       1.7071
+      ],
+      "down-right": [
+       1.7071,
+       1.7071
+      ]
+     }
+    },
+    null
+   ]
+  },
+  {
+   "name": "an older host sends no group: the player's own index stands in",
+   "layout": "diag2",
+   "players": [
+    {
+     "player": 0,
+     "cells": [
+      1,
+      3,
+      7,
+      9
+     ]
+    },
+    {
+     "player": 1,
+     "cells": [
+      4,
+      2,
+      8,
+      6
+     ]
+    }
+   ],
+   "table": [
+    {
+     "up-left": 1,
+     "up-right": 3,
+     "down-left": 7,
+     "down-right": 9
+    },
+    {
+     "up-left": 4,
+     "up-right": 2,
+     "down-left": 8,
+     "down-right": 6
+    }
+   ],
+   "expect": [
+    {
+     "turn": 45,
+     "home": [
+      1,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       0.2929,
+       0.2929
+      ],
+      "up-right": [
+       1.7071,
+       0.2929
+      ],
+      "down-left": [
+       0.2929,
+       1.7071
+      ],
+      "down-right": [
+       1.7071,
+       1.7071
+      ]
+     }
+    },
+    {
+     "turn": 45,
+     "home": [
+      5,
+      1
+     ],
+     "spots": {
+      "up-left": [
+       4.2929,
+       0.2929
+      ],
+      "up-right": [
+       5.7071,
+       0.2929
+      ],
+      "down-left": [
+       4.2929,
+       1.7071
+      ],
+      "down-right": [
+       5.7071,
+       1.7071
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a layout the file gives no steps: no seat",
+   "layout": "cross2",
+   "players": [
+    {
+     "player": 0,
+     "group": 0,
+     "cells": [
+      1,
+      3,
+      7,
+      9
+     ]
+    }
+   ],
+   "table": [
+    {
+     "front": 1,
+     "left": 7,
+     "right": 3,
+     "back": 9
+    }
+   ],
+   "expect": [
+    null
+   ]
+  }
+ ]
+}

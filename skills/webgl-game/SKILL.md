@@ -11,7 +11,7 @@ Use `mat-game-design` and `technique-picker` first. This skill is the how: proje
 
 ## Project layout
 
-`create` scaffolds a starter: `--kit webgl-2d` (the default; canvas and WebGL 2) or `--kit webgl-3d` (three.js; also has `package.json`, `src/rules.js` with a test, `src/scene.js`, `src/sound.js`, `tools/synth.mjs`, `public/assets/` and runs `npm install`). Both pass `check` straight away: change the game, keep the wiring. The 2D layout:
+`create` scaffolds a starter: `--kit webgl-2d` (the default; canvas and WebGL 2) or `--kit webgl-3d` (three.js; also has `package.json`, `src/rules.js` with a test, `src/scene.js`, `src/sound.js`, `tools/synth.mjs`, `public/assets/` and runs `npm install`). Both pass `check` as soon as `game.json` has a Genre tag (`mpstudio tags --group kind`): change the game, keep the wiring. The 2D layout:
 
 ```
 game.json          id, title, version, entry, players, orientation, logicalSize, dist, build, pad, assets, cover, tags, languages

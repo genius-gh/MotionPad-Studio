@@ -26,7 +26,7 @@ test.after(() => stopEsbuild())
 
 function project(id) {
   const dir = cleanProject()
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id, title: `Game ${id}`, version: '0.1.0', entry: 'index.html', assets: { groups: { boot: ['assets/tone.wav'] } } }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id, title: `Game ${id}`, version: '0.1.0', entry: 'index.html', tags: ['arcade'], assets: { groups: { boot: ['assets/tone.wav'] } } }))
   return dir
 }
 

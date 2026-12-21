@@ -135,6 +135,11 @@ export function createGL(canvas, width, height) {
 
   function rect(x, y, w, h, r, g, b, a = 1) { draw(white, 0, 0, 1, 1, x, y, w, h, 0, 0, 0, 1, a, r, g, b) }
 
+  function release(t) {
+    if (bound === t.tex) { flush(); bound = null }
+    gl.deleteTexture(t.tex)
+  }
+
   function resize(w, h) {
     canvas.width = w
     canvas.height = h
@@ -142,7 +147,7 @@ export function createGL(canvas, width, height) {
   }
 
   return {
-    gl, texture, draw, rect, flush, resize, white,
+    gl, texture, release, draw, rect, flush, resize, white,
     setOffset(x, y) { flush(); gl.uniform2f(offLoc, x, y) },
     clear(r, g, b) { gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT) },
     stats() { const s = { calls, quads }; calls = 0; quads = 0; return s },

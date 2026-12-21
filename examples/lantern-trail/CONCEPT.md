@@ -1,7 +1,7 @@
 # Concept: Lantern Trail
 
-Title: Lantern Trail (zh-TW: 燈火小徑)
-One sentence: two friends, or a parent and a child, each steer a small hero with four tiles under their feet, fight gentle monsters side by side through three short stages and a boss, and carry the light home.
+Title: Lantern Trail (zh-Hant: 燈火小徑, zh-Hans: 灯火小径, ja: ともしびのこみち)
+One sentence: two people each steer a small hero with four tiles under their feet, fight gentle monsters side by side through three short stages and a boss, and carry the light home.
 Players: 1 to 2. Layout: `cross2` (each player's four tiles are laid out as a plus: front, back, left, right). One player: the second hero is a helper that follows and fights. Cell 5 is never used.
 Type: a scene controlled by cells (a real side-scrolling world; the mat is only the controller).
 Tile mapping (the same for both players, by position name; shown on screen all the time as a plus, in each player's panel and on the title screen):

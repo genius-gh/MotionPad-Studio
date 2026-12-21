@@ -15,7 +15,7 @@ const skip = chrome ? false : 'no system Chrome'
 function fixture(js, { html = '', game } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-host-'))
   mkdirSync(join(dir, 'dist'))
-  if (game) writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'host', title: 'Host', version: '0.1.0', entry: 'index.html', ...game }))
+  if (game) writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'host', title: 'Host', version: '0.1.0', entry: 'index.html', tags: ['arcade'], ...game }))
   writeFileSync(join(dir, game ? 'dist' : '.', 'index.html'), `<!doctype html>\n<html><head><meta charset="utf-8"><title>h</title></head><body>${html}<script src="main.js"></script></body></html>`)
   writeFileSync(join(dir, game ? 'dist' : '.', 'main.js'), js)
   return dir

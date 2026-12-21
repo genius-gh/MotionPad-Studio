@@ -1,26 +1,39 @@
 class_name MarkerView
 extends Node2D
-## The tag floating over a kart: the player's colour and shape on a white plate, and the place
-## the kart holds. Readable from the sofa even when the karts bunch up.
+## The tag floating over a kart: the player's colour and shape on a white plate, and, in the race,
+## the place the kart holds. Readable from the sofa even when the karts bunch up. Only its position
+## changes from frame to frame; the picture is drawn again when what it shows changes.
+
+const GOLD: Array[Color] = [Color("ffcc2e"), Color("d6dde6"), Color("e39a5a"), Color("9fc4e8")]
 
 var seat := 0
-var rank := -1
-var dim := false
-var below := false
-var font: Font
+var art: Art
+var _rank := -1
+var _dim := false
+var _below := false
+
+
+## rank -1 shows no place badge.
+func show_state(rank: int, dim: bool, below: bool) -> void:
+	if rank == _rank and dim == _dim and below == _below:
+		return
+	_rank = rank
+	_dim = dim
+	_below = below
+	queue_redraw()
 
 
 func _draw() -> void:
-	var fade := 0.5 if dim else 1.0
-	var tint := Color(1, 1, 1, fade)
-	var pointer := -1.0 if below else 1.0
-	draw_colored_polygon(PackedVector2Array([Vector2(-11, 26.0 * pointer), Vector2(11, 26.0 * pointer), Vector2(0, 42.0 * pointer)]), Look.INK * tint)
-	draw_circle(Vector2.ZERO, 35.0, Look.INK * tint)
-	draw_circle(Vector2.ZERO, 31.0, Look.PAPER * tint)
-	Look.draw_shape(self, seat, Vector2.ZERO, 21.0, Look.COLORS[seat] * tint, Look.DARK[seat] * tint, 5.0)
-	if rank >= 0 and font != null:
+	if art == null or art.texture == null:
+		return
+	var fade := 0.5 if _dim else 1.0
+	var pointer := -1.0 if _below else 1.0
+	art.sprite(self, "pointer", Vector2(0.0, 26.0 * pointer), Vector2(1.0, pointer), Color(Look.INK, fade))
+	art.disc(self, Vector2.ZERO, 35.0, Color(Look.INK, fade))
+	art.disc(self, Vector2.ZERO, 31.0, Color(Look.PAPER, fade))
+	art.shape(self, seat, Vector2.ZERO, 21.0, Color(Look.COLORS[seat], fade), Color(Look.DARK[seat], fade), 5.0)
+	if _rank >= 0:
 		var badge := Vector2(30.0, -30.0)
-		var gold: Array[Color] = [Color("ffcc2e"), Color("d6dde6"), Color("e39a5a"), Color("9fc4e8")]
-		draw_circle(badge, 20.0, Look.INK * tint)
-		draw_circle(badge, 16.5, gold[mini(rank, 3)] * tint)
-		Look.text(self, font, str(rank + 1), badge, 24, Look.INK * tint)
+		art.disc(self, badge, 20.0, Color(Look.INK, fade))
+		art.disc(self, badge, 16.5, Color(GOLD[mini(_rank, 3)], fade))
+		art.sprite(self, "digit_%d" % (mini(_rank, 3) + 1), badge, 1.0, Color(Look.INK, fade))

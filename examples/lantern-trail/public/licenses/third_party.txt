@@ -2,8 +2,9 @@ Lantern Trail: third-party notices
 
 The pictures, sounds and code of this game are made for it and carry the repository licence
 (Apache License 2.0). The only third-party material is the glyph shapes baked into
-assets/font.png, which come from Noto Sans CJK (Traditional Chinese, Bold) under the SIL Open
-Font License 1.1, reproduced below.
+assets/font-zh-hant.webp, font-zh-hans.webp, font-en.webp and font-ja.webp and the title
+lettering of cover.webp, which come from Noto Sans CJK (Traditional Chinese, Simplified Chinese
+and Japanese, Bold) under the SIL Open Font License 1.1, reproduced below.
 
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 

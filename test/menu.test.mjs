@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createMenu, resolveRoles, TIMINGS } from '../kits/webgl/starter-3d/src/menu.js'
 import { runCase } from './menu-vectors.mjs'
+import { loadRuntime } from './runtime-harness.mjs'
 
 const CROSS = [['front', 'left', 'right', 'back'], ['front', 'left', 'right', 'back']]
 const TRIO = [['top', 'mid', 'low'], ['top', 'mid', 'low'], ['front', 'back']] // 3, 3 and 2 cells
@@ -385,6 +386,48 @@ test('tileGlyph draws a seat as it lies, the home spot faded, and gives up on na
   assert.deepEqual(tileGlyph(['step'], 'step'), { cols: 1, rows: 1, home: null, tiles: [{ x: 0, y: 0, lit: true }] })
   assert.equal(tileGlyph(['top', 'mid', 'low'], 'top'), null)
   assert.equal(tileGlyph(['left', 'right'], 'front'), null)
+})
+
+const glyphs = JSON.parse(readFileSync(new URL('../kits/godot/starter/project/test/glyph_vectors.json', import.meta.url), 'utf8'))
+for (const c of glyphs.cases) {
+  test(`shared glyph vector: ${c.name}`, async () => {
+    const { setupSeat, tileGlyph } = await import('../kits/webgl/starter-3d/src/menu.js')
+    const seat = setupSeat(glyphs.padSetup, c.layout, c.group, c.cells)
+    assert.equal(seat !== null, c.placed)
+    assert.deepEqual(tileGlyph(Object.keys(c.cells), c.key, seat), c.expect)
+  })
+}
+
+// A setupSeats result as the vectors write it: numbers to 4 decimals, null for no seat.
+const r4 = (v) => Math.round(v * 10000) / 10000 + 0
+const shownSeat = (s) => s && { turn: s.turn, home: s.home.map(r4), spots: Object.fromEntries(Object.entries(s.spots).map(([k, p]) => [k, p.map(r4)])) }
+
+for (const c of glyphs.seats) {
+  test(`shared seat vector: ${c.name}`, async () => {
+    const { setupSeats } = await import('../kits/webgl/starter-3d/src/menu.js')
+    assert.deepEqual(setupSeats(glyphs.padSetup, c.layout, c.players, c.table).map(shownSeat), c.expect)
+  })
+}
+
+test('setupSeats takes MotionPad.players as the runtime builds it, with the layout\'s table', async () => {
+  const { setupSeats } = await import('../kits/webgl/starter-3d/src/menu.js')
+  const c = glyphs.seats[0]
+  const rt = loadRuntime({ mode: 'host', boot: { layout: { id: c.layout, groups: c.table.map((cells) => ({ cells })) }, seats: [1] } })
+  assert.deepEqual(JSON.parse(JSON.stringify(rt.MotionPad.players)), c.players, 'the vector\'s players are the runtime\'s')
+  assert.deepEqual(setupSeats(glyphs.padSetup, rt.MotionPad.layout, rt.MotionPad.players, c.table).map(shownSeat), c.expect)
+})
+
+test('with setupSeats the hint bar draws the captain\'s seat as pad-setup.json lays it out; without, as before', async () => {
+  const { createMenu, setupSeats } = await import('../kits/webgl/starter-3d/src/menu.js')
+  const table = glyphs.seats[1].table
+  const names = Object.keys(table[0])
+  const laid = createMenu({ seats: [names], options: ['a', 'b'], setup: setupSeats(glyphs.padSetup, 'diag2', [{ player: 0, group: 0, cells: Object.values(table[0]) }], table) })
+  const glyph = laid.hintItems.find((i) => i.glyph)?.glyph
+  assert.equal(glyph.turn, 45)
+  assert.equal(glyph.tiles.filter((t) => t.lit).length, 1)
+  assert.deepEqual(setupSeats(glyphs.padSetup, 'diag2', [{ player: 1, group: 0, cells: Object.values(table[0]) }], table).map((s) => s && s.home), [null, [1, 1]])
+  const plain = createMenu({ seats: [names], options: ['a', 'b'] })
+  assert.ok(plain.hintItems.every((i) => i.glyph === null), 'a custom layout without the file is words only')
 })
 
 // The same pairs as the GDScript test of pick_lang.

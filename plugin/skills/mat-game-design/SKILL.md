@@ -57,7 +57,7 @@ One mat can be shared by one to eight players. A layout splits the eight sensing
 
 **Two tiles per player means `pairs4`.** A game whose controls are two tiles per player declares `pairs4` (1 to 4 players: one player uses one pair, and `pad.players.min` may be 1), not `full` or `cross2`. The two tiles are always one of the adjacent pairs `pairs4` defines: 1 and 2, 3 and 6, 9 and 8, 7 and 4 (preview keys Q W, E D, C X, Z A). Never build a two-tile scheme from cells that are not next to each other, such as 4 and 6 or 7 and 3.
 
-Declare the layouts the game supports in `game.json` under `pad` (with `players.min`, `players.max`, and `checkin`). Details, which physical cells each player gets, and the custom-group rules are in `references/layouts.md`. Design the mechanics around position names (`key`), not physical cells, so one game can run on several layouts. Choose the layout before the mechanics.
+Declare the layouts the game supports in `game.json` under `pad` (with `players.min`, `players.max`, and `checkin`). Details, which physical cells each player gets, the custom-group rules and how players are taught to lay a custom layout out (`pad-setup.json`) are in `references/layouts.md`; cutting that set-up into steps is in `references/setup-steps.md`. Design the mechanics around position names (`key`), not physical cells, so one game can run on several layouts. Choose the layout before the mechanics.
 
 Check-in (who sits where) is done by the player app before the game starts unless the game sets `checkin` to `game`. `preview` prints one address per declared layout (`?layout=<id>&players=<n>`); test every one.
 
@@ -74,7 +74,7 @@ Gameplay needs the mat; menus can always also be touched. With more than one pla
 
 The screen must show which tile to step so that a player sees it at a glance, without decoding text or a cell number. Never put a bare cell number in text a player reads ("step on 4", "cell 7 = OK"): players do not know the numbers, and after a layout splits the mat the numbers no longer match where the tiles lie. Cell numbers stay in code and docs (`cell` in events, layout tables). How to show the tile is your call; some ways that work:
 
-- A small picture of the player's own tiles as they lie (a four-tile plus for `cross2`, a left and right pair for `pairs4`, the 3x3 with the faded home spot for `full`) with the one to step lit in the player's colour, then the action word. The kits' menu hint bar does this (`tileGlyph` in `menu.js`, `tile_glyph` in `menu.gd`).
+- A small picture of the player's own tiles as they lie (a four-tile plus for `cross2`, a left and right pair for `pairs4`, the 3x3 with the faded home spot for `full`) with the one to step lit in the player's colour, then the action word. The kits' menu hint bar does this (`tileGlyph` in `menu.js`, `tile_glyph` in `menu.gd`): for the presets on its own, and for a custom layout once the game reads its `pad-setup.json` and hands the module the seats it lays out, turned tiles included (`references/menus.md`, "Tile pictures of a custom layout").
 - An arrow by direction: 1 ↖, 2 ↑, 3 ↗, 4 ←, 6 →, 7 ↙, 8 ↓, 9 ↘ (cell 5 is home and is never asked for); after a split, `front` ↑, `left` ←, `right` →, `back` ↓. Check that the font you ship has the arrows.
 - Lighting the tile in the game's own board, when the game already draws the mat.
 - A position word (left, front), shown with one of the above or on its own in a text-only fallback such as a screen-reader label.
@@ -115,12 +115,13 @@ Read `MotionPad.source` and show the hint that matches how the game is being pla
 
 ## Concept template
 
-Fill `references/concept-template.md` and save the filled copy in the game project root as `CONCEPT.md` (`DESIGN-CHOICES.md` and `export-game` refer to that file). When to fill it follows `motionpad-game`: before building on the full path, right after the first playable prototype on the short path; either way before the game is called ready. If a field is empty, ask the person or write your assumption and mark it as an assumption. For the tags field, suggest ids from the chosen genre and mechanics (`references/genres.md`, "Tags from the genre and the mechanics"), within the limits `mpstudio tags` prints, and copy them into `tags` in `game.json`.
+Fill `references/concept-template.md` and save the filled copy in the game project root as `CONCEPT.md` (`DESIGN-CHOICES.md` and `export-game` refer to that file). When to fill it follows `motionpad-game`: before building on the full path, right after the first playable prototype on the short path; either way before the game is called ready. If a field is empty, ask the person or write your assumption and mark it as an assumption. For the tags field, suggest ids in this order: first the Genre (at least one) and the Play mode, then Mechanics, Theme & look and Occasion & mood (`references/genres.md`, "Tags from the genre and the mechanics", gives the ids for the genres and mechanics of this skill), within the limits `mpstudio tags` prints, and copy them into `tags` in `game.json`.
 
 ## Related
 
 - `references/menus.md`: menus, the captain, "everyone ready" pages.
 - `references/genres.md`: genres and mechanics for floor-mat games, from "a game like X" to a layout, controls and techniques.
+- `references/setup-steps.md`: the steps of a custom layout's `pad-setup.json`, and joining each group into one piece.
 - `technique-picker`: which techniques to add, based on the concept.
 - `webgl-game`, `godot-game`: building it.
 

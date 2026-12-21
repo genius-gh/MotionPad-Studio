@@ -2,7 +2,7 @@ extends RefCounted
 ## The fairness proof, by simulation: for every board size, one and two players, many seeds and
 ## several kinds of player (standing still, wandering, a human-speed dodger), the rule "every slab
 ## that is not lava is safe or has a safe slab next to it" holds at every change of the board,
-## every warning is long enough for a step plus a child's reaction, and a dodger that sees only
+## every warning is long enough for a step plus a reaction, and a dodger that sees only
 ## what a person sees (cracking slabs) and reacts at human speed is never burned. A player who
 ## stands still must burn, or the test would prove nothing.
 ## Run through res://dev/run_tests.gd.

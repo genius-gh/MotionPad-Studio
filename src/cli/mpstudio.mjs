@@ -22,14 +22,14 @@ import { refuseInCI } from '../handoff/server.js'
 import { askNewPassphrase, readSecret } from './secret.mjs'
 import { fingerprint, rawPublicKey } from '../core/keys.js'
 import { CREATED_NON_DEFAULT, isDefaultKeyFolder } from '../core/key-folder.js'
-import { VERSION, PROJECT_FILE, readProjectConfig } from '../core/package.js'
-import { projectStatus } from '../core/project-check.js'
+import { VERSION, PAD_SETUP_NAME, PROJECT_FILE, readProjectConfig } from '../core/package.js'
+import { minPlayFindings, projectStatus } from '../core/project-check.js'
 import { readShots } from '../core/shots.js'
 import { limitsLine, resolveLimits } from '../core/spec.js'
 import { buildAndCheck, buildAndPlaytest, installKitLibraries, startPreview } from '../core/workflow.js'
 import { readPackage } from '../core/zip-read.js'
 import { checkerInfo } from '../core/check.js'
-import { errorResult, explainError, findingLines, machineResult, makeFinding, relativeInProject, SCHEMA_VERSION, StudioError } from '../core/findings.js'
+import { errorResult, explainError, findingLines, machineResult, makeFinding, packageRejectedFinding, rejectedNext, relativeInProject, SCHEMA_VERSION, StudioError } from '../core/findings.js'
 import { doctorLines, NPM_PACKAGE, runDoctor } from '../core/doctor.js'
 import { historyLines, historyReport } from '../core/history.js'
 import { listingLines, listingReport } from '../core/listing.js'
@@ -55,12 +55,12 @@ usage:
   mpstudio review <file> [--json]                                      (reads a review report file inside the current folder; read-only, offline)
   mpstudio perf-report <file> [--json]                                 (reads a performance report a compatible app wrote on a phone, inside the current folder; read-only, offline)
   mpstudio doctor [projectDir] [--skills-version <v>] [--json]         (what this computer has and lacks, and which of tools, skills and project is behind; read-only, offline)
-  mpstudio tags [projectDir] [--json]                                   (the fixed tag list and the tags this project has)
+  mpstudio tags [projectDir] [--group <id>] [--json]                    (the fixed tag list by group, or one group: kind, mode, move, mechanic, theme, mood; and the tags this project has)
   mpstudio listing [projectDir] [--json]                                (makes listing.json once, never overwrites it; then reports its problems)
   mpstudio history [projectDir] [--json]                                (exports recorded on this computer; kept outside the project)
   mpstudio dashboard [projectDir] [--key-dir <dir>] [--no-open]         (a read-only page for your project and tutorials, on this computer only; opens in the browser)
   mpstudio clean <projectDir> [--saves]                                (removes dist/, .mpstudio/ and Godot caches; with --saves only what the game saved in the preview, kept on this computer outside the project)
-  mpstudio upgrade <projectDir> [--apply] [--json]                     (compares the project's kit files with this Studio's kit; writes only with --apply)
+  mpstudio upgrade <projectDir> [--apply] [--json]                     (compares the project's kit files with this Studio's kit and rewrites tag list version 2 tags in game.json; writes only with --apply)
   mpstudio export <projectDir> [-o <file.mpsg>] [--overwrite] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
   mpstudio export <projectDir> <projectDir>... [--out-dir <dir>] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
     several games (or one with --out-dir) signed with one opening of the key: every game is checked first, one summary
@@ -107,6 +107,7 @@ const OPTIONS = {
   'no-install': { type: 'boolean' },
   'session-audio': { type: 'boolean' },
   apply: { type: 'boolean' },
+  group: { type: 'string' },
   mcp: { type: 'boolean' },
   'dry-run': { type: 'boolean' },
   remove: { type: 'boolean' },
@@ -197,7 +198,7 @@ async function cmdCreate(dir, values) {
   const then = process.platform === 'win32' ? ', then ' : ' && '
   say(`next: cd ${dir}${then}${cmd} preview .   (or: ${cmd} build .${then}${cmd} check .)`)
   say('agents: the rules block in AGENTS.md (and CLAUDE.md, which imports it) tells yours to start with `mpstudio skill motionpad-game`')
-  if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${NPM_PACKAGE}\`, or put \`npx -y -p ${NPM_PACKAGE}\` before each command`)
+  if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${NPM_PACKAGE}\` (\`npx -y -p ${NPM_PACKAGE}\` runs a single command once)`)
   return 0
 }
 
@@ -414,7 +415,7 @@ const result = (command, data) => ({ schemaVersion: 1, ok: true, command, ...dat
 
 async function cmdTags(dir, values) {
   const config = await readProjectConfig(dir).catch(() => null)
-  const report = tagReport(config?.tags)
+  const report = tagReport(config?.tags, { group: values.group })
   if (values.json) emit(result('tags', report))
   else for (const line of tagLines(report)) say(line)
   return 0
@@ -555,20 +556,26 @@ async function cmdExportMany(dirs, values) {
   return r.ok ? 0 : exitFor(r.reason)
 }
 
+/** What verify and pair print for a package the reader refused: readPackage's { code, detail }. */
+const rejectedLines = (r) => [`REJECTED ${r.code}: ${r.detail}`, `next: ${rejectedNext(r.code)}`]
+
 async function cmdVerify(file, values) {
   const limits = await readLimits(values)
   const r = readPackage(await readFile(file), { limits })
+  const notes = r.ok ? minPlayFindings(r.manifest.minPlay, r.manifest.padSetup !== undefined ? `it carries ${PAD_SETUP_NAME}` : undefined) : []
   if (values.json) {
-    const findings = r.ok ? [] : [makeFinding('E_PACKAGE_REJECTED', `REJECTED ${r.code}: ${r.detail}`)]
-    emit(machineResult('verify', { findings, checker: checkerInfo(limits), extra: r.ok ? { package: { id: r.manifest.id, version: r.manifest.version, fingerprint: r.fingerprint, originKey: r.originKey } } : { reason: r.code } }))
+    const findings = r.ok ? notes : [packageRejectedFinding(r)]
+    const minPlay = r.ok && r.manifest.minPlay !== undefined ? { minPlay: r.manifest.minPlay } : {}
+    emit(machineResult('verify', { findings, checker: checkerInfo(limits), extra: r.ok ? { package: { id: r.manifest.id, version: r.manifest.version, fingerprint: r.fingerprint, originKey: r.originKey, ...minPlay } } : { reason: r.code } }))
     return r.ok ? 0 : 1
   }
   if (limits !== undefined) say(limitsLine(resolveLimits(limits).tightened))
   if (!r.ok) {
-    say(`REJECTED ${r.code}: ${r.detail}`)
+    for (const line of rejectedLines(r)) say(line)
     return 1
   }
   say(`OK ${r.manifest.id} ${r.manifest.version} fingerprint ${r.fingerprint} origin ${r.originKey}`)
+  for (const f of notes) say(`${f.severity}: ${f.message}`)
   return 0
 }
 
@@ -577,7 +584,7 @@ async function cmdPair(file, values) {
   const bytes = await readFile(file)
   const r = readPackage(bytes)
   if (!r.ok) {
-    say(`REJECTED ${r.code}: ${r.detail}`)
+    for (const line of rejectedLines(r)) say(line)
     return 1
   }
   const { chooseAddress, startPairing, PAIR_TTL_MS } = await import('../core/pair.js')

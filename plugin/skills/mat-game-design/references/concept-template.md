@@ -18,7 +18,7 @@ Viewing: TV or tablet, distance in metres, indoor lighting:
 Rest points: where in a round does a player get to breathe:
 Sound: music yes/no, key sound effects, anything players must hear to play (nothing may be sound-only):
 Genre and mechanics (from references/genres.md, or none):
-Tags (ids from `mpstudio tags`, suggested from the genre and mechanics above; at most 6 in all: 1 from Genre, 3 from Mechanic, 2 each from Play style, Movement and Occasion, and at least one from Play style):
+Tags (ids from `mpstudio tags`, suggested from the genre and mechanics above; first the Genre, at least one, and the Play mode, then Mechanics, Theme & look and Occasion & mood; at most 8 in all, 3 from Mechanics and 2 from each other group):
 Languages: the text is written in (game.json `languages`; English recommended, one language is fine):
 Stack: webgl-2d / webgl-three / godot:
 Out of scope this version:

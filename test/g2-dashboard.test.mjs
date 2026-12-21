@@ -49,7 +49,7 @@ test('one report read gives both views the same counts; an ok that is not a bool
   const dir = await sample()
   const state = join(dir, '.mpstudio', 'check')
   mkdirSync(state, { recursive: true })
-  writeFileSync(join(state, 'report.json'), JSON.stringify({ ok: true, errors: [], warnings: [], findings: [{ code: 'E_CONSOLE_ERROR', severity: 'error', message: 'm' }, { code: 'W_TAGS_MISSING', message: 'w' }] }))
+  writeFileSync(join(state, 'report.json'), JSON.stringify({ ok: true, errors: [], warnings: [], findings: [{ code: 'E_CONSOLE_ERROR', severity: 'error', message: 'm' }, { code: 'W_LANG_UNDECLARED', message: 'w' }] }))
   let s = await snap(dir)
   assert.deepEqual([s.project.lastCheck.errors, s.project.lastCheck.warnings, s.project.lastCheck.ok], [1, 1, false], 'counts come from the validated findings, not the report\'s own totals')
   assert.deepEqual(s.check.counts, { errors: 1, warnings: 1 })

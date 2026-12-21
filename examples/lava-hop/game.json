@@ -1,13 +1,17 @@
 {
   "id": "lava-hop",
   "title": "熔岩跳格",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "tags": [
-    "reflex",
-    "dodge"
+    "arcade",
+    "dodge",
+    "reflex"
   ],
   "languages": [
-    "zh-Hant"
+    "zh-Hant",
+    "zh-Hans",
+    "en",
+    "ja"
   ],
   "entry": "index.html",
   "cover": "cover.webp",
@@ -41,7 +45,8 @@
       "res://dev/bake_fonts.gd"
     ],
     "tests": [
-      "res://dev/run_tests.gd"
+      "res://dev/run_tests.gd",
+      "res://dev/test_language.gd"
     ],
     "static": "public",
     "engineLicenses": "licenses/godot-engine.txt"

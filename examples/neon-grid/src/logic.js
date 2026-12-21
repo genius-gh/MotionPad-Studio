@@ -36,10 +36,11 @@ export function isPairCells(a, b) {
 // counts 3, 2, 1, GO on every second beat; play is the three sections that follow.
 export const BEATS_PER_BAR = 4
 export const COUNT_IN = { bpm: 100, bars: 2 }
+// `id` names the section in src/strings.js.
 export const SECTIONS = Object.freeze([
-  { name: '暖身', bpm: 100, bars: 8 },
-  { name: '加速', bpm: 120, bars: 10 },
-  { name: '全速', bpm: 140, bars: 12 },
+  { id: 'warmup', bpm: 100, bars: 8 },
+  { id: 'faster', bpm: 120, bars: 10 },
+  { id: 'full', bpm: 140, bars: 12 },
 ])
 export const OUTRO_BARS = 1
 
@@ -54,7 +55,7 @@ export function tempoMap() {
   const sections = SECTIONS.map((s, index) => {
     const start = t
     t += s.bars * BEATS_PER_BAR * beatSeconds(s.bpm)
-    return { index, name: s.name, bpm: s.bpm, bars: s.bars, start, end: t }
+    return { index, id: s.id, bpm: s.bpm, bars: s.bars, start, end: t }
   })
   const last = SECTIONS.at(-1)
   const outro = { start: t, bpm: last.bpm, bars: OUTRO_BARS }
@@ -296,16 +297,18 @@ export function nextRank(counts, total) {
   return null
 }
 
-/** The two lines under the rank on the results screen: where to go next and one tip. */
+/**
+ * What the results screen says under the rank: { next, tip }. `next` is nextRank (null at S: the
+ * top-rank line); `tip` is one of 'early', 'late', 'home', 'beat' or null, worded in src/strings.js.
+ */
 export function coachLines(counts, total) {
   const next = nextRank(counts, total)
-  const head = next ? `再 ${next.perfects} 個 PERFECT 就升 ${next.rank}` : '最高等級！換下一位來挑戰'
-  let tip = ''
-  if (counts.early + counts.late >= 4 && counts.early >= 2 * counts.late) tip = '步子偏早：等光圈收到最小再踩'
-  else if (counts.early + counts.late >= 4 && counts.late >= 2 * counts.early) tip = '步子偏晚：光圈快收完就出腳'
-  else if (counts.miss > total * 0.2) tip = '踩完回中間原位，下一拍更好接'
-  else if (next) tip = '跟著鼓點踩，光圈收到最小就是拍點'
-  return [head, tip]
+  let tip = null
+  if (counts.early + counts.late >= 4 && counts.early >= 2 * counts.late) tip = 'early'
+  else if (counts.early + counts.late >= 4 && counts.late >= 2 * counts.early) tip = 'late'
+  else if (counts.miss > total * 0.2) tip = 'home'
+  else if (next) tip = 'beat'
+  return { next, tip }
 }
 
 /**

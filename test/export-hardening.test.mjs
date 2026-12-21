@@ -10,6 +10,7 @@ import { exportGame, keyChangeWarning, rememberSigner, writePackage } from '../s
 import { readHistory, recordExport } from '../src/core/history.js'
 import { fingerprintText, plain, wrapped } from '../src/core/terminal.js'
 import { chrome, run } from './helpers.mjs'
+import { addGenreTag } from './kit-helpers.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
@@ -20,6 +21,7 @@ const HOSTILE = 'a\nb\u001b[31mred\u001b]0;title\u0007‮evil⁦x⁩\r\u0085\u{e
 async function newGame() {
   const dir = join(temp('game'), 'my-game')
   await createProject({ dir, title: 'My Game', install: false })
+  addGenreTag(dir)
   return dir
 }
 

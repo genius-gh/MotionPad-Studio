@@ -30,7 +30,7 @@ const buffer = await (await fetch(MotionPad.assets.url('assets/stage.m4a'))).arr
 
 ## Cover
 
-`game.json` `cover` names an image in the output (for example `cover.webp`) used by listings. Take it from a real screenshot of the title screen.
+`game.json` `cover` names an image in the output (for example `cover.webp`) used by listings. It need not be a screenshot: suggestions for size, layout and 2 or 3 directions to offer the person are in the `export-game` skill, `references/cover.md`.
 
 ## Licences
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { EFFECTS, MUSIC_FILE, SOUND_FILES } from '../src/audio.js'
 import { BAR_SEC, LOOP_BARS, MUSIC_FILE_SEC, MUSIC_LOOP } from '../src/music-timing.js'
 import { LAYOUT_SEATS, PLAYER_STYLE, POSITION_CELLS } from '../src/pad-map.js'
-import { STRINGS, fontCharacters, pickLanguage } from '../src/strings.js'
+import { FONTS, HTML_LANG, STRINGS, fontCharacters, fontOf, pickLanguage } from '../src/strings.js'
 import { menuCharacters } from '../src/menu.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -48,22 +48,51 @@ test('four player styles: red circle, yellow square, green triangle, purple diam
   assert.deepEqual(PLAYER_STYLE.map(p => [p.name, p.shape]), [['red', 'circle'], ['yellow', 'square'], ['green', 'triangle'], ['purple', 'diamond']])
 })
 
-test('both languages have the same keys, and the browser language picks one', () => {
-  assert.deepEqual(Object.keys(STRINGS['zh-TW']).sort(), Object.keys(STRINGS.en).sort())
+test('the four languages have the same keys, and a language tag picks one as the menu module does', () => {
+  for (const lang of ['zh-TW', 'zh-Hans', 'ja']) assert.deepEqual(Object.keys(STRINGS[lang]).sort(), Object.keys(STRINGS.en).sort(), lang)
   assert.equal(pickLanguage('zh-TW'), 'zh-TW')
+  assert.equal(pickLanguage('zh-Hant'), 'zh-TW')
   assert.equal(pickLanguage('zh-Hant-HK'), 'zh-TW')
+  assert.equal(pickLanguage('zh-Hans'), 'zh-Hans')
+  assert.equal(pickLanguage('zh-CN'), 'zh-Hans')
+  assert.equal(pickLanguage('ja-JP'), 'ja')
   assert.equal(pickLanguage('en-US'), 'en')
-  assert.equal(pickLanguage('ja'), 'en')
+  assert.equal(pickLanguage('fr'), 'en')
   assert.equal(pickLanguage(undefined), 'en')
 })
 
-test('every character the game can show is in the bundled font subset', () => {
-  const have = new Set(readFileSync(join(ROOT, 'tools', 'ui-font-chars.txt'), 'utf8'))
-  const missing = [...fontCharacters()].filter(ch => !have.has(ch))
-  assert.deepEqual(missing, [], 'run tools/subset-font.py again')
-  const menuMissing = [...menuCharacters(game.languages)].filter(ch => ch > ' ' && !have.has(ch))
-  assert.deepEqual(menuMissing, [], 'the menu words of the declared languages are in the font')
-  assert.ok(statSync(join(ROOT, 'public', 'fonts', 'ui.woff2')).size > 10000)
+test('game.json declares exactly the languages the game has tables for', () => {
+  assert.deepEqual([...game.languages].sort(), Object.keys(STRINGS).map((k) => HTML_LANG[k]).sort())
+  for (const tag of game.languages) assert.ok(STRINGS[pickLanguage(tag)], tag)
+})
+
+// The signs the Simplified Chinese and Japanese source fonts do not have, drawn by the Traditional
+// Chinese subset that comes next in their font lists. Anything else missing from a subset is a
+// subset that has to be cut again.
+const TC_DRAWS = { tc: '', sc: '×←↑↓↖↗↘↙★✓漩', jp: '×←↑↓↖↗↘↙★✓' }
+
+test('every character the game can show is in its language\'s font subset, except the listed signs the Traditional Chinese one draws', () => {
+  const has = Object.fromEntries(Object.keys(FONTS).map((id) => [id, new Set(readFileSync(join(ROOT, FONTS[id].chars), 'utf8'))]))
+  const unexpected = (id, text) => [...new Set(text)].filter((ch) => ch > ' ' && !has[id].has(ch) && !(TC_DRAWS[id].includes(ch) && has.tc.has(ch)))
+  for (const id of Object.keys(FONTS)) {
+    assert.deepEqual(unexpected(id, fontCharacters(id)), [], `run tools/subset-font.py ${id} again`)
+    assert.ok(statSync(join(ROOT, 'public', FONTS[id].file)).size > 10000, FONTS[id].file)
+  }
+  for (const tag of game.languages) {
+    const lang = pickLanguage(tag)
+    const id = Object.keys(FONTS).find((key) => FONTS[key] === fontOf(lang))
+    const text = [...menuCharacters([tag]), ...Object.values(STRINGS[lang])].join('')
+    assert.deepEqual(unexpected(id, text), [], `${tag}: every word of the game and the menu is in its own font`)
+  }
+})
+
+test('public/style.css declares each font subset and gives each language its own font list', () => {
+  const css = readFileSync(join(ROOT, 'public', 'style.css'), 'utf8')
+  for (const font of Object.values(FONTS)) assert.ok(css.includes(`font-family: "${font.family}";\n  src: url("${font.file}")`), font.family)
+  for (const lang of ['zh-Hans', 'ja']) {
+    const list = new RegExp(`html\\[lang="${HTML_LANG[lang]}"\\] \\{ --font: "${fontOf(lang).family}", "WaterUI",`)
+    assert.ok(list.test(css), `${lang}: its subset first, the Traditional Chinese one next`)
+  }
 })
 
 test('every sound the game plays is a file in the package, effects are short, the music is the loop', () => {
@@ -77,7 +106,7 @@ test('every sound the game plays is a file in the package, effects are short, th
   assert.ok(existsSync(join(ROOT, 'public', MUSIC_FILE)))
   assert.equal(EFFECTS.length, new Set(EFFECTS).size)
   const declared = Object.values(game.assets.groups).flat().sort()
-  assert.deepEqual(declared, [...SOUND_FILES, MUSIC_FILE, 'fonts/ui.woff2'].sort())
+  assert.deepEqual(declared, [...SOUND_FILES, MUSIC_FILE, ...Object.values(FONTS).map((f) => f.file)].sort())
   assert.equal(MUSIC_LOOP.end - MUSIC_LOOP.start, BAR_SEC * LOOP_BARS)
   assert.equal(MUSIC_FILE_SEC, BAR_SEC * (LOOP_BARS + 2))
 })

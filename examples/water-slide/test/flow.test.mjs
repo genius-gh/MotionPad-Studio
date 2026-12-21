@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { COURSES } from '../src/courses.js'
 import { createAutopilot, menuMove, rng } from '../src/autopilot.js'
 import { COURSE_IDS } from '../src/flow.js'
+import { introKeys } from '../src/hud.js'
 import { POSITION_CELLS } from '../src/pad-map.js'
 import { TUNING } from '../src/rules.js'
 import { createSession } from './session.mjs'
@@ -283,6 +284,31 @@ test('holding the back tile for two seconds on the title leaves; a quick tap doe
   assert.ok(!tap.some(e => e.type === 'leave'))
   s.step(0, 'back', { hold: 2200 })
   assert.ok(s.routes.includes('exit'))
+})
+
+test('the intro lines: the ready page asks everyone to step, a later short intro states the goal, the countdown has only its number', () => {
+  const s = toReady('cross2', { count: 2 })
+  assert.deepEqual(introKeys(s.st, s.flow.menu.ticks), { head: 'introHelp', sub: 'introWait' })
+  s.anyStep(0); s.adv(200); s.anyStep(1)
+  assert.equal(s.st.mode, 'countdown')
+  assert.equal(introKeys(s.st, s.flow.menu.ticks), null)
+  s.adv(8000)
+  s.st.mode = 'results'
+  s.st.modeT = 5
+  s.adv(20)
+  s.flow.pointer('again')
+  assert.equal(s.st.introShort, true)
+  assert.deepEqual(introKeys(s.st, s.flow.menu.ticks), { head: 'introHelp', sub: 'goal' }, 'nobody has to step: it starts by itself')
+})
+
+test('a language that changes while the game runs reaches the hint bar, every entry with its tile picture', () => {
+  const s = titleReady(createSession('pairs4', { count: 2, lang: 'en' }))
+  s.anyStep(0)
+  assert.ok(s.flow.menu.hintItems.some((i) => i.word === 'OK'))
+  s.flow.setLang('ja')
+  const items = s.flow.menu.hintItems
+  assert.deepEqual(items.map((i) => i.word), ['前の項目', '次の項目', '決定'])
+  assert.ok(items.every((i) => i.glyph && i.glyph.tiles.some((t) => t.lit)), 'each entry lights the tiles to step')
 })
 
 test('Traditional Chinese hint text', () => {

@@ -1,0 +1,86 @@
+/* The set-up player (setup-player.js), shared by the preview's set-up page and the dashboard.
+   The mat keeps the product's colours in light and dark; the ag-* values are the website's. */
+
+.ag-tile--y .ag-mat,
+.ag-tile--blank .ag-mat { fill: #f2d31b; }
+.ag-tile--k .ag-mat { fill: #262624; }
+.mp-setup .ag-mat { stroke: rgba(23, 25, 30, 0.38); stroke-width: 1.5; stroke-linejoin: round; }
+@media (prefers-color-scheme: dark) {
+  .mp-setup .ag-tile--k .ag-mat { stroke: #4a4a45; }
+}
+.ag-ring { fill: #17191e; }
+.ag-core { fill: #f6d73d; }
+.ag-arrow { fill: #626976; stroke: #25272d; stroke-width: 1.5; stroke-linejoin: round; }
+.ag-port { fill: #d5b85a; }
+.ag-num { font-size: 15px; font-weight: 800; fill: #1b1b19; }
+.ag-tile--k .ag-num { fill: #f4f4ef; }
+
+/* Each group's outline and feet in its player's colour, as the kits' seat markers. */
+.mp-outline { fill: none; stroke-width: 11; stroke-linejoin: round; }
+.mp-outline.mp-seat-0 { stroke: #d32f36; }
+.mp-outline.mp-seat-1 { stroke: #f2b300; }
+.mp-outline.mp-seat-2 { stroke: #2fa37a; }
+.mp-outline.mp-seat-3 { stroke: #6a4fd6; }
+.mp-feet path { stroke: #17181c; stroke-width: 3; stroke-linejoin: round; }
+.mp-feet.mp-seat-0 path { fill: #d32f36; }
+.mp-feet.mp-seat-1 path { fill: #f2b300; }
+.mp-feet.mp-seat-2 path { fill: #2fa37a; }
+.mp-feet.mp-seat-3 path { fill: #6a4fd6; }
+
+.mp-device-body { fill: #1f2229; stroke: #000; stroke-width: 1.5; }
+.mp-device-screen { fill: #3b6bf0; }
+.mp-device-dot { fill: #9aa3b5; }
+.mp-distance { stroke: var(--mp-muted); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 6 7; }
+.mp-distance-label { fill: var(--mp-muted); font: 900 26px system-ui, sans-serif; }
+
+.mp-setup {
+  --mp-floor: #efeadf;
+  --mp-dot: #d6cfbf;
+  --mp-muted: #6b6455;
+  --mp-line: #d9d2c3;
+  --mp-accent: #2457e6;
+  --mp-current: #17181c;
+  --mp-current-ink: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(14rem, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (prefers-color-scheme: dark) {
+  .mp-setup { --mp-floor: #23252b; --mp-dot: #3a3d45; --mp-muted: #a7a196; --mp-line: #3a3d45; --mp-accent: #7b9bff; --mp-current: #ecebe6; --mp-current-ink: #17181c; }
+}
+@media (max-width: 720px) {
+  .mp-setup { grid-template-columns: 1fr; }
+}
+.mp-setup-floor {
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--mp-line);
+  border-radius: 16px;
+  background-color: var(--mp-floor);
+  background-image: radial-gradient(circle, var(--mp-dot) 1.2px, transparent 1.4px);
+  background-size: 18px 18px;
+  overflow: hidden;
+}
+.mp-setup-svg { display: block; width: 100%; height: 100%; }
+.mp-setup-where { margin: 0 0 0.4rem; color: var(--mp-accent); font-weight: 700; }
+.mp-setup-title { margin: 0 0 0.5rem; font-size: 1.5rem; }
+.mp-setup-body { margin: 0 0 1rem; color: var(--mp-muted); line-height: 1.6; white-space: pre-line; }
+.mp-setup-dots { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.mp-setup-dot {
+  width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  border: 2px solid var(--mp-line); background: transparent; color: inherit; font-weight: 700; cursor: pointer;
+}
+.mp-setup-dot[aria-current="true"] { background: var(--mp-current); border-color: var(--mp-current); color: var(--mp-current-ink); }
+.mp-setup-bar { flex: 1; height: 6px; accent-color: var(--mp-accent); }
+.mp-setup-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.mp-setup-toggle { padding: 0.5rem 1.1rem; border-radius: 10px; border: 2px solid var(--mp-line); background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
+.mp-setup-toggle:disabled { opacity: 0.5; cursor: default; }
+
+/* The preview's set-up page (setup.html). */
+.mp-page { margin: 0; padding: 1.5rem clamp(1rem, 4vw, 3rem); font-family: system-ui, sans-serif; color: #1b1b19; background: #f7f4ee; }
+@media (prefers-color-scheme: dark) { .mp-page { color: #ecebe6; background: #16171b; } }
+.mp-page h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+.mp-page .mp-lead, .mp-page .mp-note { margin: 0 0 1.25rem; max-width: 60rem; line-height: 1.5; }
+.mp-page .mp-note { padding: 0.75rem 1rem; border-radius: 10px; background: rgba(214, 120, 0, 0.12); }
+.mp-page .mp-actions { margin: 1.5rem 0 0; }
+.mp-start { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 12px; background: #2457e6; color: #fff; font-weight: 700; text-decoration: none; }

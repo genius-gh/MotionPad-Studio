@@ -11,7 +11,7 @@ export const CLI = fileURLToPath(new URL('../src/cli/mpstudio.mjs', import.meta.
 export function cleanProject({ extraJs = '', extraHtml = '', highAudio = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-cli-'))
   mkdirSync(join(dir, 'dist', 'assets'), { recursive: true })
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'clean', title: 'Clean', version: '0.1.0', entry: 'index.html', assets: { groups: { boot: ['assets/tone.wav'] } } }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'clean', title: 'Clean', version: '0.1.0', entry: 'index.html', tags: ['arcade'], assets: { groups: { boot: ['assets/tone.wav'] } } }))
   writeFileSync(join(dir, 'dist', 'index.html'), `<!doctype html>\n<html><head><meta charset="utf-8"><title>c</title></head><body><script src="main.js"></script>${extraHtml}</body></html>`)
   writeFileSync(join(dir, 'dist', 'main.js'), `let state = 'start', score = 0
 MotionPad.on('down', (e) => { if (state === 'start') state = 'play'; else score += e.cell })

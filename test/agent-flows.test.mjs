@@ -106,6 +106,6 @@ test('the confirmation passes the summary as separate fields', { skip }, async (
   assert.equal(seen.version, '0.1.0')
   assert.equal(seen.output, 'g.mpsg')
   assert.ok(Number.isInteger(seen.files) && Number.isInteger(seen.sizeBytes))
-  assert.deepEqual(seen.tags, [])
+  assert.deepEqual(seen.tags, ['arcade'])
   assert.equal(seen.replacing, false)
 })

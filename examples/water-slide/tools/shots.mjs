@@ -4,7 +4,7 @@
 // reading window.__probe(); no debug hook exists in the game.
 //
 // Usage: node tools/shots.mjs <out-dir> [--layout pairs4] [--players 4] [--course 0] [--skill good]
-//          [--captain 1] [--lang zh-TW|en] [--size 1920x1080] [--scale 1] [--only title,ready,play,bank,results,summary]
+//          [--captain 1] [--lang zh-TW|zh-Hans|en|ja] [--size 1920x1080] [--scale 1] [--only title,ready,play,bank,results,summary]
 // --players 3 on pairs4 seats three of the four pairs. Every shot asserts the screen it expects
 // (title, ready page, a run in play, results, summary) and throws instead of saving a wrong one.
 // Needs the built dist/ (mpstudio build .) and Chrome (MPSTUDIO_BROWSER or a normal install).
@@ -31,7 +31,7 @@ const [width, height] = flag('size', '1920x1080').split('x').map(Number)
 const lang = flag('lang', 'zh-TW')
 const scale = Number(flag('scale', 1))
 const only = new Set(flag('only', 'title,ready,play,bank,results').split(','))
-const tag = `${lang.startsWith('en') ? 'en-' : ''}${layout}-${players}p-c${courseIndex}`
+const tag = `${lang === 'zh-TW' ? '' : `${lang}-`}${layout}-${players}p-c${courseIndex}`
 mkdirSync(out, { recursive: true })
 
 const KEYS = [null, 'KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC']
@@ -166,6 +166,8 @@ try {
     })
     await drive((s) => s.state === 'results', { steer: false })
     await page.waitForTimeout(3200)
+    // The page opens on its first option, the longest label, with the captain's tag beside it.
+    if (first && only.has('results')) await shot('results-again', ON.results)
     const at = await probe()
     await stepPosition(at.menu.captain, at.menu.roles.next)
     await page.waitForTimeout(600)

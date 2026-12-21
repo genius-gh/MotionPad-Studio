@@ -1,15 +1,22 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { godotVersion } from '../src/core/build-godot.js'
 import { buildProject } from '../src/core/build.js'
+import { createProject, kitHash } from '../src/core/create.js'
 import { readProjectConfig } from '../src/core/package.js'
 import { checkTarget } from '../src/core/project-check.js'
 
 export const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
 export const STUDIO_ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+/** A kit's game.json starts with no tags, and check and export refuse a game without a Genre tag: this gives it one. */
+export function addGenreTag(dir, tags = ['arcade']) {
+  const file = join(dir, 'game.json')
+  writeFileSync(file, `${JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), tags }, null, 2)}\n`)
+}
 
 function templateFolders() {
   if (process.platform === 'darwin') return [join(homedir(), 'Library', 'Application Support', 'Godot', 'export_templates')]
@@ -50,4 +57,32 @@ export async function buildAndCheck(dir, { sessionAudio = false } = {}) {
   const built = await buildProject(config)
   const checked = await checkTarget(dir, { outDir: temp('check'), sessionAudio })
   return { built, checked }
+}
+
+// A project as Studio 0.1.2 made it, as far as the menu files go: the kit's menu files 0.2.0 changed
+// are 0.1.2's (test/fixtures/kit-0.1.2, with what 0.1.2's create recorded for them), and the kit
+// files 0.1.2 did not have are absent. AGENTS.md, which 0.2.0 also changed, is left as it is now.
+const OLD = new URL('./fixtures/kit-0.1.2/', import.meta.url)
+export const OLD_RECORD = JSON.parse(readFileSync(new URL('record.json', OLD), 'utf8'))
+export const NEW_IN_KIT = { 'webgl-2d': [], godot: ['project/test/glyph_vectors.json'] }
+
+/** That project, made in a temp folder; throws when a fixture file is not the one 0.1.2 recorded. */
+export async function madeWith012(name, kit) {
+  const dir = join(temp(`upgrade-${name}`), 'game')
+  await createProject({ dir, kit, title: 'Upgrade Test' })
+  const file = join(dir, 'game.json')
+  const config = JSON.parse(readFileSync(file, 'utf8'))
+  config.studio.version = OLD_RECORD.version
+  for (const [path, entry] of Object.entries(OLD_RECORD.files[kit])) {
+    const bytes = readFileSync(new URL(`${kit}/${path}`, OLD))
+    if (kitHash(path.split('/').pop(), bytes) !== entry.kit) throw new Error(`${path} is not the file 0.1.2 recorded`)
+    writeFileSync(join(dir, ...path.split('/')), bytes)
+    config.studio.files[path] = entry
+  }
+  for (const path of NEW_IN_KIT[kit]) {
+    rmSync(join(dir, ...path.split('/')))
+    delete config.studio.files[path]
+  }
+  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+  return dir
 }

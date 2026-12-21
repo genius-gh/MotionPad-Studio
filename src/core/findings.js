@@ -74,17 +74,21 @@ const CATALOGUE = [
   // game.json
   ['E_PAD', 'pad', 'The "pad" field in game.json is not valid', 'Fix "pad" as skills/mat-game-design/references/layouts.md describes.'],
   ['E_PLAYERS_LIST', 'pad', 'The top-level "players" list in game.json is not valid', 'Keep "players" to [1], [2] or [1, 2] and declare the real range in "pad.players".'],
+  ['E_PAD_SETUP', 'pad', 'pad-setup.json breaks a rule of the pad-setup format (the message names the layout, step, piece or tile)', 'Fix pad-setup.json where the message says, as skills/mat-game-design/references/layouts.md describes; steps, pieces and feet count from 1, groups from 0.'],
+  ['E_PAD_SETUP_FILE', 'pad', 'game.json names pad-setup.json ("padSetup"), but the project folder has none, or it is not a regular file of at most 64 KiB', 'Keep pad-setup.json a plain file (not a link or a folder) of at most 64 KiB next to game.json, or remove "padSetup" from game.json.'],
+  ['E_PAD_SETUP_IN_OUTPUT', 'pad', 'A pad-setup.json at the top of the output folder, which is not the project folder, in a game whose game.json names one ("padSetup")', 'Move it next to game.json (out of the static folder): the package\'s pad-setup.json is always taken from the project folder.'],
+  ['W_PAD_SETUP_MISSING', 'pad', 'A custom mat layout that pad-setup.json gives no steps for, so a compatible app lays the mats out for it on its own', 'Add the layout to pad-setup.json next to game.json (one to three steps that show how to put its pieces together) and name the file in game.json with "padSetup": "pad-setup.json", as skills/mat-game-design/references/layouts.md describes. Without it the game still exports and plays, and any version of the app shows it.'],
   ['E_COVER_MISSING', 'metadata', 'The declared cover is not in the output folder', 'Put the cover image in the output folder (for a build, in the static folder) or remove "cover" from game.json.'],
   ['E_COVER_TYPE', 'metadata', 'The cover is not a png, jpg or webp image', 'Convert the cover to webp or png.'],
   ['E_VERSION_FORMAT', 'metadata', 'The version does not look like 1.2.3 or 1.2.3-beta.1', 'Set "version" in game.json to dotted numbers, optionally followed by - and a pre-release tag.'],
   ['E_TITLE_LENGTH', 'metadata', 'The title is empty or too long', 'Give the game a title of 1 to 200 characters.'],
-  ['E_TAGS_FORMAT', 'metadata', 'The "tags" field in game.json is not a list', 'Write "tags" as a list of up to 6 ids from `mpstudio tags`, for example ["coop", "jump"].'],
+  ['E_TAGS_FORMAT', 'metadata', 'The "tags" field in game.json is not a list', 'Write "tags" as a list of up to 8 ids from `mpstudio tags`, with at least one from "Genre", for example ["arcade", "coop", "jump"].'],
   ['E_TAG_UNKNOWN', 'metadata', 'A tag that is not in the fixed tag list', 'Pick ids from `mpstudio tags`; tags cannot be invented.'],
-  ['E_TAG_COUNT', 'metadata', 'More than 6 tags', 'Keep the 6 tags that describe the game best.'],
-  ['E_TAG_GROUP_COUNT', 'metadata', 'More tags from one group than it allows (Genre 1, Mechanic 3, Play style, Movement and Occasion 2 each)', 'Keep the tags from that group that describe the game best, within its limit (see `mpstudio tags`).'],
+  ['E_TAG_RETIRED', 'metadata', 'A tag from tag list version 2 that version 3 no longer has', 'Run `mpstudio upgrade .` in the project folder to see the plan (the tags it rewrites by the version 2 to 3 table, and any kit files), then `mpstudio upgrade --apply .`, which prints what it replaced and dropped. Check that the result still describes the game.'],
+  ['E_TAG_COUNT', 'metadata', 'More than 8 tags', 'Keep the 8 tags that describe the game best.'],
+  ['E_TAG_GROUP_COUNT', 'metadata', 'More tags from one group than it allows (Mechanics 3, Genre, Play mode, Movement, Theme & look and Occasion & mood 2 each)', 'Keep the tags from that group that describe the game best, within its limit (see `mpstudio tags`).'],
   ['E_TAG_DUPLICATE', 'metadata', 'The same tag twice', 'Remove the repeated tag.'],
-  ['W_TAG_NO_PLAY', 'metadata', 'No tag from the "Play style" group', 'Add one play-style tag (see `mpstudio tags`); a publishing service may require it.'],
-  ['W_TAGS_MISSING', 'metadata', 'game.json has no "tags"', 'Add "tags" (up to 6 ids from `mpstudio tags`) to game.json.'],
+  ['E_TAG_NO_KIND', 'metadata', 'No tag from the "Genre" group (kind), or no "tags" at all', 'Add the one or two Genre tags that say what kind of game it is (`mpstudio tags --group kind`), then the Play mode; export refuses a game without a Genre tag.'],
   ['E_LANGUAGES_FORMAT', 'metadata', 'The "languages" field in game.json is not a list of 1 to 32 different language tags', 'Write "languages" as a list of the BCP 47 tags of the languages the game\'s text is in, each once, for example ["en"] or ["zh-Hant", "en"].'],
   ['W_LANG_UNDECLARED', 'metadata', 'game.json does not say which languages the game\'s text is in', 'Add "languages" to game.json, for example ["en"] or ["zh-Hant", "en"]; a host can then show players which languages the game has.'],
   ['W_LANG_NO_EN', 'metadata', 'The game\'s "languages" has no English', 'English is recommended, so more players can read the game: add English text and "en" to "languages". A game in one language only is still accepted.'],
@@ -104,7 +108,8 @@ const CATALOGUE = [
   ['W_LISTING_LANG_NOT_DECLARED', 'metadata', 'listing.json has texts in a language the game does not declare in "languages" (zh-Hant and English never count: the listing is asked for them whatever the game\'s languages)', 'Add the language to "languages" in game.json if the game\'s text is in it; otherwise say in the listing which languages the game is in.'],
   ['W_NO_LICENSES', 'metadata', 'Third-party assets or libraries but no licenses/third_party.txt', 'Add licenses/third_party.txt to the static folder listing each font, image, sound and library with its licence.'],
   // packages
-  ['E_PACKAGE_REJECTED', 'package', 'A .mpsg file the import rules refuse', 'Rebuild and export the package again; run `mpstudio verify <file>` for the reason.'],
+  ['E_PACKAGE_REJECTED', 'package', 'A .mpsg file the import rules refuse', 'Export the package again from its project (`mpstudio export`).'],
+  ['W_MIN_PLAY', 'package', 'The package needs a newer MotionPad Play than the first version (its minPlay); older versions of the app do not show the game', 'Nothing to fix: players update MotionPad Play to that version or newer. The message names the feature that needs it; leave that feature out only if the game must reach older versions of the app.'],
   // a review report read from a file
   ['E_REVIEW_FILE', 'review', 'The review report is not a regular file of at most 256 KiB inside the project folder', 'Ask the person to put the downloaded report file in the project folder and pass its relative path; a link, folder, archive or file outside the project is refused.'],
   ['E_REVIEW_INVALID', 'review', 'The review report does not follow the report format', 'Do not guess what it says; ask the person to download the report again, and read docs/review-report.md for the format.'],
@@ -122,7 +127,7 @@ const CATALOGUE = [
   ['E_PROJECT_MISSING', 'project', 'The project folder or file does not exist', 'Pass the folder that holds game.json; `mpstudio create <dir>` makes a new project there.'],
   ['E_PROJECT_CONFIG', 'project', 'game.json is missing or not valid', 'Run the command inside the project folder, or fix the field the message names.'],
   ['E_BUILD_FAILED', 'project', 'The build step failed', 'Fix the error the build printed in the source, then build again.'],
-  ['W_BUILD', 'project', 'The build finished with a warning', 'Read the warning; fix it if it names your code.'],
+  ['W_BUILD', 'project', 'The build finished with a warning', 'Read the warning; fix it if it names your code. One that ends "(check memory on a phone)" is about the Godot engine runtime: play the game for 10 minutes or more on a phone and watch its memory (`mpstudio skill godot-game web-export.md`).'],
   ['E_GODOT_MISSING', 'project', 'Godot was not found', 'Install Godot 4.7 with its web export templates and put it on the PATH, or set MPSTUDIO_GODOT to its path; `mpstudio doctor` shows what was found.'],
   ['W_GODOT_VERSION', 'project', 'Godot is not the tested version line', 'Install the tested Godot version, or rely on `check` rather than on the build.'],
   ['E_LIMITS', 'project', 'The limits given are not valid', 'Pass limits as { "name": whole number } with values at or below the built-in ones.'],
@@ -152,6 +157,17 @@ export function makeFinding(code, message, extra = {}) {
   }
   return f
 }
+
+// The reader's codes whose cause a new export with this Studio does not mend.
+const REJECTED_NEXT = Object.freeze({
+  manifest_version: 'The package needs a newer package reader than this Studio has (a newer format, API or runtime version: a newer Studio made it). Update MotionPad Studio, then run `mpstudio verify <file>` again.',
+})
+
+/** The next step for a package the reader refused with this code. */
+export const rejectedNext = (code) => REJECTED_NEXT[code] ?? CODES.E_PACKAGE_REJECTED.next
+
+/** The finding for a package the reader refused: r is readPackage's { code, detail }. */
+export const packageRejectedFinding = (r) => makeFinding('E_PACKAGE_REJECTED', `REJECTED ${r.code}: ${r.detail}`, { next: rejectedNext(r.code) })
 
 export const errorMessages = (findings) => findings.filter(f => f.severity === 'error').map(f => f.message)
 export const warningMessages = (findings) => findings.filter(f => f.severity === 'warning').map(f => f.message)

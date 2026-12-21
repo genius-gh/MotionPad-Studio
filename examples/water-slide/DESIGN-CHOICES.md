@@ -38,7 +38,7 @@ three-player layout is not offered (*written*, owner 2026-12-10: custom layouts 
 | Technique | Picked | Why | Parameters |
 |---|---|---|---|
 | One action per player | picked | the ring's direction is a team decision | angles above |
-| Teach by doing | picked | each player's group is drawn as laid out (plus, or left and right tile) with "any tile = push" and their push arrow, which also shows on the water for about 1.4 s after each push; the ready page waits for everyone | |
+| Teach by doing | picked | each player's group is drawn as laid out (plus, or left and right tile) with "any tile = push" and their push arrow, which also shows on the water for about 1.4 s after each push; the ready page waits for everyone; the line over the slide that repeats it fades once the run has gone on a while, so it stops covering the water ahead, and it waits for the countdown's last word and steps aside while a tip is up | line fades after 10 s |
 | Chord / sync | picked | rewards agreeing, never required | 150 ms window, x1.3 |
 | Rhythm | picked, soft | a steady stroke is strongest, mashing keeps 45% | full stroke at 0.49 s gap |
 | Anti-mash | picked | the gap rule only; the old "same cell twice" rule is gone because the tile no longer matters | floor 45% |
@@ -73,19 +73,45 @@ single step moves only once that window has passed. Standing still never confirm
 Results: same course again, next course (the last course says "All done" and shows the totals), back
 to the title. The "ready" page: every player steps once; after 10 s the captain's next step starts with
 those who ticked, or a touch on the start button. The second and later runs in a session use the short
-2.8 s intro instead. Untested starting points: 100 ms chord window, 2 s hold, 10 s wait, 1.5 s ignore after a
-captain change, 20 s idle hint, 0.6 s and 2.4 s page locks.
+2.8 s intro instead, which starts on its own and so names the goal instead of asking everyone to step.
+During the countdown only the number shows, above the ring. The hint bar draws the tiles to step
+(`hintItems` and `tileGlyph` from `menu.js`, lit in the captain's colour) rather than naming them
+(*written*: `mat-game-design`, telling a player which tile to step). Untested starting points: 100 ms
+chord window, 2 s hold, 10 s wait, 1.5 s ignore after a captain change, 20 s idle hint, 0.6 s and 2.4 s
+page locks, 10 s line over the slide.
 
 ## Technology
 
 three.js bundled by the Studio build, low-poly, flat colours, one water shader, particles in
 one pool, instanced stars. Adaptive render scale starting at 0.75. The CSP forbids eval,
-inline scripts, network and `data:` images, so textures are drawn on canvases and the UI font
-is a subset of Noto Sans TC (OFL) shipped as woff2, including the hint-bar words of `menu.js`.
+inline scripts, network and `data:` images, so textures are drawn on canvases and the UI fonts
+are subsets of Noto Sans TC, SC and JP (OFL) shipped as woff2, one per script, each with the
+hint-bar words of `menu.js`. The page's `lang` picks the font list; the TC subset comes second in
+every list and draws the few characters the SC and JP source fonts lack (the arrows, star, tick and
+times sign, and 漩).
+
+Text: 繁體中文, 简体中文, English and 日本語, every string in all four, so a screen never mixes
+languages (*interpretation*). The language comes from `MotionPad.language` and `languagechange`
+(*written*: the contract's display language), the browser's language otherwise, matched by
+`pickLang` from `menu.js`. A host older than `languagechange` refuses the event name, so the game
+keeps the language it started with there.
 
 Sound: all synthesised by `tools/synth.mjs`, unchanged in 0.2.0. Effects are WAV, the music is one
 20-bar AAC loop at 100 BPM rendered with a bar of lead-in and lead-out so the loop window is exact
 (`src/music-timing.js`). A master gain and a limiter run at play time.
+
+## Cover
+
+`public/cover.webp` is drawn by the game's own view (`tools/cover.mjs`): a real run on the lazy
+course, stopped in a straight, with the camera low in front of the four riders around the ring and
+their four shapes in a row under the title. Only the title is added for the cover, in the game's own
+font and logo style. Studio's cover guidance keeps the lower half free because Play's featured cards
+darken it and print the name there (*written*). A close-up cannot keep the whole group above the
+middle with the title in the upper middle, so the low camera keeps the group compact instead: the
+title and the four shapes stay above the middle, the riders and the ring sit just below it, where the
+darkening is still light, and the bottom third is only water (*interpretation*). At 112 px wide the
+ring and the four colours still read. Rejected: the moment of action on the rapids (the push arrows
+merge into one blot when small) and the falls course from above (the ring becomes a speck).
 
 ## Courses
 
