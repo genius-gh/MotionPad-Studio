@@ -1,0 +1,1354 @@
+{
+ "about": "Scripted menu cases shared by the JavaScript and GDScript menu tests: steps in, the expected log out.",
+ "cases": [
+  {
+   "name": "cross2: the first stepper leads, a far cell moves, the others wave",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "down",
+     1,
+     "back"
+    ],
+    [
+     "up",
+     1,
+     "back"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=The first player to step runs the menu",
+    "event changed=false player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=0 type=wave",
+    "event dir=1 focus=b type=move",
+    "event dir=1 focus=c type=move",
+    "event dir=1 focus=a type=move",
+    "event dir=-1 focus=c type=move",
+    "event id=c type=confirm",
+    "event type=back",
+    "snap | captain=1 | focus=c | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "trio: three cells are previous, confirm, next; the two-cell seat only waves",
+   "seats": [
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "front",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     0,
+     "top"
+    ],
+    [
+     "down",
+     0,
+     "low"
+    ],
+    [
+     "down",
+     0,
+     "low"
+    ],
+    [
+     "down",
+     0,
+     "mid"
+    ],
+    [
+     "down",
+     2,
+     "front"
+    ],
+    [
+     "down",
+     1,
+     "mid"
+    ],
+    [
+     "down",
+     0,
+     "top"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event dir=1 focus=b type=move",
+    "event dir=1 focus=c type=move",
+    "event id=c type=confirm",
+    "event player=2 type=wave",
+    "event player=1 type=wave",
+    "event dir=-1 focus=b type=move",
+    "snap | captain=0 | focus=b | scheme=three | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=top = previous · low = next · mid = OK"
+   ]
+  },
+  {
+   "name": "pairs4: one cell moves after the chord window, both together confirm, standing still does nothing",
+   "seats": [
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     2,
+     "left"
+    ],
+    [
+     "down",
+     2,
+     "right"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     101
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     5000
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     2,
+     "right"
+    ],
+    [
+     "tick",
+     50
+    ],
+    [
+     "down",
+     2,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     1000
+    ],
+    [
+     "down",
+     2,
+     "left"
+    ],
+    [
+     "tick",
+     101
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     3,
+     "left"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=2 type=captain",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK",
+    "event dir=1 focus=b type=move",
+    "snap | captain=2 | focus=b | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK",
+    "snap | captain=2 | focus=b | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK",
+    "event id=b type=confirm",
+    "snap | captain=2 | focus=b | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK",
+    "event dir=-1 focus=a type=move",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK",
+    "event player=3 type=wave",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · both together = OK"
+   ]
+  },
+  {
+   "name": "solo8: one cell never moves the focus; it confirms the current option; a touch picks",
+   "seats": [
+    [
+     "step"
+    ],
+    [
+     "step"
+    ],
+    [
+     "step"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     1,
+     "step"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "step"
+    ],
+    [
+     "down",
+     0,
+     "step"
+    ],
+    [
+     "pointer",
+     "c"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "step"
+    ],
+    [
+     "pointer",
+     "zzz"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=tap | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=Tap the screen to choose · your cell = OK",
+    "event id=a type=confirm",
+    "event player=0 type=wave",
+    "event id=c type=confirm",
+    "snap | captain=1 | focus=c | scheme=tap | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=Tap the screen to choose · your cell = OK",
+    "event id=c type=confirm"
+   ]
+  },
+  {
+   "name": "a captain change to a seat with fewer cells swaps the scheme and ignores steps for a moment",
+   "seats": [
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "front",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     0,
+     "low"
+    ],
+    [
+     "captain",
+     2
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     2,
+     "back"
+    ],
+    [
+     "tick",
+     1499
+    ],
+    [
+     "down",
+     2,
+     "back"
+    ],
+    [
+     "down",
+     0,
+     "top"
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     2,
+     "back"
+    ],
+    [
+     "tick",
+     101
+    ],
+    [
+     "down",
+     0,
+     "low"
+    ],
+    [
+     "captain",
+     2
+    ],
+    [
+     "captain",
+     5
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event changed=true player=2 type=captain",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=front = previous · back = next · both together = OK",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=front = previous · back = next · both together = OK",
+    "event dir=1 focus=b type=move",
+    "event player=0 type=wave"
+   ]
+  },
+  {
+   "name": "all ready: everyone ticks and it starts",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "start"
+   ],
+   "mode": "ready",
+   "steps": [
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "down",
+     1,
+     "back"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "back"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=0 type=ready",
+    "snap | captain=0 | focus=start | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=Everyone: step on one of your own cells when ready",
+    "event player=1 type=ready",
+    "event forced=false players=[0,1] type=allReady",
+    "snap | captain=0 | focus=start | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0,1] | hint=Everyone: step on one of your own cells when ready"
+   ]
+  },
+  {
+   "name": "all ready: after the wait the captain starts with those who ticked",
+   "seats": [
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ]
+   ],
+   "options": [
+    "start"
+   ],
+   "mode": "ready",
+   "steps": [
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "down",
+     3,
+     "right"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "tick",
+     9999
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "pointer",
+     "start"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "event player=1 type=ready",
+    "event player=3 type=ready",
+    "snap | captain=1 | focus=start | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[1,3] | hint=Everyone: step on one of your own cells when ready",
+    "snap | captain=1 | focus=start | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[1,3] | hint=Captain: step again to start with those who are ready",
+    "event forced=true players=[1,3] type=allReady",
+    "snap | captain=1 | focus=start | scheme=pair | hold=0.000 | marker=true | changed=false | idle=false | ticks=[1,3] | hint=Captain: step again to start with those who are ready"
+   ]
+  },
+  {
+   "name": "all ready: a touch starts with those who ticked",
+   "seats": [
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ]
+   ],
+   "options": [
+    "start"
+   ],
+   "mode": "ready",
+   "captain": 0,
+   "steps": [
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "pointer",
+     "start"
+    ],
+    [
+     "pointer",
+     "start"
+    ]
+   ],
+   "expect": [
+    "event player=0 type=ready",
+    "event forced=true players=[0] type=allReady"
+   ]
+  },
+  {
+   "name": "holding back for two seconds leaves; a release before that is a plain back",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "captain": 0,
+   "steps": [
+    [
+     "down",
+     0,
+     "back"
+    ],
+    [
+     "tick",
+     1000
+    ],
+    [
+     "snap"
+    ],
+    [
+     "up",
+     0,
+     "back"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "back"
+    ],
+    [
+     "tick",
+     1999
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     500
+    ],
+    [
+     "up",
+     0,
+     "back"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.500 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event type=back",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event type=leave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=1.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a quiet captain is never replaced; someone else stepping shows a hint for a while",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "tick",
+     19999
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     3999
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "one seated player leads at once and shows no marker",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    null
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event dir=1 focus=b type=move",
+    "event id=b type=confirm",
+    "snap | captain=0 | focus=b | scheme=dpad | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a game may choose which cells play which role",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "captain": 0,
+   "roles": {
+    "prev": "back",
+    "next": "front",
+    "confirm": "left",
+    "back": "right",
+    "leave": "right"
+   },
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "tick",
+     2000
+    ],
+    [
+     "up",
+     0,
+     "right"
+    ]
+   ],
+   "expect": [
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=back = previous · front = next · left = OK · right = back (hold 2 s = leave)",
+    "event dir=1 focus=b type=move",
+    "event id=b type=confirm",
+    "event type=leave"
+   ]
+  },
+  {
+   "name": "the hint bar in Traditional Chinese for each scheme",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "step"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "lang": "zh-TW",
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     2
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     3
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=第一個踩的人操作選單",
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=左＝上一個 · 右＝下一個 · 前＝確定 · 後＝返回 (按住 2 秒＝離開)",
+    "event changed=true player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=three | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=top＝上一個 · low＝下一個 · mid＝確定",
+    "event changed=true player=2 type=captain",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=左＝上一個 · 右＝下一個 · 兩格一起踩＝確定",
+    "event changed=true player=3 type=captain",
+    "snap | captain=3 | focus=a | scheme=tap | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=用手點畫面來選 · 踩你的格＝確定"
+   ]
+  },
+  {
+   "name": "a new page keeps the captain and starts focus, ticks and waits again",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "captain": 1,
+   "steps": [
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "page",
+     [
+      "x",
+      "y"
+     ],
+     "choose"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "page",
+     [
+      "go"
+     ],
+     "ready"
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event dir=1 focus=b type=move",
+    "snap | captain=1 | focus=x | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event dir=-1 focus=y type=move",
+    "snap | captain=1 | focus=y | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=0 type=ready",
+    "snap | captain=1 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=Everyone: step on one of your own cells when ready"
+   ]
+  },
+  {
+   "name": "the hint bar in Simplified Chinese for each scheme",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "step"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "lang": "zh-Hans",
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     2
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     3
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=第一个踩的人操作菜单",
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=左＝上一个 · 右＝下一个 · 前＝确定 · 后＝返回 (按住 2 秒＝离开)",
+    "event changed=true player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=three | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=top＝上一个 · low＝下一个 · mid＝确定",
+    "event changed=true player=2 type=captain",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=左＝上一个 · 右＝下一个 · 两格一起踩＝确定",
+    "event changed=true player=3 type=captain",
+    "snap | captain=3 | focus=a | scheme=tap | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=用手点屏幕来选 · 踩你的格＝确定"
+   ]
+  },
+  {
+   "name": "Simplified Chinese: a separate leave cell, the all-ready page and the idle hint",
+   "seats": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "roles": {
+    "leave": "9"
+   },
+   "lang": "zh-Hans",
+   "steps": [
+    [
+     "down",
+     0,
+     "2"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "page",
+     [
+      "go"
+     ],
+     "ready"
+    ],
+    [
+     "down",
+     0,
+     "4"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     10000
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=左＝上一个 · 右＝下一个 · 前＝确定 · 后＝返回 · 右后: 按住 2 秒＝离开",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=左＝上一个 · 右＝下一个 · 前＝确定 · 后＝返回 · 右后: 按住 2 秒＝离开",
+    "event player=0 type=ready",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[0] | hint=大家准备好就踩自己的任意一格",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=队长再踩一次，带已准备好的人先开始"
+   ]
+  },
+  {
+   "name": "the hint bar in Japanese for each scheme",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "top",
+     "mid",
+     "low"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "step"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "lang": "ja",
+   "steps": [
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     2
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     3
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=最初に踏んだ人がメニューを操作します",
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=左＝前の項目 · 右＝次の項目 · 前＝決定 · 後ろ＝戻る (2秒踏み続ける＝終了)",
+    "event changed=true player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=three | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=top＝前の項目 · low＝次の項目 · mid＝決定",
+    "event changed=true player=2 type=captain",
+    "snap | captain=2 | focus=a | scheme=pair | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=左＝前の項目 · 右＝次の項目 · 両方同時に踏む＝決定",
+    "event changed=true player=3 type=captain",
+    "snap | captain=3 | focus=a | scheme=tap | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=画面をタップして選ぶ · 自分のマスを踏む＝決定"
+   ]
+  },
+  {
+   "name": "Japanese: a separate leave cell, the all-ready page and the idle hint",
+   "seats": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "6",
+     "7",
+     "8",
+     "9"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "roles": {
+    "leave": "9"
+   },
+   "lang": "ja",
+   "steps": [
+    [
+     "down",
+     0,
+     "2"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "page",
+     [
+      "go"
+     ],
+     "ready"
+    ],
+    [
+     "down",
+     0,
+     "4"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     10000
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=左＝前の項目 · 右＝次の項目 · 前＝決定 · 後ろ＝戻る · 右後ろ: 2秒踏み続ける＝終了",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=左＝前の項目 · 右＝次の項目 · 前＝決定 · 後ろ＝戻る · 右後ろ: 2秒踏み続ける＝終了",
+    "event player=0 type=ready",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[0] | hint=準備ができたら、自分のマスのどれかを踏んでください",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=リーダー：もう一度踏むと、準備ができた人だけで始めます"
+   ]
+  }
+ ]
+}

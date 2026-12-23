@@ -4,7 +4,7 @@ Category: performance-on-phones. Source terms: Hitches, Shader precompilation, M
 
 **What.** A single long frame is worse than a low average. Remove the causes: shader and material compilation on first use, object creation in the frame loop, garbage collection, and big one-frame jobs.
 
-**Add when** always. **Not as** a premature micro-optimisation: measure first (`frame-budget`).
+**Add when** something appears, loads or is built for the first time in the middle of play. **Not as** a premature micro-optimisation: measure first (`frame-budget`).
 
 **Starting points.** Warm up every shader and material during the loading screen before calling `MotionPad.ready()` (draw each effect once off-screen). Pool particles, popups, and projectiles. Spread expensive work (path finding, spawning) over several frames.
 

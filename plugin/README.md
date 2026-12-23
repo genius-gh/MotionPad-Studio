@@ -26,7 +26,7 @@ claude plugin marketplace add genius-gh/MotionPad-Studio
 claude plugin install motionpad-studio@motionpad-studio
 ```
 
-In a session the same is `/plugin marketplace add genius-gh/MotionPad-Studio` and `/plugin install motionpad-studio@motionpad-studio` (Claude Code 2.1.275 or later also takes `/plugin install motionpad-studio --marketplace genius-gh/MotionPad-Studio` in one step).
+In a session the same is `/plugin marketplace add genius-gh/MotionPad-Studio` and `/plugin install motionpad-studio@motionpad-studio` (Claude Code 2.1.275 or later also takes `/plugin install motionpad-studio --marketplace genius-gh/MotionPad-Studio` in one step). Claude Code starts the server only in a folder you have trusted.
 
 **Codex:**
 
@@ -35,12 +35,15 @@ codex plugin marketplace add genius-gh/MotionPad-Studio
 codex plugin add motionpad-studio@motionpad-studio
 ```
 
+Codex starts the server in the folder of the session, and without your own environment variables: a `MPSTUDIO_KEY_DIR` or `MPSTUDIO_BROWSER` you set does not reach the plugin's server, which then uses the default key folder and so may sign with another author key. If you use such a variable, leave the plugin's server off and register your own: `codex mcp add motionpad-studio --env MPSTUDIO_KEY_DIR=<folder> -- mpstudio-mcp --root .`
+
 ## Updates and the version
 
 One version number: `version` in the root `package.json`. `node plugin/sync-skills.mjs` copies it into `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json` and the entry skill `skills/motionpad-game/SKILL.md` (which hands it to `mpstudio doctor --skills-version`, so doctor can tell an installed plugin that is behind the tools), and `npm test` fails when they differ. The marketplace entries carry no version: Claude Code takes the version from `plugin.json` first and ignores one on the entry, and the docs say not to set both. A release raises that number; a push without a new number does not reach Claude Code users who installed from the marketplace.
 
 - Claude Code: `claude plugin marketplace update motionpad-studio`, then `claude plugin update motionpad-studio@motionpad-studio` (restart to apply). Background auto-update is off for a third-party marketplace until the person turns it on under **Marketplaces** in `/plugin`.
-- Codex: `codex plugin marketplace upgrade motionpad-studio` refreshes the marketplace copy.
+- Codex: `codex plugin marketplace upgrade motionpad-studio` refreshes the marketplace copy and the installed plugin with it.
+- Installed from a clone (below): after `git pull`, the two Claude Code lines above, and in Codex `codex plugin add motionpad-studio@motionpad-studio` again (`marketplace upgrade` is for Git marketplaces only).
 - The tools are updated where they were installed: `npm install -g motionpad-studio@latest`, or `git pull` and `npm ci` in a clone. `mpstudio doctor` compares the tools, the skills and a project.
 
 ## Install from a clone (no marketplace)
@@ -59,20 +62,16 @@ npm link                      # puts mpstudio and mpstudio-mcp on your PATH
 claude --plugin-dir /path/to/MotionPad-Studio/plugin
 ```
 
-The skills appear as `motionpad-studio:<skill>`; the agent loads the entry skill when the person asks for a floor-mat game, and the person can start it with `/motionpad-studio:motionpad-game` (the plain form `/motionpad-game` applies only when the skills are used without the plugin, for example copied into a project). `claude plugin validate /path/to/MotionPad-Studio/plugin` checks the manifest.
+The skills appear as `motionpad-studio:<skill>`; the agent loads the entry skill when the person asks for a mat game, and the person can start it with `/motionpad-studio:motionpad-game` (the plain form `/motionpad-game` applies only when the skills are used without the plugin, for example copied into a project). `claude plugin validate /path/to/MotionPad-Studio/plugin` checks the manifest.
 
-**Codex:** a plugin is installed from a marketplace folder. Create one next to the clone (any folder), with a `.agents/plugins/marketplace.json` that points at this folder, then add the folder as a marketplace and install the plugin from it:
+**Codex:** a plugin is installed from a marketplace, and the root of the clone is one:
 
-```json
-{
-  "name": "motionpad-local",
-  "plugins": [
-    { "name": "motionpad-studio", "source": { "source": "local", "path": "./plugin" }, "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" }, "category": "Developer Tools" }
-  ]
-}
+```sh
+codex plugin marketplace add /path/to/MotionPad-Studio
+codex plugin add motionpad-studio@motionpad-studio
 ```
 
-(`path` is relative to the marketplace folder, so put the marketplace folder at the clone's root or copy `plugin/` into it.) If you only want the tools, `codex mcp add motionpad-studio -- mpstudio-mcp` registers the server without the plugin.
+(Claude Code takes the clone the same way: `claude plugin marketplace add /path/to/MotionPad-Studio`, then the install line above.) If you only want the tools, `codex mcp add motionpad-studio -- mpstudio-mcp --root .` registers the server without the plugin; `--root .` keeps it to the folder the session works in.
 
 ## Skills are copied, not linked
 
@@ -84,19 +83,19 @@ Neither host lets a plugin refer to a folder outside the plugin (Claude Code rej
 
 ## What was checked and what was not
 
-Checked against documentation or the installed tool:
+Run on 2026-12-22 on macOS with Claude Code 2.1.355 and Codex 0.178.0, in empty configuration folders, without signing in to either host:
 
-- Claude Code: `plugin.json` fields (`name`, `displayName`, `version`, `description`, `license`, `keywords`), the default `skills/` folder and `.mcp.json` at the plugin root, the rule that component paths stay inside the plugin and that a link must point inside the installed folder, `--plugin-dir`, and `claude plugin validate` (from the plugin reference, code.claude.com, and Claude Code 2.1.340 run locally).
-- Codex: the manifest location `.codex-plugin/plugin.json`, `skills` and `mcpServers` as `./`-relative paths, the `interface` block, `agents/openai.yaml` with `policy.allow_implicit_invocation`, the local marketplace shape (`.agents/plugins/marketplace.json`, `source.path` inside the marketplace folder). Sources: the Codex plugin documentation and plugins already installed on a Codex machine; `codex mcp add` exists in Codex 0.172.
+- Every `claude plugin`, `codex plugin` and `codex mcp add` line on this page and in the root README, against this repository on GitHub (version 0.2.0); the install lines, and the update lines for a clone, against a clone as well. The one-step form was run as `claude plugin install motionpad-studio --marketplace genius-gh/MotionPad-Studio`.
+- Updating: from a marketplace that held version 0.1.2 and then 0.2.0, the update lines brought the installed plugin to 0.2.0 in both hosts.
+- The server: `claude mcp list` connects to it in a trusted folder. A Codex session (started through `codex app-server`) starts it in the session's folder, a tool call answers, and the skills are listed as `motionpad-studio:<skill>`. Without `mpstudio-mcp` on the `PATH` neither host starts it.
+- `claude plugin validate` on the plugin folder and on the repository root.
 
-- Marketplaces (read 2026-12-14): Claude Code, `.claude-plugin/marketplace.json` with `name`, `owner` and `plugins`, an entry's relative `source` resolved from the marketplace root, `claude plugin marketplace add <owner>/<repo>`, version precedence and auto-update off by default (code.claude.com/docs/en/plugin-marketplaces, /plugins/host-marketplace.md, /plugins/marketplace-reference.md); `claude plugin validate .` passes on the repository root with Claude Code 2.1.346. Codex, `$REPO_ROOT/.agents/plugins/marketplace.json`, `source.path` "relative to the marketplace root, start it with `./`", `policy` and `category` on each entry, `codex plugin marketplace add owner/repo` and `codex plugin marketplace upgrade` (developers.openai.com/codex/plugins/build); `codex plugin add <plugin>@<marketplace>` from `codex plugin add --help` (Codex 0.172).
+Run on 2026-12-23 on macOS with the engine inside the ChatGPT desktop app (codex 0.179.0-alpha.5.1), in an empty configuration folder, without the app itself: the plugin installs from a local copy of the marketplace, its server starts in the folder of the chat and its tools answer. That engine gives up on a tool after 60 seconds; the server answers before that by itself (`docs/mcp.md`, **A long step**), so no limit has to be raised. For a plugin's server the engine also lists a `tool_timeout_sec` it finds in `.mcp.json`, which its documentation does not mention; whether it keeps to that one was not tried. `docs/mcp.md` has the shorter way into that app, and the one-click bundle for the Claude desktop app.
 
-Unverified (no host was installed into, nothing was run in Codex):
+Read in the documentation, not run: background auto-update being off for a third-party marketplace, and that a version on a marketplace entry is ignored (code.claude.com/docs/en/plugin-marketplaces).
 
-- Adding this repository as a marketplace and installing from it, in either host (the repository is not public yet).
-- What makes Codex install a newer copy: its docs name the cache folder `~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/` and say that for a local plugin the version part is `local`, but do not say whether `marketplace upgrade` replaces an installed plugin or whether the manifest version matters.
+Not checked:
 
-- That Codex starts this plugin's `.mcp.json` entry as written (`"type": "stdio"` and a bare `command`), and how it resolves a `command` that is not on the `PATH`.
-- The Codex tool-call timeout: its default is 60 seconds, and `check` and `playtest` take longer. Raise `tool_timeout_sec` for the server in `config.toml` (the section name for a plugin-provided server is unverified).
+- Anything that needs a signed-in host: a conversation that loads a skill or calls a tool by itself, the `/plugin` forms inside a session, and `claude --plugin-dir` beyond listing what it loads.
 - The Codex `interface` fields beyond `displayName`, `shortDescription`, `category`, `capabilities` and `defaultPrompt`.
 - Windows.

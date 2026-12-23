@@ -59,30 +59,34 @@ export async function buildAndCheck(dir, { sessionAudio = false } = {}) {
   return { built, checked }
 }
 
-// A project as Studio 0.1.2 made it, as far as the menu files go: the kit's menu files 0.2.0 changed
-// are 0.1.2's (test/fixtures/kit-0.1.2, with what 0.1.2's create recorded for them), and the kit
-// files 0.1.2 did not have are absent. AGENTS.md, which 0.2.0 also changed, is left as it is now.
-const OLD = new URL('./fixtures/kit-0.1.2/', import.meta.url)
-export const OLD_RECORD = JSON.parse(readFileSync(new URL('record.json', OLD), 'utf8'))
+// A project as an older Studio made it, as far as the menu goes: the kit files that draw, feed and
+// test the menu and have changed since are that version's (test/fixtures/kit-<version>, with what its
+// create recorded for them), and the kit files it did not have are absent. AGENTS.md, which changed
+// too, is left as it is now.
 export const NEW_IN_KIT = { 'webgl-2d': [], godot: ['project/test/glyph_vectors.json'] }
+const NEW_SINCE = { '0.1.2': NEW_IN_KIT, '0.2.0': {} }
 
-/** That project, made in a temp folder; throws when a fixture file is not the one 0.1.2 recorded. */
-export async function madeWith012(name, kit) {
+/** That project, made in a temp folder; throws when a fixture file is not the one that version recorded. */
+export async function madeWith(version, name, kit) {
+  const old = new URL(`./fixtures/kit-${version}/`, import.meta.url)
+  const record = JSON.parse(readFileSync(new URL('record.json', old), 'utf8'))
   const dir = join(temp(`upgrade-${name}`), 'game')
   await createProject({ dir, kit, title: 'Upgrade Test' })
   const file = join(dir, 'game.json')
   const config = JSON.parse(readFileSync(file, 'utf8'))
-  config.studio.version = OLD_RECORD.version
-  for (const [path, entry] of Object.entries(OLD_RECORD.files[kit])) {
-    const bytes = readFileSync(new URL(`${kit}/${path}`, OLD))
-    if (kitHash(path.split('/').pop(), bytes) !== entry.kit) throw new Error(`${path} is not the file 0.1.2 recorded`)
+  config.studio.version = record.version
+  for (const [path, entry] of Object.entries(record.files[kit])) {
+    const bytes = readFileSync(new URL(`${kit}/${path}`, old))
+    if (kitHash(path.split('/').pop(), bytes) !== entry.kit) throw new Error(`${path} is not the file ${version} recorded`)
     writeFileSync(join(dir, ...path.split('/')), bytes)
     config.studio.files[path] = entry
   }
-  for (const path of NEW_IN_KIT[kit]) {
+  for (const path of NEW_SINCE[version][kit] ?? []) {
     rmSync(join(dir, ...path.split('/')))
     delete config.studio.files[path]
   }
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
   return dir
 }
+
+export const madeWith012 = (name, kit) => madeWith('0.1.2', name, kit)

@@ -4,7 +4,7 @@ Category: readability-from-distance. Source term: Silhouette detail, Gestalt pri
 
 **What.** Players, cells, and hazards are recognisable by shape from far away. Each player has both a colour and a shape, never colour alone.
 
-**Add when** always, and for every multi-player game. **Not as** fine detail that disappears at distance.
+**Add when** several players share the screen, or it is watched from a few metres. **Not as** fine detail that disappears at distance.
 
 **Starting point.** Give each of up to eight players a shape (circle, square, triangle, diamond, star, hexagon, cross, ring) and a colour; keep luminance different between neighbours so a greyscale render still separates them.
 

@@ -17,6 +17,8 @@ signal stepped(player: int, key: String, cell: int, t: float, strength: float)
 signal released(player: int, key: String, cell: int, t: float)
 signal host_paused
 signal host_resumed
+## The host named another captain (MotionPad's captainchange): a player index, or -1 for nobody.
+signal captain_changed(player: int)
 
 const KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C]
 
@@ -64,12 +66,21 @@ func _ready() -> void:
 	_listen("up", _on_up)
 	_listen("pause", _on_pause)
 	_listen("resume", _on_resume)
+	if _has_captain():
+		_listen("captainchange", _on_captainchange)
 
 
 func _listen(type: String, method: Callable) -> void:
 	var callback := JavaScriptBridge.create_callback(method)
 	_callbacks.append(callback)
 	_mp.on(type, callback)
+
+
+## True when the runtime has MotionPad.captain. An older one throws for its event's name, and in
+## GDScript a member it lacks reads as null, the same as a captain nobody named, so the page's own
+## Reflect.has is asked.
+func _has_captain() -> bool:
+	return bool(JavaScriptBridge.get_interface("Reflect").has(_mp, "captain"))
 
 
 # JavaScript calls arrive with one Array holding the event object.
@@ -87,6 +98,10 @@ func _on_pause(_args: Array) -> void:
 
 func _on_resume(_args: Array) -> void:
 	_queue.append({ "type": "resume" })
+
+
+func _on_captainchange(args: Array) -> void:
+	_queue.append({ "type": "captain", "player": -1 if args[0].player == null else int(args[0].player) })
 
 
 # player is -1 for a cell nobody owns; int(null) is an error, so test for null first.
@@ -118,6 +133,8 @@ func _process(_delta: float) -> void:
 				host_paused.emit()
 			"resume":
 				host_resumed.emit()
+			"captain":
+				captain_changed.emit(e["player"])
 
 
 func _poll_keyboard() -> void:
@@ -149,6 +166,16 @@ func player_count() -> int:
 		"pairs4":
 			return 4
 	return 1
+
+
+## The captain the host names, as a player index, or -1: it names nobody, or its runtime is older than
+## the captain. The first player to step leads then. captain_changed says when it changes.
+func captain() -> int:
+	if _mp != null:
+		var player: Variant = _mp.captain
+		if player != null:
+			return int(player)
+	return -1
 
 
 ## MotionPad.now() on the web, which is the clock event times are on; the engine clock elsewhere.
@@ -192,9 +219,10 @@ Why it looks like this:
 - JavaScript calls arrive outside the frame. The autoload queues them and emits signals at the start of the next `_process` (its priority is -100, so it runs before game nodes). Game code never runs inside a JavaScript callback.
 - `create_callback` objects are kept in an array; otherwise they are freed and stop firing.
 - Event objects are read property by property. A `null` property (`player`, `key` for a shared cell) must be tested before converting.
+- A member an older app lacks reads as `null` in GDScript, the same as `null`, and `_mp.on` with an event it does not know prints an error that `check` refuses: ask `Reflect.has` first, as `_has_captain()` does. A captain change mostly comes while the tree is paused, so the node that draws the crown calls `queue_redraw()` in its handler (`mat-game-design`, `menus.md`).
 - `now_ms()` uses `MotionPad.now()`, the clock event times are on.
 - On native runs (editor, desktop) the autoload falls back to the keyboard keys, so you can iterate in the editor.
-- `publish` mirrors values to `window.__gameState`, which the page's `__probe` reads.
+- `publish` mirrors values to `window.__gameState`, which the page's `__probe` reads. Only plain values cross, so the lists for simulated players go as JSON text (`mpstudio skill playtest-and-check simulated-players.md`).
 
 ## Which events to trust
 
@@ -215,6 +243,7 @@ const GAP := 24.0
 var _lit: Dictionary = {}
 var _score := 0
 var _announced := false
+var _draw_until := 0
 
 
 func _ready() -> void:
@@ -224,10 +253,12 @@ func _ready() -> void:
 func _on_stepped(_player: int, _key: String, cell: int, _t: float, _strength: float) -> void:
 	_lit[cell] = Time.get_ticks_msec()
 	_score += 1
+	_draw_until = Time.get_ticks_msec() + 600  # a little longer than the glow, so its last frame is drawn
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()
+	if Time.get_ticks_msec() < _draw_until:
+		queue_redraw()
 	MP.publish({ "state": "play" if _score > 0 else "title", "score": _score })
 	if not _announced:
 		_announced = true
@@ -243,6 +274,41 @@ func _draw() -> void:
 ```
 
 `main.tscn` is one `Node2D` with this script attached. Replace the drawing and the rules; keep the shape: connect to `MP.stepped`, publish state, call `MP.ready_to_play()` after the first frame.
+
+## Language
+
+A game with one language needs none of this. The kit's autoload has `MP.language()`: the app's language as a BCP 47 tag, else the system's. The app may send it just after the first screen, and may change it while the game is paused, so also listen (in `scripts/motionpad.gd`):
+
+```gdscript
+signal language_changed(tag: String)
+
+# in _ready(), after the other _listen lines
+	_listen("languagechange", _on_languagechange)
+
+func _on_languagechange(args: Array) -> void:
+	_queue.append({ "type": "language", "tag": str(args[0].language) })
+
+# in _process(), one more branch of the match
+			"language":
+				language_changed.emit(e["tag"])
+```
+
+An older app refuses the listener; the game then keeps the language it started with. In the game, keep one table of texts with the tags of `game.json` as its keys (`LANGUAGES` in `board.gd` is that list), and look the tag up in it:
+
+```gdscript
+## The language of LANGUAGES a tag asks for: ko-KR finds ko, zh-TW finds zh-Hant and never zh-Hans; else the first.
+func choose_language(tag: String) -> String:
+	var want := tag.replace("_", "-").to_lower()  # the system writes zh_TW
+	for l: String in LANGUAGES:
+		if l.to_lower() == want:
+			return l
+	for l: String in LANGUAGES:
+		if l.to_lower().get_slice("-", 0) == want.get_slice("-", 0) and MatMenu.pick_lang(l) == MatMenu.pick_lang(want):
+			return l
+	return LANGUAGES[0]
+```
+
+Then write every label again and call `queue_redraw()` on every node that draws words (`gotchas.md`, "Drawing"). The menu module has words in four languages: give it `MatMenu.pick_lang(...)` of the language chosen (`_menu.lang`), which is English for any it does not have. The language must be in the game's own font. Where to load and save progress: the kit's `Save` autoload and `mpstudio skill motionpad-game saving.md`.
 
 ## Layouts
 

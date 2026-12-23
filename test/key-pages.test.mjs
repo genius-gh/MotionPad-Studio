@@ -223,7 +223,7 @@ test('the command line without a terminal opens the page for the key commands; k
   const waiting = run(['key', 'protect', '--wait', '1'], env, '')
   assert.equal(waiting.status, 4, waiting.stdout + waiting.stderr)
   assert.match(waiting.stdout, /^waiting-for-person: key-protect; open this page in a browser: http:\/\/127\.0\.0\.1:\d+\/#t=/m)
-  assert.match(waiting.stdout, /^timeout: nobody answered the page in time; nothing was changed$/m)
+  assert.match(waiting.stdout, /^timeout: nobody answered the page in time; nothing was changed; no browser fetched the page$/m)
   const extra = run(['key', 'import', 'somewhere.mpkey', '--wait', '1'], env, '')
   assert.match(extra.stdout, /^note: the backup file is chosen on the page; the file argument is not used$/m)
   assert.deepEqual(readFileSync(join(keys, KEY_FILE)), before)

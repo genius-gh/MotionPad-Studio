@@ -12,9 +12,13 @@ import { AUDIO_EXTENSIONS, DEFLATE_EXTENSIONS, LIMITS, MIME, extensionOf, limits
 import { startGameServer } from './server.js'
 import { pathFinding } from './package.js'
 import { normalizePad, padProblem } from './pad.js'
-import { CELL_KEYS, probeMatches } from './shots.js'
+import { progressOf } from './progress.js'
+import { soundScript } from './session-recorder.js'
+import { followShots } from './shots-run.js'
+import { CELL_KEYS, seatShots, shotsView } from './shots.js'
+import { createTrail, noTrail } from './trail.js'
 import { hintFindings } from './hint-scan.js'
-import { CODES, CATEGORY_TITLES, categoryCounts, consolidate, cspCode, cspFromConsole, errorMessages, findingLines, foldEchoes, isFetchFailure, makeFinding, tagLayout, warningMessages } from './findings.js'
+import { CODES, CATEGORY_TITLES, SOUND_SHOTS_EXAMPLE, categoryCounts, consolidate, cspCode, cspFromConsole, errorMessages, findingLines, foldEchoes, isFetchFailure, makeFinding, tagLayout, warningMessages } from './findings.js'
 import { COVER_EXTENSIONS, VERSION, VERSION_PATTERN } from './package.js'
 import { CSP, PERMISSIONS_POLICY } from './spec.js'
 
@@ -205,44 +209,41 @@ const WATCH_SCRIPT = `(() => {
   wrap(n.serviceWorker, 'register', 'serviceWorker.register', 'serviceworker')
 })()`
 
-// Installed only for the whole-session sound measurement. Everything a page sends to its context's
-// destination goes through one pass-through script node that keeps a copy, so the measure sees
-// what a speaker would play, whatever way the sound was made.
-const AUDIO_TAP_SCRIPT = `(() => {
-  if (typeof AudioNode === 'undefined' || typeof AudioDestinationNode === 'undefined') return
-  const MAX_FRAMES = 48000 * 90
-  const taps = []
-  window.__mpTaps = taps
-  const connect = AudioNode.prototype.connect
-  const disconnect = AudioNode.prototype.disconnect
-  const tapFor = (ctx) => {
-    let tap = taps.find(t => t.ctx === ctx)
-    if (tap) return tap
-    const node = ctx.createScriptProcessor(4096, 2, 2)
-    tap = { ctx, node, left: [], right: [], frames: 0 }
-    node.onaudioprocess = (e) => {
-      const l = e.inputBuffer.getChannelData(0)
-      const r = e.inputBuffer.getChannelData(1)
-      if (tap.frames < MAX_FRAMES) { tap.left.push(l.slice()); tap.right.push(r.slice()); tap.frames += l.length }
-      e.outputBuffer.getChannelData(0).set(l)
-      e.outputBuffer.getChannelData(1).set(r)
-    }
-    connect.call(node, ctx.destination)
-    taps.push(tap)
-    return tap
+/** How much of each audio context's sound the whole-session run keeps; more is not measured. */
+export const SESSION_MAX_SECONDS = 90
+
+/**
+ * What the whole-session run could not measure. tell(what, ready): what soundScript reports
+ * ('page' for a new document in the window, 'sound', 'frame', 'cut') and whether the game had said
+ * ready by then; findings(): one E_SESSION_AUDIO_MEASURE per cause.
+ */
+function soundGaps(maxSeconds) {
+  let pages = 0
+  let heardOnPage = false
+  let heard = false
+  const gaps = { left: false, frame: false, cut: false }
+  return {
+    tell(what, ready) {
+      if (what === 'page') {
+        // An entry page that only forwards to the game, before ready and without a sound, loses nothing.
+        if (pages++ > 0 && (ready || heardOnPage)) gaps.left = true
+        heardOnPage = false
+        return
+      }
+      heard = true
+      if (what === 'sound') heardOnPage = true
+      else gaps[what] = true
+    },
+    findings() {
+      const gap = (key, message, next) => makeFinding('E_SESSION_AUDIO_MEASURE', `whole-session sound: ${message}`, { key, next })
+      return [
+        gaps.frame && gap('frame', 'the game played sound from an iframe, which is not measured', 'Play every sound from the game\'s own page, with its own AudioContext and nodes, and take the iframe out; then check again.'),
+        gaps.left && heard && gap('left', 'the game loaded its page again or went to another page during the session, and what a page played is lost with it', 'Keep the game on one page: change screens in the game\'s own code, not with location, a link or a reload (location.hash and history.pushState are fine); then check again.'),
+        gaps.cut && gap('cut', `the game's sound was longer than the ${maxSeconds} s that are measured, and the rest was not judged`, `Listen to less at a time: give a --shots file whose steps end within ${maxSeconds} s, and check other parts of the game with a file of their own.`),
+      ].filter(Boolean)
+    },
   }
-  AudioNode.prototype.connect = function (destination, ...rest) {
-    if (destination instanceof AudioDestinationNode && !taps.some(t => t.node === this)) {
-      connect.call(this, tapFor(destination.context).node, ...rest)
-      return destination
-    }
-    return connect.call(this, destination, ...rest)
-  }
-  AudioNode.prototype.disconnect = function (destination, ...rest) {
-    if (destination instanceof AudioDestinationNode) return disconnect.call(this, tapFor(destination.context).node, ...rest)
-    return disconnect.call(this, destination, ...rest)
-  }
-})()`
+}
 
 // What the page-side watcher reports, as findings. The served origin is cut from addresses so a
 // report does not change with the port of the run.
@@ -297,7 +298,9 @@ export async function watchPage(context, served, { add, addEcho, onHostLine = ()
     if (m.type() === 'error') {
       const csp = cspFromConsole(text)
       const message = `console.error: ${text.split(`${served.origin}/`).join('').slice(0, 300)}`
+      const missing = missingFile(text, m.location().url, served.origin)
       if (csp) addEcho('E_CONSOLE_ERROR', message, { code: csp.code })
+      else if (missing) add('E_CONSOLE_ERROR', `${message}: ${missing}`, { file: missing, next: `The game asked for ${missing}, and the output folder has no such file: add it (for a build, to the static folder) or correct the path where the game uses it; upper and lower case count.` })
       else add('E_CONSOLE_ERROR', message)
     }
     else if (text.startsWith(HOST_LINE)) onHostLine(text.slice(HOST_LINE.length))
@@ -320,106 +323,165 @@ export async function watchPage(context, served, { add, addEcho, onHostLine = ()
 
 const HOST_LINE = '[MotionPad → host] '
 
+/** The package path the browser's "Failed to load resource" line is about: it stands in the line's location, never in its text. */
+function missingFile(text, url, origin) {
+  if (!/^Failed to load resource\b.*\b404\b/.test(text) || !url?.startsWith(`${origin}/`)) return null
+  const path = url.slice(origin.length + 1).replace(/[?#].*$/s, '')
+  try { return decodeURIComponent(path).slice(0, 160) } catch { return path.slice(0, 160) }
+}
+
 // The scripted session: cell 5 to start, then a pass over every cell, a pause and resume, and
-// a 2.5 s hold of cell 1 (the exit gesture on the end screen).
+// a 2.5 s hold of cell 1 (the exit gesture on the end screen). The first moments are nobody's: what
+// changes then changes on its own.
 const SESSION = [
+  ['idle'], ['idle'], ['idle'],
   ['tap', 'KeyS'], ['wait', 1500],
   ...['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyD', 'KeyZ', 'KeyX', 'KeyC', 'KeyS', 'KeyE', 'KeyA', 'KeyC'].flatMap(k => [['tap', k], ['wait', 250]]),
   ['probe'],
-  ['deliver', '{"t":"pause"}'], ['wait', 500], ['probe'], ['deliver', '{"t":"resume"}'], ['wait', 500],
+  ['deliver', '{"t":"pause"}'], ['wait', 500], ['probe', { paused: true }], ['deliver', '{"t":"resume"}'], ['wait', 500],
   ['hold', 'KeyQ', 2500],
   ['probe'],
 ]
 
+// The steps of SESSION whose wait also gives a picture, when evidence is asked for: the first, the last and two between.
+const PICTURED = [1, 5, 9, 13]
+const PICTURE_MS = 250
+
+/** How a browser shows the game: { language, screen, players } of an `open` step, or the usual window. */
+export const contextOptions = ({ language, screen } = {}) => ({ viewport: screen ?? { width: 1280, height: 720 }, ...(language ? { locale: language } : {}), serviceWorkers: 'block', permissions: [] })
+
+/** The address a session opens: the layout, the seats or the number of players, and the language asked for. */
+export function gameAddress(served, { layoutId, seats, players, language }) {
+  const query = [layoutId && `layout=${layoutId}`, layoutId && Array.isArray(seats) && `seats=${seats.join(',')}`, players && `players=${players}`, language && `language=${language}`].filter(Boolean)
+  return query.length ? `${served.url}?${query.join('&')}` : served.url
+}
+
 /**
  * Runs the game in headless Chrome. Returns { errors, notes, probes, screenshot }.
  * served: from startGameServer. seats (with layoutId): the layout groups taken, in player order.
+ * shots: steps from seatShots. evidence: also return `evidence` (evidenceOf, what each step did) and
+ * `pictures` ([{ label, data | file }], the ones taken on the way, in order).
  */
-export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60000, layoutId, seats, sessionAudio = false, shots }) {
+export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60000, layoutId, seats, sessionAudio = false, sessionMaxSeconds = SESSION_MAX_SECONDS, shots, evidence = false }) {
   const { chromium } = await import('playwright-core')
   const findings = []
   const echoes = new Map()
   const add = (code, message, extra) => { const f = makeFinding(code, message, extra); findings.push(f); return f }
   const addEcho = (code, message, echo, extra) => echoes.set(add(code, message, extra), echo)
-  const finish = () => foldEchoes(findings, echoes)
+  const gaps = sessionAudio ? soundGaps(sessionMaxSeconds) : null
+  const finish = () => [...foldEchoes(findings, echoes), ...(gaps?.findings() ?? [])]
   const result = (rest) => { const kept = finish(); return { findings: kept, errors: kept.map(f => f.message), ...rest } }
   const notes = []
   const probes = []
   const shotFiles = []
+  const pictures = []
   const hostMessages = []
+  const saidReady = () => hostMessages.includes('{"t":"ready"}')
+  const stage = { page: null }
+  const trail = evidence ? createTrail(stage) : noTrail(stage)
   let browser
   try {
     browser = await launchBrowser(chromium)
   } catch (error) {
-    add('E_BROWSER_MISSING', `cannot start Chrome (${browserLabel()}): ${error.message.split('\n')[0]}${startBlockedNote(error)}`, { key: 'browser' })
+    findings.push(launchFinding(error))
     return result({ notes, probes, screenshot: null, audio: [], session: [] })
   }
   const held = await holdings(browser)
   const timer = setTimeout(() => { add('E_PLAYTEST_TIMEOUT', `playtest took longer than ${timeoutMs} ms`, { key: 'timeout' }); closeBrowser(browser, held) }, timeoutMs)
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', permissions: [] })
-    if (sessionAudio) await context.addInitScript(AUDIO_TAP_SCRIPT)
-    const page = await watchPage(context, served, { add, addEcho, onHostLine: (text) => hostMessages.push(text) })
+    const view = shotsView(shots)
+    const context = await browser.newContext(contextOptions(view))
+    if (sessionAudio) {
+      // A window the game opens loads its own document: only the first page that reports is the game's.
+      let game
+      await context.exposeBinding('__mpsgSound', (source, what) => { game ??= source.page; if (source.page === game) gaps.tell(what, saidReady()) })
+      await context.addInitScript(soundScript(sessionMaxSeconds))
+    }
+    const watchers = { add, addEcho, onHostLine: (text) => hostMessages.push(text) }
+    stage.page = await watchPage(context, served, watchers)
 
     const startedAt = Date.now()
-    await page.goto(layoutId ? `${served.url}?layout=${layoutId}${Array.isArray(seats) ? `&seats=${seats.join(',')}` : ''}` : served.url, { waitUntil: 'load', timeout: 30000 })
-    const ready = await waitFor(() => hostMessages.includes('{"t":"ready"}'), 10000)
+    await stage.page.goto(gameAddress(served, { layoutId, seats, ...view }), { waitUntil: 'load', timeout: 30000 })
+    const ready = await waitFor(saidReady, 10000)
     if (!ready) add('E_READY_TIMEOUT', 'MotionPad.ready() was not called within 10 s of load', { key: 'ready' })
-    const probe = async (label, { record = true } = {}) => {
-      const r = await page.evaluate(() => {
+    const probe = async (label, { record = true, paused } = {}) => {
+      const r = await stage.page.evaluate(() => {
         if (typeof window.__probe !== 'function') return { absent: true }
         try { return { value: JSON.parse(JSON.stringify(window.__probe())) } } catch (e) { return { threw: String(e && e.message || e) } }
       })
       if (r.threw) add('E_PROBE_THREW', `window.__probe() threw: ${r.threw}`, { key: 'probe' })
-      if (!r.absent && record) probes.push({ at: label, ...r })
+      if (!r.absent && record) probes.push({ at: label, ...r, ...(paused ? { paused } : {}) })
       return r
     }
-    if ((await probe('ready')).absent) notes.push('no window.__probe(); state was not sampled')
+    const first = await probe('ready')
+    if (first.absent) notes.push('no window.__probe(); state was not sampled')
+    const idle = [first.value]
+    // Chrome cannot always capture a page; a picture that is only for the overview must not stop the session.
+    const glance = (label) => stage.page.screenshot().then((data) => { pictures.push({ label, data }) }, () => {})
     if (shots) {
-      let n = 0
-      for (const step of shots) {
-        n++
-        if ('cell' in step) { const key = CELL_KEYS[step.cell - 1]; await page.keyboard.down(key); await page.waitForTimeout(step.holdMs ?? 80); await page.keyboard.up(key) }
-        else if ('wait' in step) await page.waitForTimeout(step.wait)
-        else if ('waitFor' in step) {
-          const limit = Date.now() + (step.timeoutMs ?? 10000)
-          for (;;) {
-            // Polling is not recorded sample by sample: only the last probe of the wait is kept.
-            const polled = await probe(`step ${n}`, { record: false })
-            const last = polled.value ?? null
-            const held = probeMatches(last, step.waitFor)
-            if (held || Date.now() > limit) {
-              if (polled.value) probes.push({ at: `step ${n}`, ...polled })
-              if (!held) add('E_SHOTS_STEP', `shots step ${n}: window.__probe() never held ${JSON.stringify(step.waitFor)} (last: ${JSON.stringify(last)})`)
-              break
-            }
-            await page.waitForTimeout(100)
-          }
-        } else if ('shot' in step) {
-          await mkdir(join(outDir, 'shots'), { recursive: true })
-          const file = join(outDir, 'shots', `${layoutId ? `${layoutId}-` : ''}${step.shot}.png`)
-          await page.screenshot({ path: file })
-          shotFiles.push(file)
-        }
+      const readies = () => hostMessages.filter(m => m === '{"t":"ready"}').length
+      const loaded = async (n, load) => {
+        const before = readies()
+        await load()
+        if (!(await waitFor(() => readies() > before, 10000))) add('E_READY_TIMEOUT', `MotionPad.ready() was not called within 10 s of the load in shots step ${n}`, { key: 'ready' })
       }
+      await trail.begin()
+      await followShots(shots, {
+        stage,
+        trail,
+        reload: (n) => loaded(n, () => stage.page.reload({ waitUntil: 'load', timeout: 30000 })),
+        // A context of its own has nothing saved in it. No sound session comes here: its recording would stay with the page before.
+        open: (n, settings) => loaded(n, async () => {
+          await stage.page.context().close()
+          stage.page = await watchPage(await browser.newContext(contextOptions(settings)), served, watchers)
+          await stage.page.goto(gameAddress(served, { layoutId, seats, ...settings }), { waitUntil: 'load', timeout: 30000 })
+        }),
+        read: (label) => probe(label, { record: false }),
+        reached: (at, sample) => probes.push({ at, ...sample }),
+        missed: (n, want, last) => add('E_SHOTS_STEP', `shots step ${n}: window.__probe() never held ${JSON.stringify(want)} (last: ${JSON.stringify(last)})`),
+        shot: async (name) => {
+          await mkdir(join(outDir, 'shots'), { recursive: true })
+          const file = join(outDir, 'shots', `${layoutId ? `${layoutId}-` : ''}${name}.png`)
+          await stage.page.screenshot({ path: file })
+          shotFiles.push(file)
+          pictures.push({ label: name, file })
+        },
+      })
     } else {
       let step = 0
+      let n = 0
       for (const action of SESSION) {
         step++
-        if (action[0] === 'tap') { await page.keyboard.down(action[1]); await page.waitForTimeout(80); await page.keyboard.up(action[1]) }
-        if (action[0] === 'hold') { await page.keyboard.down(action[1]); await page.waitForTimeout(action[2]); await page.keyboard.up(action[1]) }
-        if (action[0] === 'wait') await page.waitForTimeout(action[1])
-        if (action[0] === 'deliver') await page.evaluate((json) => window.__mpDeliver(json), action[1])
-        if (action[0] === 'probe') await probe(`step ${step}`)
+        const next = SESSION[step]?.[0]
+        if (action[0] === 'tap' || action[0] === 'hold') {
+          if (evidence && n === 0) { await glance('start'); await trail.begin(idle) }
+          await trail.foot()
+          await stage.page.keyboard.down(action[1])
+          await stage.page.waitForTimeout(action[0] === 'hold' ? action[2] : 80)
+          await stage.page.keyboard.up(action[1])
+          trail.did(++n, `cell ${CELL_KEYS.indexOf(action[1]) + 1}${action[0] === 'hold' ? ` for ${action[2]} ms` : ''}`, { next })
+          // The sample that follows is judged: a game that reports the tiles stood on sees them free only in a later frame.
+          if (action[0] === 'hold') await stage.page.waitForTimeout(300)
+        }
+        if (action[0] === 'wait') {
+          const look = evidence && PICTURED.includes(n) ? stage.page.waitForTimeout(action[1] - PICTURE_MS).then(() => glance(`step ${n}`)) : null
+          await Promise.all([trail.wait(n, action[1]), look])
+        }
+        if (action[0] === 'deliver') {
+          await stage.page.evaluate((json) => window.__mpDeliver(json), action[1])
+          trail.did(++n, `the app ${JSON.parse(action[1]).t}s the game`, { next, judged: false })
+        }
+        if (action[0] === 'idle' && !sessionAudio) { await stage.page.waitForTimeout(125); idle.push((await probe('idle', { record: false })).value) }
+        if (action[0] === 'probe') await probe(`step ${step}`, action[1])
       }
     }
-    const probed = probes.filter(p => p.value)
-    if (probed.length > 1 && probed.every(p => JSON.stringify(p.value) === JSON.stringify(probed[0].value))) {
-      notes.push(`__probe() never changed during the session: ${JSON.stringify(probed[0].value)}`)
-    }
+    // The fixed script's silence is judged with the host-mode session, as a warning.
+    if (shots && progressOf(probes).moved === false) notes.push(`__probe() never changed during the session: ${JSON.stringify(first.value)}`)
     await mkdir(outDir, { recursive: true })
     const screenshot = join(outDir, layoutId ? `screenshot-${layoutId}.png` : 'screenshot.png')
-    await page.screenshot({ path: screenshot })
+    const last = await stage.page.screenshot({ path: screenshot })
+    const picture = last.toString('base64')
+    if (!shots || !('shot' in shots.at(-1))) pictures.push({ label: 'end', data: last })
     if (hostMessages.includes('{"t":"exit"}')) notes.push('the game called MotionPad.exit() during the session')
 
     const audio = []
@@ -430,11 +492,11 @@ export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60
       for (const path of audioPaths) audio.push({ path, ...(await measureInPage(audioPage, `${served.origin}/${path}`)) })
     }
     const sessionMs = Date.now() - startedAt
-    const session = sessionAudio ? await measureSession(page) : []
-    return result({ notes, probes, screenshot, shots: shotFiles, audio, session, sessionMs, hostMessages })
+    const session = sessionAudio ? await measureSession(stage.page) : []
+    return result({ notes, probes, idle, picture, screenshot, shots: shotFiles, audio, session, sessionMs, hostMessages, evidence: await trail.end(), pictures })
   } catch (error) {
-    add('E_PLAYTEST_STOPPED', `playtest stopped: ${error.message.split('\n')[0]}`, { key: 'stopped' })
-    return result({ notes, probes, screenshot: null, shots: shotFiles, audio: [], session: [], hostMessages })
+    findings.push(stoppedFinding(browser, 'playtest stopped', { error, key: 'stopped' }))
+    return result({ notes, probes, screenshot: null, shots: shotFiles, audio: [], session: [], hostMessages, evidence: await trail.end(), pictures })
   } finally {
     clearTimeout(timer)
     await closeBrowser(browser, held)
@@ -448,9 +510,79 @@ export function browserLabel() {
   return process.env.MPSTUDIO_BROWSER ? `executable ${process.env.MPSTUDIO_BROWSER}` : 'channel "chrome"'
 }
 
-export function launchBrowser(chromium) {
+export async function launchBrowser(chromium) {
+  holdPipes(chromium)
   const base = { headless: true, timeout: 30000, args: BROWSER_ARGS }
-  return chromium.launch(process.env.MPSTUDIO_BROWSER ? { ...base, executablePath: process.env.MPSTUDIO_BROWSER } : { ...base, channel: 'chrome' })
+  const browser = await chromium.launch(process.env.MPSTUDIO_BROWSER ? { ...base, executablePath: process.env.MPSTUDIO_BROWSER } : { ...base, channel: 'chrome' })
+  processes.set(browser, serverOf(browser)?.options?.browserProcess?.process)
+  return browser
+}
+
+const serverOf = (object) => object._connection?.toImpl?.(object)
+// The process behind each browser, and of those that were ended for a broken message how long that one was: none at all, or cut.
+const processes = new WeakMap()
+const broken = new WeakMap()
+const LOST = 'a message from the browser arrived incomplete'
+const lostText = (child) => `${LOST} (${broken.get(child)} bytes), so its session was ended`
+const AGAIN = 'Run the same command again, alone. This happened between the browser and Studio; nothing points at the game.'
+
+/** The finding for a browser that launchBrowser could not start. */
+export const launchFinding = (error) => (error.message.includes(LOST)
+  ? makeFinding('E_PLAYTEST_STOPPED', `the browser stopped at its start: ${error.message.slice(error.message.indexOf(LOST)).split('\n')[0]}`, { key: 'stopped', next: AGAIN })
+  : makeFinding('E_BROWSER_MISSING', `cannot start Chrome (${browserLabel()}): ${error.message.split('\n')[0]}${startBlockedNote(error)}`, { key: 'browser' }))
+
+/** The finding for a session of `browser` that ended early. what: what stopped; error: what its caller caught, if anything. */
+export function stoppedFinding(browser, what, { error, key }) {
+  const child = processes.get(browser)
+  const lost = broken.has(child)
+  const why = lost ? lostText(child) : error?.message.split('\n')[0]
+  return makeFinding('E_PLAYTEST_STOPPED', `${what}${why ? `: ${why}` : ''}`, { key, ...(lost ? { next: AGAIN } : {}) })
+}
+
+/**
+ * Chrome ends every message with a zero byte, also one that it could not write or make
+ * (Chromium's devtools_pipe_handler.cc and devtools_session.cc). Playwright parses what arrived where
+ * nobody can catch the error, and the whole process ends: the command with all it had, or the MCP
+ * server with everybody's calls. So the messages of each browser are taken apart here, and one that
+ * is no JSON ends that browser: an answer may be lost with it, and whoever waits hears that the
+ * browser is gone. This reaches into playwright-core, whose version is pinned;
+ * test/broken-message.test.mjs fails when an update moves what is used here.
+ */
+function holdPipes(chromium) {
+  const server = serverOf(chromium)
+  if (!server?.connectToTransport || Object.hasOwn(server, 'connectToTransport')) return
+  const connect = server.connectToTransport
+  server.connectToTransport = async function (transport, options, ...rest) {
+    const { process: child } = options.browserProcess
+    let parts = []
+    transport._dispatch = (chunk) => {
+      let start = 0
+      for (let end = chunk.indexOf(0); end !== -1; end = chunk.indexOf(0, start)) {
+        const text = Buffer.concat([...parts, chunk.subarray(start, end)]).toString()
+        parts = []
+        start = end + 1
+        setImmediate(() => {
+          if (!transport.onmessage) return
+          let message
+          try {
+            message = JSON.parse(text)
+          } catch {
+            if (!broken.has(child)) broken.set(child, Buffer.byteLength(text))
+            killBrowser(child.pid)
+            transport._pipeRead.destroy()
+            return
+          }
+          transport.onmessage(message)
+        })
+      }
+      parts.push(chunk.subarray(start))
+    }
+    try {
+      return await connect.call(this, transport, options, ...rest)
+    } catch (error) {
+      throw broken.has(child) ? new Error(lostText(child)) : error
+    }
+  }
 }
 
 // Closing by kill follows dsh-game-studios src/core/playtest.ts (MIT, see THIRD_PARTY.md): Chrome's
@@ -503,41 +635,7 @@ export async function waitFor(predicate, ms) {
   return predicate()
 }
 
-// Measures what the tap collected, per context, at the measure's own sample rate.
-async function measureSession(page) {
-  const expression = `(async () => {
-    const measureAudio = ${measureAudio.toString()};
-    const params = ${JSON.stringify(AUDIO_PARAMS)};
-    const out = [];
-    for (const tap of window.__mpTaps || []) {
-      const n = tap.frames;
-      if (!n) continue;
-      const flat = (chunks) => { const a = new Float32Array(n); let at = 0; for (const c of chunks) { a.set(c, at); at += c.length } return a };
-      let channels = [flat(tap.left), flat(tap.right)];
-      const rate = tap.ctx.sampleRate;
-      try {
-        if (rate !== params.sampleRate) {
-          const off = new OfflineAudioContext(2, Math.ceil(n * params.sampleRate / rate), params.sampleRate);
-          const buffer = off.createBuffer(2, n, rate);
-          buffer.copyToChannel(channels[0], 0);
-          buffer.copyToChannel(channels[1], 1);
-          const source = off.createBufferSource();
-          source.buffer = buffer;
-          source.connect(off.destination);
-          source.start();
-          const done = await off.startRendering();
-          channels = [done.getChannelData(0), done.getChannelData(1)];
-        }
-        const r = measureAudio(channels, params);
-        out.push({ ok: r.ok, ratioDb: r.ratioDb, worstHz: r.worstHz, seconds: n / rate });
-      } catch (e) {
-        out.push({ ok: false, error: String(e && e.message || e) });
-      }
-    }
-    return out;
-  })()`
-  return page.evaluate(expression)
-}
+const measureSession = (page) => page.evaluate(`window.__mpSession ? window.__mpSession.measure() : [{ ok: false, error: 'the sound check did not start in this browser' }]`)
 
 // Runs as a CDP expression, which the page's CSP does not govern; the measure function goes in
 // as source text because the page may not evaluate strings itself.
@@ -560,6 +658,16 @@ async function measureInPage(page, url) {
   return page.evaluate(expression)
 }
 
+// Any name or tag a page needs to make a sound. An engine's runtime carries them whether or not the
+// game has sound, and what a .pck holds is not seen: only a package with no trace of any is called silent.
+const SOUND_CODE = /Audio|speechSynthesis|<(?:audio|video)\b|["'`](?:audio|video)["'`]/
+const NO_SOUND = 'no sound: nothing in the game\'s files can play one. A sound on each step tells a player the mat felt it without looking down (`mpstudio skill game-audio`); if silence is the design, ignore this'
+
+export const canPlaySound = (files) => [...files].some(([path, data]) => {
+  const ext = extensionOf(path)
+  return AUDIO_EXTENSIONS.has(ext) || ext === '.wasm' || ((ext === '.js' || ext === '.html') && SOUND_CODE.test(data.toString('utf8')))
+})
+
 /** Who judged a package: the checker's name and version, and a hash of every rule and limit it applied. */
 export function checkerInfo(limits) {
   const { limits: applied } = resolveLimits(limits)
@@ -567,6 +675,9 @@ export function checkerInfo(limits) {
   const canonical = (v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : Array.isArray(v) ? v.map(canonical) : v)
   return { name: 'mpstudio', version: VERSION, rules: createHash('sha256').update(JSON.stringify(canonical(rules))).digest('hex').slice(0, 16) }
 }
+
+// The next step when a context of the game runs at another rate, where the tap measures (session-recorder.js).
+const ASK_48000 = `Give every audio context of the game sampleRate 48000, an OfflineAudioContext too (new AudioContext({ sampleRate: 48000 })), and check again: at another rate the sound is measured in a way that loses parts of it on a busy computer, changes the rate itself and cuts what is rendered offline, and each of these can make clean sound look like high-frequency sound. If it fails at 48000 too, ${CODES.E_SESSION_AUDIO.next[0].toLowerCase()}${CODES.E_SESSION_AUDIO.next.slice(1)}`
 
 const hz = (s) => `high-frequency content ${s.ratioDb === null ? 'over the absolute threshold' : `${s.ratioDb.toFixed(1)} dB vs baseline`} near ${Math.round(s.worstHz)} Hz (limit ${AUDIO_PARAMS.limitDb} dB above ${AUDIO_PARAMS.ceilingHz} Hz)`
 
@@ -588,14 +699,19 @@ export async function runCheck({ files, serve, outDir, sessionAudio = false, ses
   const problem = padProblem(pad)
   if (problem) found.push(makeFinding('E_PAD', `pad: ${problem}`, { file: 'game.json' }))
   const layoutIds = problem ? [] : normalizePad(pad).layouts.map(l => l.id)
+  const seatedShots = sessionShots && seatShots(sessionShots, problem ? undefined : pad)
   const served = await startGameServer(serve)
   let result
   try {
     const { devicePasses, keyboardSummary } = await import('./host-session.js')
     result = await playtest(served, { outDir, audioPaths })
+    // How long the keyboard session took is not how long anything listened.
+    result.sessionMs = null
     found.push(...tagLayout(result.findings, layoutIds[0]))
     const notes = result.notes
     const probes = result.probes
+    const mute = !canPlaySound(files)
+    if (mute) notes.push(NO_SOUND)
     const keyboard = new Map([[layoutIds[0], keyboardSummary(result)]])
     for (const layoutId of layoutIds.slice(1)) {
       const more = await playtest(served, { outDir, layoutId })
@@ -614,12 +730,17 @@ export async function runCheck({ files, serve, outDir, sessionAudio = false, ses
     // A second, separate run so the first one's timing is not disturbed by the tap; it measures
     // everything the game played, which includes sound made in code.
     if (sessionAudio) {
-      const second = await playtest(served, { outDir: join(outDir, 'session'), sessionAudio: true, shots: sessionShots, ...(sessionShots ? { timeoutMs: 180000 } : {}) })
+      const second = await playtest(served, { outDir: join(outDir, 'session'), sessionAudio: true, shots: seatedShots, ...(sessionShots ? { timeoutMs: 180000 } : {}) })
       result.session = second.session
       result.sessionMs = second.sessionMs ?? null
       result.sessionScripted = sessionShots !== undefined
-      if (!second.session.length) notes.push('whole-session sound: the game played nothing through Web Audio during the session')
-      for (const f of second.findings) if (['E_BROWSER_MISSING', 'E_PLAYTEST_STOPPED', 'E_PLAYTEST_TIMEOUT'].includes(f.code)) found.push(makeFinding(f.code, `[session] ${f.message}`, { key: `session:${f.code}` }))
+      const unmeasured = second.findings.filter(f => f.code === 'E_SESSION_AUDIO_MEASURE')
+      const failed = second.findings.filter(f => ['E_BROWSER_MISSING', 'E_PLAYTEST_STOPPED', 'E_PLAYTEST_TIMEOUT'].includes(f.code))
+      found.push(...unmeasured, ...failed.map(f => makeFinding(f.code, `[session] ${f.message}`, { key: `session:${f.code}`, next: f.next })))
+      // Silence is only what a whole session was listened to for, and a game that has no sound has its own note.
+      const heard = second.session.some(s => !s.error && !(s.ok && s.silent))
+      const unsure = mute || unmeasured.length || failed.length || second.session.some(s => s.error)
+      result.sessionHeard = heard || (unsure ? null : false)
     }
   } finally {
     await served.close()
@@ -628,19 +749,38 @@ export async function runCheck({ files, serve, outDir, sessionAudio = false, ses
     if (a.error) found.push(makeFinding('E_AUDIO_DECODE', `${a.path}: cannot decode: ${a.error}`, { file: a.path }))
     else if (!a.ok) found.push(makeFinding('E_AUDIO_RULE', `${a.path}: ${hz(a)}`, { file: a.path }))
   }
-  ;(result.session ?? []).forEach((s, i) => {
-    if (s.error) found.push(makeFinding('E_SESSION_AUDIO_MEASURE', `session sound ${i + 1}: cannot measure: ${s.error}`, { key: `s${i}` }))
-    else if (!s.ok) found.push(makeFinding('E_SESSION_AUDIO', `session sound ${i + 1}: ${hz(s)}`, { key: `s${i}` }))
+  const session = result.session ?? []
+  const otherRate = (s) => s.rate !== undefined && s.rate !== AUDIO_PARAMS.sampleRate
+  session.forEach((s, i) => {
+    const key = `s${i}`
+    const sound = `session sound ${i + 1}${otherRate(s) ? ` (sampleRate ${s.rate})` : ''}`
+    if (s.error) found.push(makeFinding('E_SESSION_AUDIO_MEASURE', `${sound}: cannot measure: ${s.error}`, { key, next: otherRate(s) ? ASK_48000 : undefined }))
+    // A sound at 48000 may be one that was rendered at the other rate.
+    else if (!s.ok) found.push(makeFinding('E_SESSION_AUDIO', `${sound}: ${hz(s)}`, { key, next: session.some(otherRate) ? ASK_48000 : undefined }))
   })
   const findings = consolidate(found, { layoutCount: layoutIds.length })
-  const report = { ok: !findings.some(f => f.severity === 'error'), checker: checkerInfo(limits), findings, errors: errorMessages(findings), warnings: warningMessages(findings), notes: result.notes, probes: result.probes, audio: result.audio, session: result.session ?? [], sessionMs: result.sessionMs ?? null, sessionScripted: result.sessionScripted ?? false, screenshot: result.screenshot, host: result.host ?? [], screens: result.screens ?? [], sizes: sizeReport(files), limits: limitsLine(tightened) }
+  const report = { ok: !findings.some(f => f.severity === 'error'), checker: checkerInfo(limits), findings, errors: errorMessages(findings), warnings: warningMessages(findings), notes: result.notes, probes: result.probes, audio: result.audio, session, sessionMs: result.sessionMs ?? null, sessionScripted: result.sessionScripted ?? false, sessionHeard: result.sessionHeard ?? null, screenshot: result.screenshot, host: result.host ?? [], screens: result.screens ?? [], sizes: sizeReport(files), limits: limitsLine(tightened) }
   await mkdir(outDir, { recursive: true })
   await writeFile(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
   return { ...report, outDir }
 }
 
+/**
+ * What the whole-session sound run is told as, in the closing screen, in a machine result and by export;
+ * null when there was none. heard: whether the game played a sound; null when nobody can say, since the
+ * game has no sound, or not all of it was measured. example: a file of steps, when nothing was heard.
+ */
+export function sessionSound({ sessionMs = null, sessionScripted = false, sessionHeard = null }) {
+  if (sessionMs === null) return null
+  const seconds = Number((sessionMs / 1000).toFixed(1))
+  const session = `${seconds.toFixed(1)} s of ${sessionScripted ? 'a scripted' : 'the fixed'} session`
+  const known = { heard: sessionHeard, seconds, scripted: sessionScripted }
+  if (sessionHeard === false) return { ...known, say: `whole-session sound: NOTHING WAS HEARD in ${session}, so nothing of the sound this game plays was measured. To measure it, run check with --session-audio --shots <file.json> (MCP: sessionAudio and shots) and steps that play to a moment with sound. A sound file that an <audio> element plays is not heard here; it is measured as a file.`, example: SOUND_SHOTS_EXAMPLE }
+  return { ...known, say: `whole-session sound: listened for ${session}; sound that starts later, or in a state the session does not reach, is not measured${sessionScripted ? '' : ' (pass a --shots script to cover more of the game)'}` }
+}
+
 /** The closing screen of `check`: result, counts by category, where the files are. */
-export function summaryLines({ findings, screenshot, reportPath, sizes, sessionMs = null, sessionScripted = false }) {
+export function summaryLines({ findings, screenshot, reportPath, sizes, ...session }) {
   const errors = findings.filter(f => f.severity === 'error')
   const warnings = findings.filter(f => f.severity === 'warning')
   const lines = [`==== check: ${errors.length ? 'FAIL' : 'PASS'} ====`, `${errors.length} error(s), ${warnings.length} warning(s)`]
@@ -650,7 +790,8 @@ export function summaryLines({ findings, screenshot, reportPath, sizes, sessionM
     lines.push(`size: about ${kb(sizes.packed)} packed (${kb(sizes.bytes)} as files)`)
     for (const r of sizes.rows.slice(0, 5)) lines.push(`  ${r.ext}: ${kb(r.packed)} (${r.files} file(s), ${kb(r.bytes)} as files)`)
   }
-  if (sessionMs !== null) lines.push(`whole-session sound: listened for ${(sessionMs / 1000).toFixed(1)} s of ${sessionScripted ? 'a scripted' : 'the fixed'} session; sound that starts later, or in a state the session does not reach, is not measured${sessionScripted ? '' : ' (pass a --shots script to cover more of the game)'}`)
+  const sound = sessionSound(session)
+  if (sound) lines.push(sound.say, ...(sound.example ? [`  for example ${sound.example}`] : []))
   lines.push(`screenshot: ${screenshot ?? '(none)'}`, `report: ${reportPath}`)
   return lines
 }

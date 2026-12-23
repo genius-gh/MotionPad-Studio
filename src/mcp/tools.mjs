@@ -9,29 +9,34 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { authorKeyInfoFromRecord, createAuthorKey, describeAuthorKey, keyDir } from '../core/authorkey.js'
 import { fingerprint, rawPublicKey } from '../core/keys.js'
 import { CREATED_NON_DEFAULT, isDefaultKeyFolder } from '../core/key-folder.js'
-import { dashboardFlow, exportFlow, exportManyFlow, keyCreatedNotice, pairFlow, sensorFlow } from '../handoff/flows.js'
+import { dashboardFlow, exportFlow, exportManyFlow, keyCreatedNotice, nextLines, PAGE_NOT_STARTED, pairFlow, sensorFlow } from '../handoff/flows.js'
 import { keyPageFlow, keyResultLines } from '../handoff/key-flows.js'
 import { openInBrowser } from '../handoff/open.js'
 import { IDLE_MS, startHandoff } from '../handoff/server.js'
 import { createHandoffs } from './handoffs.mjs'
+import { createRuns } from './runs.mjs'
 import { createProject, KITS } from '../core/create.js'
 import { buildProject } from '../core/build.js'
-import { relativeInProject } from '../core/findings.js'
+import { overviewText, playtestExtra } from '../core/evidence.js'
 import { PROJECT_FILE, readProjectConfig } from '../core/package.js'
-import { projectStatus } from '../core/project-check.js'
-import { parseShots } from '../core/shots.js'
+import { checkTarget, playtestProject, projectStatus } from '../core/project-check.js'
+import { SECONDS } from '../core/play.js'
+import { pictureLines, playProject, playResult } from '../core/play-project.js'
+import { PLAYERS } from '../core/players.js'
+import { gamePageNote } from '../core/server.js'
+import { parseShotsText } from '../core/shots.js'
 import { checkerInfo } from '../core/check.js'
-import { doctorLines, runDoctor } from '../core/doctor.js'
+import { doctorLines, findOnPath, runDoctor } from '../core/doctor.js'
 import { historyLines, historyReport } from '../core/history.js'
 import { listingLines, listingReport } from '../core/listing.js'
 import { TAG_GROUPS, retiredTag, tagInfo, tagLines, tagReport } from '../core/tags.js'
-import { errorResult, findingLines, machineResult, makeFinding, rejectedNext, sanitizeText, StudioError } from '../core/findings.js'
+import { errorResult, findingLines, machineResult, makeFinding, rejectedNext, relativeInProject, sanitizeText, SHOTS_EXAMPLE, StudioError } from '../core/findings.js'
 import { perfLines, perfReport } from '../core/perf-report.js'
 import { reviewLines, reviewReport } from '../core/review-report.js'
 import { applyUpgrade, upgradeLines, upgradePlan, upgradeSummary } from '../core/upgrade.js'
 import { initLines, initProject } from '../core/init.js'
 import { listSkills, readSkill } from '../core/skills.js'
-import { buildAndCheck, buildAndPlaytest, installKitLibraries, startPreview } from '../core/workflow.js'
+import { buildIfProject, installKitLibraries, startPreview } from '../core/workflow.js'
 
 const PHONE_NOTE = 'A pass on the desktop is not a pass on a phone: the desktop browser is not the phone\'s web view.'
 
@@ -124,7 +129,7 @@ function historyForAgent(r) {
   }
 }
 
-const projectDir = { type: 'string', description: 'The game project folder (it holds game.json).' }
+const projectDir = { type: 'string', description: 'The game project folder (it holds game.json): its name inside the games folder this server was started for, or its full path on this computer. When your own shell sees other paths (a sandbox, a mounted copy), give the name.' }
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 
 const PROTOCOL = 'When the result says state "waiting-for-person", a person has to act on a page Studio opened on this computer: tell them what tellThePerson says (including how long the page lives: only while this server runs), wait until they say they are done, then call handoff_status with the handoff id. Do not poll in a loop, and never ask for or type their passphrase: it never passes through you.'
@@ -171,32 +176,44 @@ function waitingReply(session) {
 
 /** What handoff_status says for a session that ended or still waits. */
 function statusReply(report) {
-  const structured = { state: report.state, ...(report.detail ? { detail: report.detail } : {}), ...(report.result ? { result: report.result } : {}) }
+  const structured = { state: report.state, ...(report.detail ? { detail: report.detail } : {}), ...(report.pageState ? { pageState: report.pageState } : {}), ...(report.result ? { result: report.result } : {}) }
   const lines = [`state: ${report.state}`]
   if (report.state === 'waiting-for-person') lines.push('the person has not finished; ask them, and call again once they say they are done')
+  if (report.pageState === 'no-script') lines.push(PAGE_NOT_STARTED)
   for (const line of report.lines ?? []) lines.push(line)
   return { structured, text: lines.join('\n') }
 }
 
+/** What an export leaves to do (leftToDo in flows.js): fixed sentences with a file name in them. */
+const nextForAgent = (next) => Object.fromEntries(Object.entries(next).map(([name, line]) => [name, safe(line, 500)]))
+
+/** Why a game was not exported: the reason and, when its check failed, the errors it found, in the words of exportGame. */
+const refusalForAgent = (r) => ({ message: safe(r.message, 500), ...(r.errors ? { errors: r.errors.slice(0, 20).map(e => safe(e, 1000)) } : {}) })
+const refusalLines = (r) => [r.message, ...(r.errors ?? []).map(e => `    - ${e}`)]
+
 function exportResultForAgent(r) {
-  return { file: safe(r.file, 200), bytes: r.bytes, sha256: safe(r.sha256, 64), fingerprint: safe(r.fingerprint, 64), keyCreated: r.keyCreated === true, notices: r.notices.map(n => safe(n, 1500)), next: { upload: safe(r.next.upload, 300), pair: safe(r.next.pair, 400), pairCommand: safe(r.next.pairCommand, 200) } }
+  return { file: safe(r.file, 200), bytes: r.bytes, sha256: safe(r.sha256, 64), fingerprint: safe(r.fingerprint, 64), keyCreated: r.keyCreated === true, notices: r.notices.map(n => safe(n, 1500)), next: nextForAgent(r.next), ...(r.pageState && r.pageState !== 'running' ? { pageState: r.pageState } : {}) }
 }
 
 function manyResultForAgent(r) {
   const games = r.games.map(g => (g.ok
     ? { ok: true, file: safe(g.file, 200), bytes: g.bytes, sha256: safe(g.sha256, 64), fingerprint: safe(g.fingerprint, 64), notices: g.notices.map(n => safe(n, 1500)) }
     : { ok: false, file: safe(g.file, 200), message: safe(g.message, 500) }))
-  return { games, notices: r.notices.map(n => safe(n, 1500)), next: 'Upload the files yourself on a compatible publishing service, after signing in there. Studio never uploads anything.' }
+  return { games, notices: r.notices.map(n => safe(n, 1500)), ...(r.next ? { next: nextForAgent(r.next) } : {}) }
 }
 
-const manyLines = (r) => [...r.games.flatMap(g => (g.ok ? [`exported: ${g.file}`, `  size: ${g.bytes} bytes`, `  sha256: ${g.sha256}`, `  fingerprint: ${g.fingerprint}`, ...g.notices.map(n => `  notice: ${n}`)] : [`not written: ${g.file}: ${g.message}`])), ...r.notices.map(n => `notice: ${n}`), `next: ${r.next}`]
+const nextText = (next) => (next ? nextLines(next).map(line => `next: ${line}`) : [])
+const manyLines = (r) => [...r.games.flatMap(g => (g.ok ? [`exported: ${g.file}`, `  size: ${g.bytes} bytes`, `  sha256: ${g.sha256}`, `  fingerprint: ${g.fingerprint}`, ...g.notices.map(n => `  notice: ${n}`)] : [`not written: ${g.file}: ${g.message}`])), ...r.notices.map(n => `notice: ${n}`), ...nextText(r.next)]
 
 /** The reply of an export that ended inside the call itself. */
 function finishedExport(final) {
   const r = final.result
-  if (final.state === 'done') return { structured: { state: 'done', result: r }, text: `exported: ${r.file}\nsize: ${r.bytes} bytes\nsha256: ${r.sha256}\nfingerprint: ${r.fingerprint}\n${r.notices.map(n => `notice: ${n}`).join('\n')}${r.notices.length ? '\n' : ''}next: ${r.next.upload}\nnext: ${r.next.pair}` }
-  return { structured: { state: final.state, result: r }, text: `export ${final.state}: ${r.message}${(r.notices ?? []).map(n => `\nnotice: ${n}`).join('')}`, isError: final.state === 'stopped' }
+  if (final.state === 'done') return { structured: { state: 'done', result: r }, text: `exported: ${r.file}\nsize: ${r.bytes} bytes\nsha256: ${r.sha256}\nfingerprint: ${r.fingerprint}\n${[...r.notices.map(n => `notice: ${n}`), ...nextText(r.next), ...(r.pageState === 'no-script' ? [PAGE_NOT_STARTED] : [])].join('\n')}` }
+  return { structured: { state: final.state, result: r }, text: [`export ${final.state}: ${refusalLines(r).join('\n')}`, ...(r.notices ?? []).map(n => `notice: ${n}`)].join('\n'), isError: final.state === 'stopped' }
 }
+
+// How long a call waits for a page it just opened to say whether it came up; it usually takes a second or two.
+const PAGE_START_MS = 8000
 
 const deferred = () => {
   const d = {}
@@ -204,23 +221,41 @@ const deferred = () => {
   return d
 }
 
+const LONG = 'When it takes longer than a host waits for one call, the answer is state "working" with a run id: call the tool again with the same arguments and that run.'
+const runId = { type: 'string', description: 'The run id of an answer "working": waits for that run and starts nothing.' }
+
+function playReply(r, dir) {
+  const result = playResult(r)
+  const lines = [...r.lines, ...pictureLines(r, (file) => relativeInProject(file, dir)), ...(r.film ? ['The film strip is the picture with this answer.'] : []), ...result.findings.flatMap(f => findingLines(f))]
+  return { structured: result, text: lines.map(line => sanitizeText(line, [dir])).join('\n'), ...(r.film ? { image: { data: r.film.data.toString('base64'), mimeType: 'image/jpeg' } } : {}), isError: !result.ok }
+}
+
 /**
- * state: { root, previews:Map, log(line) }.
- * Every handler gets (args, ctx) with ctx.progress(line) and returns { structured, text }.
+ * state: { root, previews:Map, log(line), answerMs }.
+ * Every handler gets (args, ctx) with ctx.progress(line) and returns { structured, text }. heavy: it
+ * builds or opens a browser, so it waits until no other such call runs; a function decides it by the
+ * arguments, and ctx.inTurn(job) is the same wait for a part of the work. Every heavy tool is a run
+ * (runs.mjs). once: calling it a second time would make a second thing, not the same one again.
  */
 export function createTools(state) {
   const handoffs = (state.handoffs ??= createHandoffs())
   state.dashboards ??= new Map()
   state.pendingSensors ??= new Set()
+  const runs = (state.runs ??= createRuns({ answerMs: state.answerMs }))
   const maskKeyFolder = (text) => safe(String(text).split(keyDir()).join('<key folder>'), 500)
   const ms = (seconds) => (seconds === undefined ? undefined : seconds * 1000)
-  const project = async (dir, { mustExist = true } = {}) => {
+  const at = (dir) => resolve(state.root ?? '.', dir)
+  const folderOf = (dir, { mustExist = true } = {}) => {
     if (typeof dir !== 'string' || dir === '') throw new Error('projectDir must be a path')
-    const full = resolve(dir)
-    if (state.root) confine(state.root, full, 'projectDir')
+    if (state.root && !existsSync(state.root)) throw new StudioError('the folder for the games that this server was started with is not there (moved, renamed or on a drive that is not connected)', 'E_ARGS', 'Ask the person to put the folder back, or to choose another one where this server is set up (in the Claude app: the settings of the MotionPad Studio extension), then try again.')
+    const full = at(dir)
+    if (state.root) {
+      try { confine(state.root, full, 'projectDir') } catch (error) { throw new StudioError(error.message, 'E_ARGS', 'Name a folder inside the games folder this server was started for; "my-game" is one in it.') }
+    }
     if (mustExist && !existsSync(join(full, PROJECT_FILE))) throw new StudioError(`the folder has no ${PROJECT_FILE}; it is not a game project (use create first)`, 'E_PROJECT_MISSING')
     return full
   }
+  const project = async (dir, options) => folderOf(dir, options)
   const failLines = (errors) => errors.slice(0, 20).map(e => `  - ${e}`).join('\n')
   // What an agent reads back: the machine result, and the same findings as plain lines.
   const findingText = (result) => result.findings.flatMap(f => findingLines(f)).join('\n')
@@ -256,18 +291,21 @@ export function createTools(state) {
     {
       name: 'create',
       heavy: true,
+      once: true,
       description: 'Create a game project from a kit (webgl-2d, webgl-3d or godot). The folder must be new or empty. webgl-3d also runs npm install for its libraries unless install is false. It also writes the Studio rules block into AGENTS.md and the CLAUDE.md import, as init does; MCP settings are not written (run init with mcp for that).',
       inputSchema: object({ projectDir, kit: { type: 'string', enum: Object.keys(KITS) }, id: { type: 'string' }, title: { type: 'string' }, install: { type: 'boolean', description: 'Run npm install for kits that list libraries (default true).' } }, ['projectDir']),
       async run(a, ctx) {
         const dir = await project(a.projectDir, { mustExist: false })
+        const fetches = a.install !== false && existsSync(new URL('package.json', KITS[a.kit ?? 'webgl-2d']))
+        if (fetches && findOnPath('npm') === null) throw new StudioError('nothing was created: this kit fetches its library with npm, a part of Node.js, and there is no npm on the PATH of this server', 'E_ARGS', 'Ask the person to install Node.js 24 or newer from nodejs.org and then to quit and reopen the app this server runs in; or use the kit webgl-2d or godot, which need no npm.')
         const made = await createProject({ dir, kit: a.kit, id: a.id, title: a.title })
         let installed = null
-        if (made.files.includes('package.json') && a.install !== false) {
+        if (fetches) {
           ctx.progress('installing the kit\'s libraries with npm')
           installed = (await installKitLibraries(made.dir)) === 0
         }
         const id = safe(made.id, 64)
-        return { structured: { id, files: made.files.map(f => safe(f, 200)), installed }, text: `created ${id} (${made.files.length} files)${installed === false ? '; npm install failed: run it in the project folder before build' : ''}` }
+        return { structured: { id, files: made.files.map(f => safe(f, 200)), installed }, text: `created ${id} (${made.files.length} files)${installed === false ? '; npm install failed (this computer may be offline): run it in the project folder before build, or create the game again in another folder' : ''}\nnext: choose a Genre: the tags tool with group "kind" lists the ids; put one or two in "tags" in game.json (check and export refuse a game without one), then run check` }
       },
     },
     {
@@ -286,7 +324,7 @@ export function createTools(state) {
     },
     {
       name: 'preview',
-      description: `Start or stop the preview server for a project: it serves the built game on 127.0.0.1 with the MotionPad runtime injected; the keyboard (Q W E / A S D / Z X C = cells 1-9) stands in for the mat. Returns one address per declared mat layout. The game's MotionPad.storage works as in a host, limits included, and is kept on this computer outside the project (the command line mpstudio clean <dir> --saves empties it). Run build first. open: true also opens the game in the person's browser. sensor: true makes a phone the mat: a page opens in the person's browser with a code to scan with a compatible app on the phone; this is a step that needs a person, so the call answers waiting-for-person (with the preview addresses once it runs) and handoff_status says done once the phone is connected. host (optional) is the address of this computer the phone can reach; without it the person picks on the page. The page address is returned (as url) only when no browser could be started for it; that is the weaker mode, because whoever holds the address can use the page, so what protects a passphrase-protected key is then the passphrase alone, not who opened the page. ${PROTOCOL}`,
+      description: `Start or stop the preview server for a project: it serves the built game on 127.0.0.1 with the MotionPad runtime injected; the keyboard (Q W E / A S D / Z X C = cells 1-9) stands in for the mat. Returns one address per declared mat layout. The game's MotionPad.storage works as in a host, limits included, and is kept on this computer outside the project (the command line mpstudio clean <dir> --saves empties it). Run build first. open: true also opens the game in the person's browser; pageState then says how its page came up (ready; not-ready or no-script with what to do). sensor: true makes a phone the mat: a page opens in the person's browser with a code to scan with a compatible app on the phone; this is a step that needs a person, so the call answers waiting-for-person (with the preview addresses once it runs) and handoff_status says done once the phone is connected. host (optional) is the address of this computer the phone can reach; without it the person picks on the page. The page address is returned (as url) only when no browser could be started for it; that is the weaker mode, because whoever holds the address can use the page, so what protects a passphrase-protected key is then the passphrase alone, not who opened the page. ${PROTOCOL}`,
       inputSchema: object({ projectDir, action: { type: 'string', enum: ['start', 'stop'] }, open: { type: 'boolean', description: 'Also open the game in the browser.' }, sensor: { type: 'boolean', description: 'Use a phone as the mat (a person scans a code).' }, host: { type: 'string', description: 'With sensor: the address of this computer the phone can reach.' }, waitSeconds }, ['projectDir', 'action']),
       async run(a) {
         const dir = await project(a.projectDir)
@@ -300,20 +338,33 @@ export function createTools(state) {
           await running.served.close()
           return { structured: { running: false }, text: 'preview stopped' }
         }
-        const openGame = async (addresses) => (a.open === true ? (await openInBrowser(addresses[0].url, { openBrowser: true })).opened === true : undefined)
+        // How the game's page came up in the person's browser; one just opened gets a moment to say so.
+        const came = async (r, opened) => {
+          const pageState = opened === true ? await r.page.settled(PAGE_START_MS) : r.page.state
+          const note = gamePageNote(pageState)
+          return { state: pageState, note: note ? `\n${note}` : '' }
+        }
+        const openGame = async (r) => {
+          if (a.open !== true) return undefined
+          r.page.again()
+          return (await openInBrowser(r.addresses[0].url, { openBrowser: true })).opened === true
+        }
         const shape = (r, opened) => ({ structured: { running: true, addresses: r.addresses, ...(opened === undefined ? {} : { opened }), ...(r.sensorFlow ? { sensor: r.sensorFlow.state().status } : {}) }, text: `preview running (loopback only):\n${r.addresses.map(x => x.url).join('\n')}${opened === undefined ? '' : opened ? '\nopened in the person\'s browser' : '\nthe browser was not started; give the person the address'}` })
         if (running) {
           if (a.sensor === true && !running.sensorFlow) throw new StudioError('a preview is already running without the phone sensor; stop it first, then start it again with sensor: true', 'E_ARGS')
           const waiting = a.sensor === true ? handoffs.waiting(`preview:${dir}`) : null
           if (waiting) return { ...waitingReply(waiting), structured: { ...waitingReply(waiting).structured, preview: { running: true, addresses: running.addresses } } }
-          const r = shape(running, await openGame(running.addresses))
-          return { structured: r.structured, text: `preview already running:\n${running.addresses.map(x => x.url).join('\n')}` }
+          const opened = await openGame(running)
+          const page = await came(running, opened)
+          const r = shape(running, opened)
+          return { structured: { ...r.structured, pageState: page.state }, text: `preview already running:\n${running.addresses.map(x => x.url).join('\n')}${page.note}` }
         }
         if (a.sensor !== true) {
           const started = await startPreview(dir, { log: state.log })
           state.previews.set(dir, started)
-          const opened = await openGame(started.addresses)
-          return { structured: { running: true, addresses: started.addresses, dist: relativeInProject(started.config.distDir, dir) ?? '.', ...(opened === undefined ? {} : { opened }) }, text: `preview running (loopback only):\n${started.addresses.map(x => `${x.url}   (${x.layout}, up to ${x.players} player(s))`).join('\n')}${opened === undefined ? '' : opened ? '\nopened in the person\'s browser' : '\nthe browser was not started; give the person the address'}\n${PHONE_NOTE}` }
+          const opened = await openGame(started)
+          const page = await came(started, opened)
+          return { structured: { running: true, addresses: started.addresses, dist: relativeInProject(started.config.distDir, dir) ?? '.', ...(opened === undefined ? {} : { opened }), pageState: page.state }, text: `preview running (loopback only):\n${started.addresses.map(x => `${x.url}   (${x.layout}, up to ${x.players} player(s))`).join('\n')}${opened === undefined ? '' : opened ? '\nopened in the person\'s browser' : '\nthe browser was not started; give the person the address'}${page.note}\n${PHONE_NOTE}` }
         }
         const key = `preview:${dir}`
         const existing = handoffs.waiting(key)
@@ -330,7 +381,7 @@ export function createTools(state) {
             const started = await startPreview(dir, { sensor, log: state.log })
             const entry = { ...started, sensorFlow: flow }
             state.previews.set(dir, entry)
-            await openGame(started.addresses)
+            await openGame(started)
             ready = entry
           } catch (error) {
             final = { state: 'stopped', result: { message: safe(error.message, 300) } }
@@ -363,36 +414,73 @@ export function createTools(state) {
     },
     {
       name: 'playtest',
-      heavy: true,
-      description: 'Build, then run one headless browser session on the game: a fixed keyboard script, or the steps of a shots file (a JSON file inside the project: { "steps": [ {"cell":1}, {"wait":500}, {"waitFor":{"state":"play"}}, {"shot":"name"} ] }) that takes screenshots at chosen game states. Returns the errors, probe samples and screenshot paths.',
-      inputSchema: object({ projectDir, shots: { type: 'string', description: 'Path of a shots file inside the project.' }, layout: { type: 'string', description: 'A mat layout id declared in game.json.' } }, ['projectDir']),
+      heavy: (a) => !a.play,
+      kind: (a) => (a.play ? 'play' : 'playtest'),
+      description: `Build, then run one headless browser session on the game: a fixed keyboard script, or the steps of a shots file inside the project. Returns what each step did (window.__probe() before and after, shortened, and whether it moved the game on), the errors, the paths of the screenshots, and one picture that shows them all: look at it. A shots file plays the game to the states you want to see. It can press tiles one by one or together, hold them down across other steps, wait for a probe value, take named screenshots, load the page again keeping its saves, and open the game in another language, screen size or number of players: ${SHOTS_EXAMPLE} A tile can also be { "player": 0, "key": "left" }. With play: true simulated players play instead (${Object.entries(PLAYERS).map(([name, { what }]) => `${name}: ${what.replaceAll('`', '')}`).join('; ')}), each for as long as you say, and the answer is a small table of what happened to the game under each and one film strip. It is evidence, never a pass or a fail, and no real person.`,
+      inputSchema: object({ projectDir, shots: { type: 'string', description: 'Path of a shots file inside the project. Without it a fixed script steps on every tile once or twice, which rarely gets past a title screen.' }, layout: { type: 'string', description: 'A mat layout id declared in game.json.' }, play: { type: 'boolean', description: 'Let simulated players play (not together with shots).' }, who: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: Object.keys(PLAYERS).length, description: `With play: which of ${Object.keys(PLAYERS).join(', ')}; all of them without it.` }, players: { type: 'integer', minimum: 1, maximum: 8, description: 'With play: how many people are at the mat.' }, seconds: { type: 'integer', minimum: SECONDS.min, maximum: SECONDS.max, description: `With play: how long each plays (default ${SECONDS.usual}; a whole round often needs more, and the answer says so).` }, seed: { type: 'integer', minimum: 0, maximum: 4294967295, description: 'With play: the seed an earlier answer named, to have the same choices again.' } }, ['projectDir']),
+      before(a) {
+        const dir = folderOf(a.projectDir)
+        const stray = a.play ? undefined : ['who', 'players', 'seconds', 'seed'].find(name => a[name] !== undefined)
+        if (stray) throw new StudioError(`${stray} belongs to play: true`, 'E_ARGS')
+        if (!a.play) return
+        if (a.shots !== undefined) throw new StudioError('play and shots are two ways to play: give one of them', 'E_ARGS')
+        // Two at once would write their pictures into one folder.
+        const going = runs.find(r => r.kind === 'play' && r.about === dir && !r.over)
+        if (going) throw new StudioError(`simulated players are still playing this project: ask for them with run: "${going.id}"`, 'E_ARGS')
+      },
       async run(a, ctx) {
         const dir = await project(a.projectDir)
+        if (a.play) {
+          // The turn is over once the game is built and read: waiting for the players inside it would
+          // keep every other call from answering.
+          const r = await new Promise((ok, no) => {
+            ctx.inTurn(() => new Promise((begun) => {
+              ctx.progress('building, then the simulated players play')
+              const onStart = (plan) => { ctx.progress(`playing, ${plan.seconds} s a player, seed ${plan.seed}`); begun() }
+              buildIfProject(dir).then(() => playProject(dir, { who: a.who, layoutId: a.layout, players: a.players, seconds: a.seconds, seed: a.seed, onStart })).then(ok, no).finally(begun)
+            })).catch(no)
+          })
+          return playReply(r, dir)
+        }
         let shots
-        if (a.shots !== undefined) shots = parseShots(JSON.parse(await readProjectText(dir, a.shots, 'shots')))
-        ctx.progress('building and running the headless session')
-        const r = await buildAndPlaytest(dir, { shots, layoutId: a.layout })
+        if (a.shots !== undefined) shots = parseShotsText(await readProjectText(dir, a.shots, 'shots'))
+        ctx.progress('building')
+        await buildIfProject(dir)
+        ctx.progress('built, running the headless session')
+        const r = await playtestProject(dir, { shots, layoutId: a.layout })
         const pass = r.errors.length === 0
-        const result = machineResult('playtest', { findings: r.findings, checker: r.checker, projectDir: dir, outDir: r.outDir, notes: r.notes, screenshot: r.screenshot, extra: { shots: (r.shots ?? []).map(f => relativeInProject(f, dir)).filter(Boolean) } })
-        return { structured: { ...result, pass }, text: `${pass ? 'PASS' : `FAIL (${r.errors.length} error(s))`}\n${findingText(result)}${result.findings.length ? '\n' : ''}screenshot: ${result.screenshot ?? '(none)'}${result.shots.map(f => `\nshot: ${f}`).join('')}\n${PHONE_NOTE}`, isError: !pass }
+        const result = machineResult('playtest', { findings: r.findings, checker: r.checker, projectDir: dir, outDir: r.outDir, notes: r.notes, screenshot: r.screenshot, extra: playtestExtra(r, dir) })
+        const lines = [
+          pass ? 'PASS' : `FAIL (${r.errors.length} error(s))`,
+          ...result.findings.flatMap(f => findingLines(f)),
+          ...result.notes.map(n => `note: ${n}`),
+          ...(r.evidence?.lines ?? []).map(line => sanitizeText(line, [dir])),
+          `screenshot: ${result.screenshot ?? '(none)'}`,
+          ...result.shots.map(f => `shot: ${f}`),
+          r.overview ? `overview: ${result.overview} (the picture with this answer: ${overviewText(r.overview)})` : 'overview: none, the pictures could not be put into one',
+          PHONE_NOTE,
+        ]
+        return { structured: { ...result, pass }, text: lines.join('\n'), ...(r.overview ? { image: { data: r.overview.data.toString('base64'), mimeType: 'image/jpeg' } } : {}), isError: !pass }
       },
     },
     {
       name: 'check',
       heavy: true,
-      description: 'The whole gate: build, static scan, a headless session per declared mat layout under the package security rules, and sound-file measurement. Must say PASS before export. sessionAudio also measures all sound the game plays during a second session (about as long as the fixed script or the given shots file; later or unreached sound is not measured, and the result says how long it listened).',
+      description: 'The whole gate: build, static scan, a headless session per declared mat layout under the package security rules, and sound-file measurement. Must say PASS before export. sessionAudio also measures all sound the game plays during a second session (about as long as the fixed script or the given shots file; later or unreached sound is not measured, and the result says how long it listened and, in sessionSound, whether anything was heard: a PASS without it says nothing about the sound).',
       inputSchema: object({ projectDir, sessionAudio: { type: 'boolean' }, shots: { type: 'string', description: 'With sessionAudio: a shots file inside the project that scripts the sound session.' } }, ['projectDir']),
       async run(a, ctx) {
         const dir = await project(a.projectDir)
-        ctx.progress('building, then checking (one headless session per layout)')
         let sessionShots
-        if (a.sessionAudio === true && a.shots !== undefined) sessionShots = parseShots(JSON.parse(await readProjectText(dir, a.shots, 'shots')))
-        const r = await buildAndCheck(dir, { sessionAudio: a.sessionAudio === true, sessionShots })
-        const { summaryLines } = await import('../core/check.js')
+        if (a.sessionAudio === true && a.shots !== undefined) sessionShots = parseShotsText(await readProjectText(dir, a.shots, 'shots'), { onePage: true })
+        ctx.progress('building')
+        await buildIfProject(dir)
+        ctx.progress('built, checking it (one headless session per layout)')
+        const r = await checkTarget(dir, { sessionAudio: a.sessionAudio === true, sessionShots })
+        const { sessionSound, summaryLines } = await import('../core/check.js')
         const { report } = r
         const pass = r.errors.length === 0
-        const result = machineResult('check', { findings: r.findings, checker: r.checker, projectDir: dir, outDir: r.outDir, notes: report.notes, screenshot: report.screenshot, reportFile: join(r.outDir, 'report.json'), extra: { sizes: report.sizes, limits: report.limits } })
-        const lines = summaryLines({ findings: result.findings, screenshot: result.screenshot, sizes: report.sizes, sessionMs: report.sessionMs, sessionScripted: report.sessionScripted, reportPath: result.report })
+        const result = machineResult('check', { findings: r.findings, checker: r.checker, projectDir: dir, outDir: r.outDir, notes: report.notes, screenshot: report.screenshot, reportFile: join(r.outDir, 'report.json'), extra: { sizes: report.sizes, limits: report.limits, sessionSound: sessionSound(report) } })
+        const lines = summaryLines({ findings: result.findings, screenshot: result.screenshot, sizes: report.sizes, sessionMs: report.sessionMs, sessionScripted: report.sessionScripted, sessionHeard: report.sessionHeard, reportPath: result.report })
         return { structured: { ...result, pass }, text: `${pass ? 'PASS' : `FAIL (${r.errors.length} error(s))`}\n${findingText(result)}${result.findings.length ? '\n' : ''}${lines.join('\n')}\n${PHONE_NOTE}`, isError: !pass }
       },
     },
@@ -450,7 +538,9 @@ export function createTools(state) {
       inputSchema: object({ projectDir, skillsVersion: { type: 'string', description: 'The version the entry skill motionpad-game states.' } }, ['projectDir']),
       async run(a) {
         const dir = await project(a.projectDir, { mustExist: false })
-        const result = await runDoctor({ cwd: dir, skillsVersion: a.skillsVersion, projectDir: existsSync(join(dir, PROJECT_FILE)) ? dir : undefined })
+        const result = await runDoctor({ overMcp: true, cwd: dir, skillsVersion: a.skillsVersion, projectDir: existsSync(join(dir, PROJECT_FILE)) ? dir : undefined })
+        // Whoever asks here has the tools: told to install the command as well, an agent asks the person to.
+        result.items = result.items.filter(i => i.id !== 'on-path' || i.status === 'ok')
         return { structured: result, text: doctorLines(result).join('\n') }
       },
     },
@@ -467,7 +557,7 @@ export function createTools(state) {
     {
       name: 'listing',
       readOnly: true,
-      description: 'Read-only: reports the project\'s listing.json (the listing texts per language and the age rating that export packs into the game, so a publishing service can fill in its form): the findings `check` gives for it and how long each text is against its limit. It does not create the file: run `mpstudio listing` in the project folder once to make it from game.json (never overwritten), as any other edit of the project, then write the title, summary and description in every language the game declares. Nothing is uploaded.',
+      description: 'Read-only: reports the project\'s listing.json (the listing texts per language and the age rating that export packs into the game, so a publishing service can fill in its form): the findings `check` gives for it and how long each text is against its limit. It does not create the file: run `mpstudio listing` in the project folder once to make it from game.json (never overwritten), as any other edit of the project, then write the title, summary and description in the four languages of the catalogue (zh-Hant, zh-Hans, en, ja), each for its own readers: zh-Hans is not a copy of zh-Hant. A language left empty is not packed. Nothing is uploaded.',
       inputSchema: object({ projectDir }, ['projectDir']),
       async run(a) {
         const r = await listingReport(await project(a.projectDir), { create: false })
@@ -487,7 +577,8 @@ export function createTools(state) {
     {
       name: 'export',
       heavy: true,
-      description: `Check the game, then export it as a signed package (a .mpsg file in the project folder; an existing file is not replaced, the next free name is used, unless overwrite is true: then the person confirms the replacement on a page). If no author key exists one is created (no passphrase) and the notice says what it is and to have the person back it up. If the author key is protected by a passphrase this is a step that needs a person: the call answers waiting-for-person while the person types the passphrase on a page Studio opened; the passphrase never passes through you. When it is done the result has file, bytes, sha256, fingerprint, keyCreated, notices and next (upload, pair). Studio never uploads anything: the person publishes the file themselves, signed in at a compatible publishing service. The page address is returned (as url) only when no browser could be started for it; that is the weaker mode, because whoever holds the address can use the page, so what protects a passphrase-protected key is then the passphrase alone, not who opened the page. ${PROTOCOL}`,
+      once: true,
+      description: `Check the game, then export it as a signed package (a .mpsg file in the project folder; an existing file is not replaced, the next free name is used, unless overwrite is true: then the person confirms the replacement on a page). If no author key exists one is created (no passphrase) and the notice says what it is and to have the person back it up. If the author key is protected by a passphrase this is a step that needs a person: the call answers waiting-for-person while the person types the passphrase on a page Studio opened; the passphrase never passes through you. When it is done the result has file, bytes, sha256, fingerprint, keyCreated, notices and next (backup while no backup of the key is recorded, pair, upload: relay them). Studio never uploads anything: the person publishes the file themselves, signed in at a compatible publishing service. The page address is returned (as url) only when no browser could be started for it; that is the weaker mode, because whoever holds the address can use the page, so what protects a passphrase-protected key is then the passphrase alone, not who opened the page. ${PROTOCOL}`,
       inputSchema: object({ projectDir, overwrite: { type: 'boolean', description: 'Replace an existing package of the same name in the project folder instead of writing the next free name. The person confirms the replacement on a page (waiting-for-person).' }, waitSeconds }, ['projectDir']),
       async run(a, ctx) {
         const dir = await project(a.projectDir)
@@ -508,8 +599,9 @@ export function createTools(state) {
           onWaiting: (i) => { info = i; waited.resolve() },
           startPage: async (options) => { const page = await startHandoff(options); pages.add(page); return page },
           log: (line) => ctx.progress(safe(line, 300)),
-        }).then((r) => {
-          final = r.ok ? { state: 'done', result: exportResultForAgent(r) } : { state: r.reason, result: { message: safe(r.message, 500), notices: r.notices.map(n => safe(n, 1500)) } }
+        }).then(async (r) => {
+          if (r.after) r.pageState ??= await r.after.page.settled(PAGE_START_MS)
+          final = r.ok ? { state: 'done', result: exportResultForAgent(r) } : { state: r.reason, result: { ...refusalForAgent(r), notices: r.notices.map(n => safe(n, 1500)) } }
         }, (error) => {
           thrown = error
           final = { state: 'stopped', result: { message: maskKeyFolder(error.message) } }
@@ -526,6 +618,7 @@ export function createTools(state) {
     {
       name: 'export_many',
       heavy: true,
+      once: true,
       description: `Check several games, then sign them all with one opening of the author key: each is written as <id>.mpsg in its own project folder. Every game is built and checked first; if one fails, or one's package file already exists, nothing is signed (an existing file is never replaced or renamed here: the result says which). The author key must exist (it is not created here). If it is protected by a passphrase this is a step that needs a person: one page lists every game's summary (game, version, files, output, key fingerprint) and the person types the passphrase once; the call answers waiting-for-person. Without a passphrase the games are signed without a page. The result lists per game file, bytes, sha256, fingerprint and notices. Studio never uploads anything. The page address is returned (as url) only when no browser could be started for it. ${PROTOCOL}`,
       inputSchema: object({ projectDirs: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20, description: 'The game project folders (each holds game.json).' }, waitSeconds }, ['projectDirs']),
       async run(a, ctx) {
@@ -551,7 +644,7 @@ export function createTools(state) {
         }).then((r) => {
           final = r.games
             ? { state: r.ok ? 'done' : 'stopped', result: manyResultForAgent(r) }
-            : { state: r.reason, result: { message: safe(r.message, 500), ...(r.failed ? { failed: r.failed.map(f => ({ project: safe(f.project, 200), message: safe(f.message, 500), ...(f.errors ? { errors: f.errors.slice(0, 20).map(e => safe(e, 500)) } : {}) })) } : {}), notices: r.notices.map(n => safe(n, 1500)) } }
+            : { state: r.reason, result: { message: safe(r.message, 500), ...(r.failed ? { failed: r.failed.map(f => ({ project: safe(f.project, 200), ...refusalForAgent(f) })) } : {}), notices: r.notices.map(n => safe(n, 1500)) } }
         }, (error) => {
           thrown = error
           final = { state: 'stopped', result: { message: maskKeyFolder(error.message) } }
@@ -561,7 +654,7 @@ export function createTools(state) {
           if (thrown) { thrown.message = maskKeyFolder(thrown.message); throw thrown }
           const r = final.result
           if (r.games) return { structured: { state: final.state, result: r }, text: manyLines(r).join('\n'), isError: final.state !== 'done' }
-          return { structured: { state: final.state, result: r }, text: [`export ${final.state}: ${r.message}`, ...(r.failed ?? []).flatMap(f => [`  ${f.project}: ${f.message}`, ...(f.errors ?? []).map(e => `    - ${e}`)]), ...(r.notices ?? []).map(n => `notice: ${n}`)].join('\n'), isError: final.state === 'stopped' }
+          return { structured: { state: final.state, result: r }, text: [`export ${final.state}: ${r.message}`, ...(r.failed ?? []).map(f => `  ${f.project}: ${refusalLines(f).join('\n')}`), ...(r.notices ?? []).map(n => `notice: ${n}`)].join('\n'), isError: final.state === 'stopped' }
         }
         const session = handoffs.add({ waitMs: ms(a.waitSeconds), kind: 'export-many', key, info, close: () => Promise.all([...pages].map((page) => page.close())), peek: () => final })
         return waitingReply(session)
@@ -603,9 +696,9 @@ export function createTools(state) {
         const lines = []
         const r = report.result
         if (r?.games) lines.push(...manyLines(r))
-        else if (r?.file) lines.push(`exported: ${r.file}`, `size: ${r.bytes} bytes`, `sha256: ${r.sha256}`, `fingerprint: ${r.fingerprint}`, ...r.notices.map(n => `notice: ${n}`), `next: ${r.next.upload}`, `next: ${r.next.pair}`)
+        else if (r?.file) lines.push(`exported: ${r.file}`, `size: ${r.bytes} bytes`, `sha256: ${r.sha256}`, `fingerprint: ${r.fingerprint}`, ...r.notices.map(n => `notice: ${n}`), ...nextText(r.next))
         else if (r?.task) lines.push(...keyResultLines({ ok: true, ...r }))
-        else if (r?.message) lines.push(r.message)
+        else if (r?.message) lines.push(...refusalLines(r))
         else if (r?.outcome) lines.push(`outcome: ${r.outcome}`)
         else if (r?.reason) lines.push(`reason: ${r.reason}`)
         else if (r?.addresses) lines.push(`phone connected; preview running:\n${r.addresses.map(x => x.url).join('\n')}`)
@@ -619,13 +712,16 @@ export function createTools(state) {
       async run(a) {
         const dir = await project(a.projectDir)
         let dashboard = state.dashboards.get(dir)
-        if (dashboard) dashboard.opened = (await openInBrowser(dashboard.url, { openBrowser: true })).opened === true
-        else {
+        if (dashboard) {
+          dashboard.page.again()
+          dashboard.opened = (await openInBrowser(dashboard.url, { openBrowser: true })).opened === true
+        } else {
           dashboard = await dashboardFlow({ projectDir: dir })
           state.dashboards.set(dir, dashboard)
         }
-        const structured = { opened: dashboard.opened, ...(dashboard.opened ? {} : { url: dashboard.url }) }
-        return { structured, text: dashboard.opened ? 'the dashboard is open in the person\'s browser' : `the browser was not started; give the person this address (private to them; do not share it): ${dashboard.url}` }
+        const pageState = dashboard.opened ? await dashboard.page.settled(PAGE_START_MS) : dashboard.page.state
+        const structured = { opened: dashboard.opened, pageState, ...(dashboard.opened ? {} : { url: dashboard.url }) }
+        return { structured, text: dashboard.opened ? `the dashboard is open in the person's browser${pageState === 'no-script' ? `\n${PAGE_NOT_STARTED}` : ''}` : `the browser was not started; give the person this address (private to them; do not share it): ${dashboard.url}` }
       },
     },
     {
@@ -638,7 +734,7 @@ export function createTools(state) {
         let made
         try { made = await createAuthorKey(folder) } catch (error) { throw new StudioError(maskKeyFolder(error.message), 'E_ARGS') }
         const print = fingerprint(rawPublicKey(made.key))
-        const notices = [keyCreatedNotice(print), ...(isDefaultKeyFolder(folder) ? [] : [CREATED_NON_DEFAULT]), ...(made.warnings ?? []).map(w => maskKeyFolder(`warning: ${w}`)), ...(made.recordFailed ? [maskKeyFolder(`warning: ${made.recordFailed}`)] : [])]
+        const notices = [keyCreatedNotice(print, { folder }), ...(isDefaultKeyFolder(folder) ? [] : [CREATED_NON_DEFAULT]), ...(made.warnings ?? []).map(w => maskKeyFolder(`warning: ${w}`)), ...(made.recordFailed ? [maskKeyFolder(`warning: ${made.recordFailed}`)] : [])]
         return { structured: { created: true, fingerprint: safe(print, 64), protected: false, notices }, text: `fingerprint: ${print}\n${notices.join('\n')}` }
       },
     },
@@ -680,16 +776,41 @@ export function createTools(state) {
     })),
   ]
   // A thrown error reaches the agent as a stable code, a sanitised message and a fixed next step.
-  return tools.map(tool => ({
-    ...tool,
-    async run(args, ctx) {
-      try {
-        return await tool.run(args, ctx)
-      } catch (error) {
-        const r = errorResult(error, { command: tool.name, roots: [state.root, typeof args?.projectDir === 'string' ? resolve(args.projectDir) : undefined] })
-        return { structured: r, text: errorText(r), isError: true }
-      }
-    },
-  }))
+  const guarded = (tool, handler) => async (args, ctx) => {
+    try {
+      return await handler(args, ctx)
+    } catch (error) {
+      const r = errorResult(error, { command: tool.name, roots: [state.root, typeof args?.projectDir === 'string' ? at(args.projectDir) : undefined] })
+      return { structured: r, text: errorText(r), isError: true }
+    }
+  }
+  return tools.map((tool) => {
+    if (!tool.heavy) return { ...tool, run: guarded(tool, tool.run) }
+    const names = tool.inputSchema.required[0]
+    return {
+      ...tool,
+      description: `${tool.description} ${LONG}`,
+      inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, run: runId } },
+      run: guarded(tool, async ({ run: id, ...args }, ctx) => {
+        const since = Date.now()
+        const wait = (r) => runs.answer(r, { ...ctx, since })
+        const about = [args[names]].flat().map(at).join('\n')
+        if (id !== undefined) return wait(runs.get(id, { tool: tool.name, about }))
+        const asked = JSON.stringify(Object.entries({ ...args, [names]: about }).sort())
+        const same = runs.same({ tool: tool.name, asked, once: tool.once })
+        if (same) {
+          const ended = same.over
+          const reply = await wait(same)
+          const note = `this is the end of ${same.id}, started ${Math.round((since - same.began) / 1000)} s ago, that had not been asked for; nothing new was started. For a new one call again.`
+          return ended ? { ...reply, structured: { ...reply.structured, note }, text: `${reply.text}\nnote: ${note}` } : reply
+        }
+        tool.before?.(args)
+        const whole = typeof tool.heavy === 'function' ? tool.heavy(args) : true
+        return wait(runs.start({ tool: tool.name, kind: tool.kind?.(args), about, names, asked, step: 'waiting for another build, check or export to end' }, (progress) => {
+          const inside = { progress, inTurn: ctx.inTurn }
+          return guarded(tool, () => (whole ? ctx.inTurn(() => tool.run(args, inside)) : tool.run(args, inside)))(args)
+        }))
+      }),
+    }
+  })
 }
-

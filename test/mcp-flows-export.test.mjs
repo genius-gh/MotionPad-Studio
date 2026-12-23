@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAuthorKey } from '../src/core/authorkey.js'
 import { stopEsbuild } from '../src/core/build.js'
-import { answer, chrome, cleanProject, connectMcp, pageOf, request } from './helpers.mjs'
+import { answer, chrome, cleanProject, connectMcp, MP, pageOf, request } from './helpers.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
 const PASS = 'a throwaway passphrase for the page'
@@ -37,7 +37,10 @@ test('export with no key creates one and finishes in the call: file, next steps,
     assert.ok(existsSync(join(dir, 'clean.mpsg')))
     assert.match(s.result.sha256, /^[0-9a-f]{64}$/)
     assert.match(s.result.next.upload, /Studio never uploads/)
-    assert.match(s.result.next.pairCommand, /^mpstudio pair /)
+    assert.match(s.result.next.pairCommand, new RegExp(`^${MP} pair `))
+    assert.match(s.result.next.upload, /MotionPad Plaza \(https:\/\/motionpad-plaza\.genius-gh\.com\/\)/)
+    assert.match(s.result.next.backup, /no backup of it is recorded/)
+    assert.match(text(r), /\nnext: Back up the author key .*\nnext: Try it on a phone .*\nnext: Upload /)
     assert.ok(s.result.notices.some((n) => /author identity of every game signed with it/.test(n) && /separate game/.test(n)))
     assert.equal(s.handoff, undefined)
     assert.deepEqual(Object.keys(s.result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256'])
@@ -83,7 +86,7 @@ test('a protected key: export answers waiting, the person types the passphrase o
     assert.equal(result.file, 'clean.mpsg')
     assert.equal(result.keyCreated, false)
     assert.deepEqual(Object.keys(result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256'])
-    assert.match(result.next.pair, /mpstudio pair clean\.mpsg/)
+    assert.match(result.next.pair, new RegExp(`${MP} pair clean\\.mpsg`))
     assert.ok(existsSync(join(dir, 'clean.mpsg')))
 
     const gone = await call(client, 'handoff_status', { handoff: s.handoff })
@@ -109,6 +112,25 @@ test('the person cancelling the passphrase page ends the export as cancelled; no
   } finally { await close() }
 })
 
+test('a game that fails its check: export says which error, with its code and what to do, as export_many does', { skip, timeout: 600000 }, async () => {
+  const env = { MPSTUDIO_KEY_DIR: join(temp('keys'), 'k'), MPSTUDIO_STATE_DIR: temp('state') }
+  await createAuthorKey(env.MPSTUDIO_KEY_DIR)
+  const dir = cleanProject({ extraJs: "console.error('the door is stuck')" })
+  const { client, close } = await connectMcp({ env })
+  try {
+    const run = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout: 280000 })
+    const one = await run('export', { projectDir: dir })
+    const many = await run('export_many', { projectDirs: [dir] })
+    assert.deepEqual([one.isError, one.structuredContent.state], [true, 'stopped'])
+    const { message, errors } = one.structuredContent.result
+    assert.match(message, /the check failed; nothing was written/)
+    assert.ok(errors.some((e) => /^E_CONSOLE_ERROR: .*the door is stuck.* \(next: .+\)$/.test(e)), JSON.stringify(errors))
+    assert.deepEqual(many.structuredContent.result.failed[0].errors, errors, 'both tools say the same')
+    for (const r of [one, many]) for (const e of errors) assert.ok(text(r).includes(`- ${e}`), text(r))
+    assert.ok(!JSON.stringify([one, many]).includes(dir), 'no folder in the answers')
+  } finally { await close() }
+})
+
 test('nobody answering the passphrase page in time ends the export as timeout', { skip }, async () => {
   const env = await protectedEnv()
   const dir = cleanProject()
@@ -126,10 +148,13 @@ test('closing the server while the passphrase page waits closes the page', { ski
   const env = await protectedEnv()
   const dir = cleanProject()
   const { client, close } = await connectMcp({ env })
-  const r = await call(client, 'export', { projectDir: dir })
-  const page = pageOf(r.structuredContent.url)
-  assert.equal(await refused(page.port), false)
-  await close()
-  for (let i = 0; i < 50 && !(await refused(page.port)); i++) await new Promise((ok) => setTimeout(ok, 100))
-  assert.equal(await refused(page.port), true)
+  try {
+    const r = await call(client, 'export', { projectDir: dir })
+    const page = pageOf(r.structuredContent.url)
+    assert.equal(await refused(page.port), false)
+    await close()
+    for (let i = 0; i < 50 && !(await refused(page.port)); i++) await new Promise((ok) => setTimeout(ok, 100))
+    assert.equal(await refused(page.port), true)
+    // A server left running when the call failed would keep this process from ending.
+  } finally { await close() }
 })

@@ -9,11 +9,12 @@ import { cleanProject } from '../src/core/clean.js'
 import { devicePasses } from '../src/core/host-session.js'
 import { folderSource, startGameServer } from '../src/core/server.js'
 import { createProject } from '../src/core/create.js'
+import { SHOTS_EXAMPLE } from '../src/core/findings.js'
 import { playersListProblem } from '../src/core/pad.js'
 import { listFiles } from '../src/core/package.js'
-import { parseShots } from '../src/core/shots.js'
+import { parseShots, parseShotsText } from '../src/core/shots.js'
 import { suggestPath } from '../src/core/spec.js'
-import { chrome, cleanProject as fixtureProject, run } from './helpers.mjs'
+import { chrome, cleanProject as fixtureProject, connectMcp, run } from './helpers.mjs'
 import { addGenreTag } from './kit-helpers.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
@@ -135,6 +136,36 @@ test('a shots file is checked step by step', () => {
   bad([{ waitFor: {} }], /waitFor is an object/)
   bad([{ shot: 'a', extra: 1 }], /unknown key/)
   bad([], /1 to 200 steps/)
+})
+
+test('a wrong shots file gets a correct one to copy, from the command line and over MCP', async () => {
+  assert.equal(parseShotsText(SHOTS_EXAMPLE).length, 11)
+  const dir = join(temp('shots-wrong'), 'g')
+  assert.equal(run(['create', dir]).status, 0)
+  const { client, close } = await connectMcp({ args: ['--root', dir], env: { MPSTUDIO_KEY_DIR: temp('shots-key'), MPSTUDIO_STATE_DIR: temp('shots-state') } })
+  try {
+    for (const [text, says] of [
+      ['{ "steps": [ { "cell": [4, 6] } ] }', /step 1: cell is 1 to 9; several tiles at once are \{ "cells": \[4, 6\] \}/],
+      ['{ "steps": [ { "press": 4 } ] }', /step 1 needs exactly one of open, cell, cells, down, up, wait, waitFor, shot, reload/],
+      ['[ { "cell": 4 } ]', /"steps"/],
+      ['{ steps: [] }', /not JSON/],
+    ]) {
+      writeFileSync(join(dir, 'wrong.json'), text)
+      const j = JSON.parse(run(['playtest', dir, '--shots', join(dir, 'wrong.json'), '--json']).stdout)
+      const over = await client.callTool({ name: 'playtest', arguments: { projectDir: dir, shots: 'wrong.json' } })
+      for (const error of [j.error, over.structuredContent.error]) {
+        assert.equal(error.code, 'E_SHOTS_FILE', text)
+        assert.match(error.message, says)
+        assert.ok(error.next.includes(SHOTS_EXAMPLE), error.next)
+        assert.doesNotMatch(error.next, /doctor/)
+      }
+    }
+    const none = JSON.parse(run(['playtest', dir, '--shots', join(dir, 'none.json'), '--json']).stdout).error
+    assert.equal(none.code, 'E_SHOTS_FILE')
+    assert.match(none.next, /a shots file that exists/)
+  } finally {
+    await close()
+  }
 })
 
 test('playtest --shots writes the named screenshots; a bad shots file stops before any browser starts', { skip: chrome ? false : 'no system Chrome' }, async () => {

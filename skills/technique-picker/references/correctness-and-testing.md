@@ -8,7 +8,7 @@ One line per technique: when to add it, cost to add, link. Costs are rough: low 
 - [event-log-replay](techniques/event-log-replay.md): record real events in preview and replay them as a test. Cost: medium.
 - [fuzz-invariants](techniques/fuzz-invariants.md): random event storms with laws checked after every step. Cost: medium.
 - [input-to-photon](techniques/input-to-photon.md): measure event-to-picture time as one number. Cost: low.
-- [real-playtest](techniques/real-playtest.md): watch real people on the real mat; cannot be scripted. Cost: medium.
+- [real-playtest](techniques/real-playtest.md): watch real people on the real mat; every game, cannot be scripted. Cost: medium.
 
 Described here only (no separate file):
 

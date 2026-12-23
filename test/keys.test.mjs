@@ -8,7 +8,7 @@ import { exportGame } from '../src/core/export.js'
 import { fingerprint, privateKeyToPem, rawPublicKey, signManifest, verifyManifestSig } from '../src/core/keys.js'
 import { askNewPassphrase } from '../src/cli/secret.mjs'
 import { projectStatus } from '../src/core/project-check.js'
-import { cleanProject, run } from './helpers.mjs'
+import { cleanProject, MP, run } from './helpers.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
 const keyFolder = () => join(temp('keys'), 'k')
@@ -172,7 +172,7 @@ test('status shows the key, protection and backup state and nothing secret', asy
   const lines = describeAuthorKey(status.authorKey)
   assert.match(lines.join('\n'), /fingerprint ([0-9a-f]{4} ){7}[0-9a-f]{4}/)
   assert.match(lines.join('\n'), /passphrase: protected/)
-  assert.match(lines.join('\n'), /backed up: never\nIf the key is lost .* mpstudio key export <file>/)
+  assert.match(lines.join('\n'), /backed up: never\nIf the key is lost .* mpstudio key backup \(it opens a page\)/)
   await exportAuthorKey(dir, join(temp('bk'), 'b.json'), { passphrase: PASS, backupPassphrase: BACKUP_PASS })
   const after = await projectStatus(project, { keyFolder: dir })
   const all = JSON.stringify(after) + describeAuthorKey(after.authorKey).join('\n')
@@ -302,6 +302,6 @@ test('the notice after creating a key says whether it has a passphrase', async (
   assert.match(keyCreatedNotice('aa'), /It has no passphrase/)
   const protectedText = keyCreatedNotice('aa', { passphrase: true })
   assert.doesNotMatch(protectedText, /no passphrase|key protect/)
-  assert.match(protectedText, /protected by the passphrase you chose.*mpstudio key backup/)
+  assert.match(protectedText, new RegExp(`protected by the passphrase you chose.*${MP} key backup`))
   assert.match(keyCreatedNotice('aa', { passphrase: true, terminal: true }), /mpstudio key export <file>/)
 })

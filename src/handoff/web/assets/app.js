@@ -358,8 +358,10 @@
     if (shown === 'done' && main.dataset.key === parts) return
     const many = Array.isArray(state.files)
     const steps = h('ol', { class: 'steps' })
-    steps.append(h('li', { text: many ? t('done.step.upload.many') : t('done.step.upload', { file: state.file }) }))
-    steps.append(h('li', { text: t(state.canPair ? 'done.step.pair.button' : 'done.step.pair') }))
+    // With the key buttons on the page, their card says it.
+    if (state.backupCommand && !state.keyActions) steps.append(h('li', {}, t(many ? 'done.step.backup.many' : 'done.step.backup'), h('code', { text: state.backupCommand })))
+    steps.append(h('li', {}, t(many ? 'done.step.pair.many' : state.canPair ? 'done.step.pair.button' : 'done.step.pair'), ...(state.pairCommand && !state.canPair ? [h('code', { text: state.pairCommand })] : [])))
+    steps.append(h('li', {}, many ? t('done.step.upload.many') : t('done.step.upload', { file: state.file }), h('a', { href: state.service.url, target: '_blank', rel: 'noopener noreferrer', text: state.service.name })))
     const named = (f) => h('code', { text: f.sizeBytes === null ? f.file : `${f.file} (${size(f.sizeBytes)})` })
     const saved = many
       ? h('dl', { class: 'facts' }, h('dt', { text: t('done.many.files') }), h('dd', {}, h('ul', { class: 'summary' }, ...state.files.map((f) => h('li', {}, named(f))))))
@@ -369,13 +371,13 @@
       h('div', { class: 'card' }, saved),
       h('div', { class: 'card' }, h('h2', { class: 'first', text: t('done.next') }), steps),
       state.canPair ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', text: t('done.pair'), on: { click: () => post({ action: 'pair' }) } })) : null,
-      keyOffer(state.keyActions))
+      keyOffer(state.keyActions, state.backupCommand === null))
     main.dataset.key = parts
     shown = 'done'
   }
 
   // The key pages the person may go on to from a finished export; a choice continues on this page.
-  function keyOffer(actions) {
+  function keyOffer(actions, backedUp) {
     if (!Array.isArray(actions) || !actions.length) return null
     const buttons = []
     const send = (action) => async () => {
@@ -385,11 +387,12 @@
       if (r?.body?.ok !== true) for (const b of buttons) b.disabled = false
       poll()
     }
-    for (const action of actions) buttons.push(h('button', { type: 'button', class: buttons.length ? '' : 'primary', id: `do-${action}`, text: t(`done.${action}`), on: { click: send(action) } }))
+    for (const action of actions) buttons.push(h('button', { type: 'button', class: buttons.length || (backedUp && action === 'backup') ? '' : 'primary', id: `do-${action}`, text: t(`done.${action}`), on: { click: send(action) } }))
     buttons.push(h('button', { type: 'button', id: 'do-close', text: t('done.close'), on: { click: send('close') } }))
     return h('div', { class: 'card' },
       h('h2', { class: 'first', text: t('done.key.title') }),
-      h('p', { text: t(actions.includes('protect') ? 'done.key.lead.protect' : 'done.key.lead') }),
+      actions.includes('protect') ? h('p', { text: t('done.key.lead.protect') }) : null,
+      h('p', { text: t(backedUp ? 'done.key.backed' : 'done.key.lead') }),
       h('div', { class: 'actions' }, ...buttons))
   }
 
@@ -437,7 +440,7 @@
     try {
       lang = await (await fetch(`/assets/lang/${wanted}.json`, { cache: 'no-store', credentials: 'omit' })).json()
     } catch {
-      main.textContent = 'This page could not load its text.'
+      // Without its text the page cannot say more than the words it came with, so they stay.
       return
     }
     document.documentElement.lang = lang.lang

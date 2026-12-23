@@ -4,9 +4,9 @@ extends SceneTree
 ## floating up, with a captain message and the word in the middle up, and on the results. On the
 ## next frame after each change every label on screen is in the new language and drawn by its own
 ## fonts (the words that float up and the one in the middle are gone), and no font a label was
-## shaped with has been freed (Godot then logs 'Parameter "fd" is null'). It is a build.tests
-## entry of its own because it needs the scene tree and its frames, which the suites in
-## run_tests.gd do not.
+## shaped with has been freed (Godot then logs 'Parameter "fd" is null'). It ends with the captain
+## the host names (MP.captain_changed) reaching the scene while paused. It is a build.tests entry of
+## its own because it needs the scene tree and its frames, which the suites in run_tests.gd do not.
 
 const C := preload("res://scripts/config.gd")
 const SEAT0 := {"front": 1, "back": 9, "left": 7, "right": 3}
@@ -91,6 +91,22 @@ func _run() -> void:
 	t.check(score.text == LavaText.t("points") % game.session.rules.score_of(0), "the results row follows the language: %s" % score.text)
 	await _switch("zh-TW")
 	t.check(score.text == LavaText.t("points") % game.session.rules.score_of(0), "the results row follows the language: %s" % score.text)
+
+	# A second player joins, then the host names them the captain while it has the game paused.
+	_ticks(C.RESULTS_LOCK_TICKS)
+	game._on_cell_down(-1, "", 2)
+	game._on_cell_up(-1, "", 2)
+	t.check(game.session.marker() and game.session.captain() == 0, "two players on the results, player 0 leads")
+	game._on_host_pause()
+	root.get_node("MP").captain_changed.emit(1)
+	await _frames(2)
+	t.check(game.session.paused and game.session.captain() == 1, "the captain the host names while paused leads at once")
+	t.check(game.result_rows[1].badge.get_meta("crown", false) and not game.result_rows[0].badge.get_meta("crown", false), "and wears the crown on the paused screen")
+
+	t.check(game.lbl_captain.visible, "and is announced")
+	root.get_node("MP").captain_changed.emit(-1)
+	await _frames(2)
+	t.check(game.session.captain() == -1 and not game.lbl_captain.visible, "once the host names nobody, no player is announced as the captain")
 
 	OS.remove_logger(errors)
 	game.free()

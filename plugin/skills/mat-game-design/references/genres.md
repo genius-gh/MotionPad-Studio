@@ -18,6 +18,7 @@ Start from three facts in the concept (`concept-template.md`): how many players,
 | 3 to 4 | shared-vehicle adventure, high-pressure time management | sandbox building (one shared base), complementary-ability puzzles (three or four roles) |
 | 5 to 8 | none of these as written; one tile each fits party and reaction games better (`group-split-eight`) | same |
 
+- A game everyone shares, one for a single learner or collector, one without winning, a story: `SKILL.md`, "Four more ways to play".
 - All five genres are **scenes controlled by cells**, not mat-shaped games. A mat-shaped game (targets land on the 3x3) does not need this page.
 - With two tiles per player, use the scheme described in `mapping-patterns.md` as "two tiles per player: hold to move, both to interact". With four tiles per player, use the cross: left and right move, front and back carry the two actions that feel most like forward and back in this game.
 - If the concept needs more than two verbs at a time per player, it needs either four tiles (so at most two players) or verbs that change with where the player stands (the context scheme). Do not add a third verb by tap versus hold unless `hold-vs-tap` feedback is drawn.
@@ -38,7 +39,7 @@ Hold left or right to move along a path (a deck, a counter, a corridor); step bo
   - Shovelling and hammering invite stamping: cap the useful rate near two steps per second, so faster stepping adds nothing (`fatigue-pacing`).
   - Four players looking for their own character on a busy ship from 3 m: big characters, the player's shape above the head, the station a player stands at lit in their colour.
   - Damage arriving while everyone is busy: telegraph each threat for several seconds and let the vehicle coast safely when nobody steers.
-- **Round and calmer mode.** One leg of the journey per round, 2 to 3 minutes, with a calm stretch (open water, a station stop) in the middle. Calmer mode: fewer leaks, the vehicle self-steers on straight stretches, no sinking (the vehicle limps instead).
+- **Round and calmer mode.** One leg of the journey per round, with a calm stretch (open water, a station stop) in the middle. Calmer mode: fewer leaks, the vehicle self-steers on straight stretches, no sinking (the vehicle limps instead).
 - **Closest example.** `water-slide` is the nearest: several players move one shared object and have to agree. It has no stations or moving around a vehicle; nothing in `examples/` shows the context scheme yet.
 
 ## Complementary-ability puzzles (能力互補解謎)
@@ -54,7 +55,7 @@ Hold left or right to move along a path (a deck, a counter, a corridor); step bo
   - Puzzles that need fine positioning: snap to stopping spots (a plate, a ledge) instead of free pixel positions (`target-magnetism`).
   - Telling abilities apart from 3 m: give each character one silhouette and one colour, and draw the ability's target (the plate, the gap) in that character's colour (`silhouette-colours`).
   - Two players needing to act at the same moment: make holds last (a plate stays down while stood on) rather than asking for a simultaneous step.
-- **Round and calmer mode.** One room per round, 1 to 3 minutes; a stuck group gets a hint after a quiet spell (`idle-reentry`). Calmer mode: hints come sooner, and the last step of a puzzle can be done by the helper.
+- **Round and calmer mode.** One room per round; a stuck group gets a hint after a quiet spell (`stuck-help`). Calmer mode: hints come sooner, and the last step of a puzzle can be done by the helper.
 - **Closest example.** `lantern-trail` in part: its helper stands on a plate and lifts the player, and a team strike needs both players. It is an action side-scroller, not a puzzle game.
 
 ## High-pressure time management (高壓時間管理)
@@ -70,7 +71,7 @@ Hold left or right to move along a path (a deck, a counter, a corridor); step bo
   - Reading many small order cards from 3 m: show at most three orders, each as one big picture with a draining ring, never text.
   - Players blocking each other on a narrow counter: let characters pass through each other.
   - Failure spirals: a missed order costs points, not lives; the next order waits for an idle team (`catch-up` slows the clock for a struggling team).
-- **Round and calmer mode.** One shift of 2 to 3 minutes; a lull every 40 to 60 s where no new orders arrive. Calmer mode: no order timers, only a shift clock.
+- **Round and calmer mode.** One shift per round; a lull every 40 to 60 s where no new orders arrive. Calmer mode: no order timers, only a shift clock.
 - **Closest example.** None. `pedal-pals` shows `pairs4` seats waking by stepping and captain menus, which this genre also needs.
 
 ## Physically tethered co-op (物理捆綁協作)
@@ -84,9 +85,9 @@ Hold left or right to move along a path (a deck, a counter, a corridor); step bo
 - **Hard on a mat, and how to soften it.**
   - Jumping together means stepping together: give a wide window and let the jump wait for the partner (`chord-window`, `input-buffer`).
   - Holding a direction for long stretches tires the legs: keep paths short between safe ledges where nothing needs holding.
-  - Falls feel unfair when the partner caused them: the rope catches the fallen player and the partner pulls them up; no deaths.
+  - Falls feel unfair when the partner caused them: the rope catches the fallen player and the partner pulls them up.
   - From 3 m the rope's tension must read at a glance: colour and thickness change with strain.
-- **Round and calmer mode.** One climb or crossing per round, 1 to 2 minutes, with ledges as rests. Calmer mode: the rope cannot snap, and a braced player cannot be pulled off.
+- **Round and calmer mode.** One climb or crossing per round, with ledges as rests. Calmer mode: the rope cannot snap, and a braced player cannot be pulled off.
 - **Closest example.** `water-slide`: one ring, every player pushes from their side, going straight takes agreement. It has no tether physics or jumping.
 
 ## Sandbox survival and building (沙盒生存建設)
@@ -98,11 +99,11 @@ Hold left or right to move along a path (a deck, a counter, a corridor); step bo
 - **Mechanics combined.** Gathering, building, raising and growth, management, free positioning, carrying items.
 - **Add first.** `toybox-first`, `contextual-prompt`, `target-magnetism`, `idle-reentry`, `flow-and-rests`, `determinism-replay`.
 - **Hard on a mat, and how to soften it.**
-  - Sandbox sessions are long; mat rounds are 1 to 3 minutes. Cut play into days of 2 to 3 minutes with a summary and a save between days, so a group can stop after any day.
-  - Choosing from many blueprints with feet: show at most three or four at once, as big pictures (no more than three or four choices for a mixed group, `mapping-patterns.md`).
+  - Sandbox play is long, and legs need stops: cut it into days with a summary and a save between days, so a group can stop after any day.
+  - Choosing from many blueprints with feet: show three or four at once, as big pictures, and the rest on further pages (`mapping-patterns.md`).
   - Free placement needs precision feet do not have: build on a grid of fixed spots that snap (`target-magnetism`).
   - The threat must be visible long before it arrives: a sky that darkens, a bar that fills (`telegraphing`).
-- **Round and calmer mode.** One day per round, 2 to 3 minutes; the threat at the end of the day is short. Calmer mode: no threat, only building (a creative mode).
+- **Round and calmer mode.** One day per round; the threat at the end of the day is short. Calmer mode: no threat, only building (a creative mode).
 - **Closest example.** None.
 
 ## Mechanics
@@ -116,7 +117,7 @@ Each row: what the mechanic is on a mat, how it is controlled, what the screen m
 | Co-driving (共同駕駛) | Two or more players share one control (one steers, one throttles; or the sum of pushes) | Co-push (`mapping-patterns.md`) or one station per role | Each player's share of the control (an arrow per player) | One player can drown the others out; cap each share |
 | Asymmetric abilities (非對稱能力) | Each player's character can do one thing others cannot | Cross front or context-scheme both-together | Silhouette per ability; targets drawn in the owner's colour | Too many abilities to remember; one per character |
 | Contraptions (機關) | Plates, levers, doors, lifts the players trigger by standing or stepping | Standing on a spot (passive) or both together at a lever | The link between a switch and what it moves (a line, a shared colour) | Simultaneous timing; use plates that stay down while stood on |
-| Spatial puzzles (空間解謎) | Push blocks, route paths, line up mirrors | Cross (push by walking into) or context scheme | A ghost of where a move will land | Undo by stepping is costly; give a reset station, never a fail state |
+| Spatial puzzles (空間解謎) | Push blocks, route paths, line up mirrors | Cross (push by walking into) or context scheme | A ghost of where a move will land | Undo by stepping is costly; give a reset station |
 | Division of labour (分工) | The work only gets done if roles split | Any; roles come from stations, not seats | Which stations are covered and which are idle | One player does everything on two tiles; make stations far apart |
 | Carrying items (物品搬運) | Pick up, walk, put down or hand over | Context scheme "carrying" state: both together picks up and drops | The item above the carrier's head; where it is wanted | Dropping by accident when both feet land; use `chord-window` and a short grace |
 | Production line (流水線) | Raw item, steps of processing, delivery | Stations along a line; carrying between them | Each item's stage as a picture; a queue of at most three orders | Step-based processing drives stamping; make processing time-based |
@@ -126,7 +127,7 @@ Each row: what the mechanic is on a mat, how it is controlled, what the screen m
 | Gathering (採集) | Stand at a resource and collect | Standing is enough; each step speeds it a little | A fill ring on the resource; the haul above the character | Rapid stamping to gather faster; cap the rate (`fatigue-pacing`) |
 | Building (建造) | Place structures on fixed spots | Cross build ring, or a workbench station with the context scheme | The structure's ghost on the spot; cost in pictures | Free placement and long menus; snap to spots, three or four choices |
 | Management (經營) | Spend resources, choose upgrades, keep a queue moving | Between rounds, in a menu (touch allowed) or at a shop station | Few big numbers; what a choice changes | Spreadsheet screens nobody reads from 3 m; keep it to one choice at a time |
-| Raising and growth (養成) | Something grows across rounds (a pet, a garden, a crew) | Fed by play results, not by extra steps | Growth as a visible change in the thing itself | Grind that needs long sessions; growth per round, saved between sessions |
+| Raising and growth (養成) | Something grows across rounds (a pet, a garden, a crew) | Fed by play results, not by extra steps | Growth as a visible change in the thing itself | Grind that asks for endless steps; let it grow by what was done, and keep it between visits |
 
 ## Tags from the genre and the mechanics
 
@@ -166,4 +167,4 @@ A game outside these five genres, or one whose design gives no Genre tag, still 
 - `mapping-patterns.md`: the patterns named here, including the two-tile context scheme.
 - `layouts.md`: which cells each seat gets.
 - `menus.md`: the captain, and why menus may be touched.
-- `technique-picker`: the techniques named here, and the ten questions that pick more.
+- `technique-picker`: the techniques named here, and the questions that pick more; its `kinds.md` has a line for each Genre tag, including those not on this page.

@@ -5,8 +5,8 @@ import vm from 'node:vm'
 
 export const RUNTIME_SOURCE = readFileSync(new URL('../contracts/motionpad-web/motionpad.js', import.meta.url), 'utf8')
 
-/** mode: 'android' | 'ios' | 'keyboard'. startMs: the page clock at injection. */
-export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, timeOrigin } = {}) {
+/** mode: 'android' | 'ios' | 'keyboard'. startMs: the page clock at injection. source: another runtime, or the script a server answered. */
+export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, timeOrigin, source = RUNTIME_SOURCE } = {}) {
   let clock = startMs
   let timerId = 0
   const timers = new Map()
@@ -36,7 +36,7 @@ export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, ti
   if (mode === 'ios') w.webkit = { messageHandlers: { __mpHost: { postMessage: (s) => sent.push(JSON.parse(s)) } } }
 
   const context = vm.createContext(w)
-  vm.runInContext(RUNTIME_SOURCE, context, { filename: 'motionpad.js' })
+  vm.runInContext(source, context, { filename: 'motionpad.js' })
 
   function advance(ms) {
     const until = clock + ms

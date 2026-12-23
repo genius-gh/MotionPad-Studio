@@ -8,6 +8,9 @@ import { stopEsbuild } from '../src/core/build.js'
 import { readPackage } from '../src/core/zip-read.js'
 import { answer, chrome, cleanProject, pageOf, request, spawnCli } from './helpers.mjs'
 
+// The page opens after the build and both checks of the game, which take over a minute on a busy computer.
+const CHECKED_MS = 240000
+
 const skip = chrome ? false : 'no system Chrome'
 const PASS = 'a throwaway passphrase for the page'
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-afp-${name}-`))
@@ -28,7 +31,7 @@ test('a protected key: the waiting line comes first, the passphrase is typed on 
   const { env, dir } = await protectedSetup()
   const cli = spawnCli(['export', dir], env)
   try {
-    const line = await cli.waitFor(/^waiting-for-person: passphrase; open this page in a browser: http:\/\/127\.0\.0\.1:\d+\/#t=/)
+    const line = await cli.waitFor(/^waiting-for-person: passphrase; open this page in a browser: http:\/\/127\.0\.0\.1:\d+\/#t=/, CHECKED_MS)
     assert.equal(cli.child.exitCode, null, 'the line is printed while the command still waits')
     const page = pageOf(waitingUrl(line))
     const shown = await state(page)
@@ -58,7 +61,7 @@ test('three wrong passphrases end the export as cancelled and write nothing', { 
   const { env, dir } = await protectedSetup()
   const cli = spawnCli(['export', dir], env)
   try {
-    const page = pageOf(waitingUrl(await cli.waitFor(/^waiting-for-person: passphrase; /)))
+    const page = pageOf(waitingUrl(await cli.waitFor(/^waiting-for-person: passphrase; /, CHECKED_MS)))
     for (let i = 0; i < 3; i++) await answer(page, { passphrase: `wrong ${i}` })
     assert.equal(await cli.exited, 3)
     assert.match(cli.out(), /export stopped: cancelled: too many wrong passphrases/)
@@ -70,7 +73,7 @@ test('--wait 1 ends the export with the timeout code and the page is gone', { sk
   const { env, dir } = await protectedSetup()
   const cli = spawnCli(['export', dir, '--wait', '1'], env)
   try {
-    const page = pageOf(waitingUrl(await cli.waitFor(/^waiting-for-person: passphrase; /)))
+    const page = pageOf(waitingUrl(await cli.waitFor(/^waiting-for-person: passphrase; /, CHECKED_MS)))
     assert.equal(await cli.exited, 4)
     assert.match(cli.out(), /export stopped: nobody answered/)
     await assert.rejects(request(page, { path: '/' }))

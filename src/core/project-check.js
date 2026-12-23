@@ -5,12 +5,15 @@ import { lstat, mkdir, readFile, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { normalizePad, padProblem, playersListProblem } from './pad.js'
 import { extensionOf, hasEnglish, languagesProblem } from './spec.js'
-import { coverFinding, devManifest, judgePadSetup, LISTING_NAME, listFiles, PAD_SETUP_NAME, PROJECT_FILE, readListingSource, readPadSetupSource, readProjectConfig, titleProblem, usesPadSetup, versionProblem } from './package.js'
+import { coverFinding, devManifest, judgePadSetup, LISTING_NAME, listFiles, minRuntimeFinding, PAD_SETUP_NAME, PROJECT_FILE, readListingSource, readPadSetupSource, readProjectConfig, titleProblem, usesPadSetup, versionProblem } from './package.js'
 import { BASE_PLAY, compareVersions } from './pad-setup.js'
 import { listingFindings } from './listing-rules.js'
+import { coverAdvice } from './cover.js'
+import { titleTextProblem } from './package.js'
 import { CODES, consolidate, errorMessages, makeFinding, packageRejectedFinding, StudioError } from './findings.js'
 import { checkerInfo } from './check.js'
 import { readRegularFile } from './confine.js'
+import { seatShots } from './shots.js'
 import { tagFindings } from './tags.js'
 import { exportState } from './history.js'
 import { mapSource, projectSource, startGameServer } from './server.js'
@@ -44,7 +47,7 @@ async function prepareStateDir(projectDir) {
 const THIRD_PARTY_EXTENSIONS = new Set(['.woff2', '.m4a', '.mp3', '.wav'])
 
 /**
- * What game.json and the output folder say about the cover, version, title and licences, before
+ * What game.json and the output folder say about the cover, version, runtime, title and licences, before
  * export has to. Interpretation: "third-party assets" are fonts and sound files in the output
  * (the cover is the author's own listing image, so images do not count) and "dependencies" are
  * the project's package.json dependencies or the godot kit.
@@ -52,11 +55,15 @@ const THIRD_PARTY_EXTENSIONS = new Set(['.woff2', '.m4a', '.mp3', '.wav'])
 export async function metadataFindings(config, files) {
   const found = []
   const title = titleProblem(config.title)
-  if (title) found.push(makeFinding('E_TITLE_LENGTH', `${PROJECT_FILE}: ${title}`, { file: PROJECT_FILE }))
+  const titleText = titleTextProblem(config.title)
+  if (titleText) found.push(makeFinding('E_TITLE_TEXT', `${PROJECT_FILE}: ${titleText}`, { file: PROJECT_FILE }))
+  else if (title) found.push(makeFinding('E_TITLE_LENGTH', `${PROJECT_FILE}: ${title}`, { file: PROJECT_FILE }))
   const version = versionProblem(config.version)
   if (version) found.push(makeFinding('E_VERSION_FORMAT', `${PROJECT_FILE}: ${version}`, { file: PROJECT_FILE }))
   const cover = coverFinding(config.cover, files)
   if (cover) found.push(cover)
+  const minRuntime = minRuntimeFinding(config.minRuntime)
+  if (minRuntime) found.push(minRuntime)
   let dependencies = config.kit === 'godot' || config.build?.type === 'godot'
   try {
     const pkg = JSON.parse(await readFile(join(config.projectDir, 'package.json'), 'utf8'))
@@ -91,7 +98,7 @@ async function projectListingFindings(config, candidate) {
   if (candidate) return listingFindings(candidate.manifest.listing === undefined ? undefined : candidate.data.get(LISTING_NAME), options)
   const source = await readListingSource(config.projectDir)
   if (source.present && source.bytes === null) return [makeFinding('E_LISTING_FILE', `${LISTING_NAME} is not a regular file of at most 64 KiB in the project folder`, { file: LISTING_NAME })]
-  return listingFindings(source.present ? source.bytes : undefined, options)
+  return listingFindings(source.present ? source.bytes : undefined, { ...options, project: true })
 }
 
 /**
@@ -162,6 +169,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
     files = r.files
     pre.push(...languageFindings(r.manifest.languages))
     pre.push(...listingFindings(r.manifest.listing === undefined ? undefined : r.files.get(LISTING_NAME), { languages: r.manifest.languages }))
+    pre.push(...coverAdvice(r.manifest.cover, r.files))
     pre.push(...missingStepsFindings(r.manifest.pad, r.padSetup))
     pre.push(...minPlayFindings(r.manifest.minPlay, r.manifest.padSetup !== undefined ? `it carries ${PAD_SETUP_NAME}` : undefined))
     serve = { source: mapSource(r.files), manifest: () => r.manifestBytes, entry: r.manifest.entry }
@@ -183,6 +191,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
       pre.push(...languageFindings(config.languages, { file: PROJECT_FILE }))
       pre.push(...await projectListingFindings(config, candidate))
       pre.push(...await projectPadSetupFindings(config, candidate))
+      pre.push(...coverAdvice(config.cover, files))
     }
     serve = candidate
       ? { source: mapSource(candidate.data), manifest: () => candidateDevManifest(candidate.manifest), entry: config.entry }
@@ -196,20 +205,24 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
 /**
  * One headless session on a project folder, nothing else: no static scan, no sound files.
  * shots: steps from shots.js; the session then follows them and writes <outDir>/shots/<name>.png.
+ * The result also has `evidence` (what each step did, see evidence.js) and `overview` (the session's
+ * pictures in one, see overview.js; null when it could not be drawn).
  */
 export async function playtestProject(dir, { outDir, shots, layoutId } = {}) {
   const config = await openProject(dir)
   if (layoutId !== undefined && !normalizePad(config.pad).layouts.some(l => l.id === layoutId)) {
     throw new Error(`layout "${layoutId}" is not declared in ${PROJECT_FILE}; declared: ${normalizePad(config.pad).layouts.map(l => l.id).join(', ')}`)
   }
+  const seated = shots && seatShots(shots, padProblem(config.pad) ? undefined : config.pad, layoutId)
   outDir ??= stateDir(resolve(dir))
   if (outDir === stateDir(resolve(dir))) await prepareStateDir(resolve(dir))
   else await mkdir(outDir, { recursive: true })
   const served = await startGameServer({ source: projectSource(config), manifest: () => devManifest(config), entry: config.entry })
   try {
     const { playtest } = await import('./check.js')
-    const result = await playtest(served, { outDir, shots, layoutId, ...(shots ? { timeoutMs: 180000 } : {}) })
+    const result = await playtest(served, { outDir, shots: seated, layoutId, evidence: true, ...(shots ? { timeoutMs: 180000 } : {}) })
     const found = [...result.findings]
+    const pictures = [...result.pictures ?? []]
     // A shots script is a keyboard script; without one the session also runs the way a compatible app runs it.
     if (!shots && !padProblem(config.pad)) {
       const { devicePasses, keyboardSummary } = await import('./host-session.js')
@@ -218,7 +231,10 @@ export async function playtestProject(dir, { outDir, shots, layoutId } = {}) {
       found.push(...device.findings)
       result.notes.push(...device.notes)
       Object.assign(result, { host: device.host, screens: device.screens })
+      pictures.push(...device.host.map(h => ({ label: 'as an app runs it', file: h.screenshot })), ...device.screens.map(s => ({ label: `${s.name}, ${s.width}x${s.height}`, file: s.screenshot })))
     }
+    const { writeOverview } = await import('./overview.js')
+    result.overview = await writeOverview(pictures, join(outDir, `overview${layoutId ? `-${layoutId}` : ''}.jpg`))
     const findings = consolidate(found)
     return { ...result, findings, errors: errorMessages(findings), outDir, checker: checkerInfo() }
   } finally {

@@ -1,6 +1,6 @@
 # Concept template
 
-Copy into the project as `CONCEPT.md` and fill it in. Keep each answer to one or two lines. Mark guesses as "assumption".
+For a larger game (a small one needs only the ten-line note, `mpstudio skill technique-picker design-choices-template.md`). Copy into the project as `CONCEPT.md` and fill it in. Keep each answer to one or two lines. Mark guesses as "assumption".
 
 ```
 Title:
@@ -9,10 +9,10 @@ Players: min, max, and the layouts that fit (full, cross2, pairs4, solo8, custom
 Type: mat-shaped board / scene controlled by cells / both
 Cell mapping (cell or position name -> action), shown on screen how (the tile itself, not its number):
 Core loop (the 10 to 30 second thing that repeats):
-Round length and number of rounds in a session:
+The whole game: in rounds, chapter by chapter, or without an end; roughly how long; where people can stop and go on later:
 Timed (rhythm, reaction) or free (explore, collect):
 Hazards or timers that arrive on their own:
-Win, lose, score; how weaker players still enjoy it:
+Can a player fail; how the game shows that it went well (or judges nothing); how weaker players still enjoy it:
 First ten seconds: what a new player sees and does without anyone explaining:
 Viewing: TV or tablet, distance in metres, indoor lighting:
 Rest points: where in a round does a player get to breathe:

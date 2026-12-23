@@ -13,6 +13,14 @@ Not tried: Ogg and MP3 imports. Measure the session before you rely on them.
 
 The kit's `tools/measure_audio.mjs` refuses both per file; `mpstudio check . --session-audio` is still the real test, because `check` cannot read sound inside the `.pck`. Do not fix a failing session by turning levels down: find which sound causes it (silence one sound at a time in a copy and measure again).
 
+## Drawing
+
+Learned while making the example games run well on phones.
+
+- **Draw less often.** A frame on a phone mostly waits for drawing commands. Call `queue_redraw()` when what a node shows has changed, not in every `_process`. Put what stands still in its own node, and paint small pictures into one texture at the start, then draw rectangles from it with one shared material. In `pedal-pals` that took a frame of the race from about 33,500 WebGL calls to about 310 (headless desktop Chrome).
+- **A language change while paused.** The app can change its language while the game is paused, and a paused game draws nothing new on its own: write the labels and call `queue_redraw()` in the handler itself. Clear short words that float up or fade, since the pause holds them there in the old language.
+- **Keep every font loaded for the session.** What is on screen keeps the characters of the old font until it is drawn again; a freed font shows boxes.
+
 ## Running a Godot script headless
 
 - Write the output to a file and run Godot under a watchdog. Reported, not reproduced here: a script with a parse error can hang a headless run with no output, and a pipe or a tool that waits for the output then waits forever. Checked: a parse error did not change the exit code (it was 0, with the error printed), so read the output for `SCRIPT ERROR`.

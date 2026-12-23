@@ -29,8 +29,8 @@ after(async () => { await Promise.all(closers.map(c => c())) })
 function project({ named = true, file = SETUP, distFile, layouts = ['cross2', DIAG2] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-setup-'))
   mkdirSync(join(dir, 'dist'))
-  writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><meta charset="utf-8"><script src="game.js"></script>')
-  writeFileSync(join(dir, 'dist', 'game.js'), "fetch('pad-setup.json').then(r => r.json()).then(s => { window.__setup = Object.keys(s.layouts) }).finally(() => MotionPad.ready())\n")
+  writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><meta charset="utf-8"><h1>Step</h1><script src="game.js"></script>')
+  writeFileSync(join(dir, 'dist', 'game.js'), "fetch('pad-setup.json').then(r => r.json()).then(s => { window.__setup = Object.keys(s.layouts) }).finally(() => MotionPad.ready())\nMotionPad.on('down', (e) => { document.querySelector('h1').textContent = e.key })\n")
   if (distFile !== undefined) writeFileSync(join(dir, 'dist', 'pad-setup.json'), distFile)
   writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'setup', title: 'Set-up', version: '1.0.0', entry: 'index.html', players: [1, 2], tags: ['rhythm'], languages: ['zh-Hant', 'en'], pad: { layouts, players: { min: 1, max: 2 } }, ...(named ? { padSetup: 'pad-setup.json' } : {}) }))
   if (file !== null) writeFileSync(join(dir, 'pad-setup.json'), typeof file === 'string' ? file : JSON.stringify(file))
@@ -48,6 +48,21 @@ test('the project source gives pad-setup.json from the project folder when game.
   assert.equal((await projectSource(plain)('pad-setup.json')).toString(), own)
   const missing = await readProjectConfig(project({ file: null }))
   assert.equal(await projectSource(missing)('pad-setup.json'), null)
+})
+
+test('the preview says how to name a captain when a layout seats two or more, and not for one player', async () => {
+  const said = async (dir) => {
+    const lines = []
+    const { served } = await startPreview(dir, { log: (l) => lines.push(l) })
+    await served.close()
+    return lines.filter(l => l.startsWith('captain:'))
+  }
+  const two = await said(project({ named: false }))
+  assert.equal(two.length, 1)
+  assert.match(two[0], /&captain=1 .*keys 1 to 8 .*0 /)
+  const alone = project({ named: false })
+  writeFileSync(join(alone, 'game.json'), JSON.stringify({ id: 'alone', title: 'Alone', version: '1.0.0', entry: 'index.html' }))
+  assert.deepEqual(await said(alone), [])
 })
 
 test('the frames of diag2: tiles leave the grid one by one, pieces turn about at, the phone comes in front of the last step', () => {
@@ -290,5 +305,5 @@ test('check on a project whose game reads pad-setup.json at run time: no 404 and
   const out = JSON.parse(r.stdout)
   assert.equal(r.status, 0, r.stdout)
   assert.deepEqual(out.findings.filter(f => f.severity === 'error'), [])
-  assert.deepEqual(out.findings.map(f => f.code).sort(), ['W_LISTING_MISSING', 'W_MIN_PLAY'])
+  assert.deepEqual(out.findings.map(f => f.code).sort(), ['W_LISTING_MISSING', 'W_MIN_PLAY', 'W_NO_COVER'])
 })

@@ -33,7 +33,7 @@ How to check, the build's warnings and the Godot practices: `references/web-expo
 - No `JavaScriptBridge.eval()`: it is a real `eval` and fails the policy.
 - Sound: prepared files only, 48 kHz, imported as PCM; see `references/audio-in-godot.md`, `references/gotchas.md` and `game-audio`.
 
-Text: Declare the languages your game's text is in as `languages` in `game.json` (BCP 47 tags, for example `["en"]` or `["zh-Hant", "en"]`). English is recommended so more players can read the game, but a game need not be multilingual: one language is fine, and `check` only warns. When the host gives `MotionPad.language` (proposed, not yet in the runtime), show the text in that language if the game has it; otherwise fall back to the game's own default language. In the kit `MP.language()` gives the host's language or the locale. The web build has no system fonts: every character of every language the game shows must be in a font the game bundles (the default font has Latin only).
+Text: declare the languages the game's text is in as `languages` in `game.json` (BCP 47 tags, for example `["en"]` or `["zh-Hant", "en"]`). One language is fine; English is recommended so more players can read it, and `check` only warns. The web build has no system fonts: every character the game shows must be in a font it bundles (the default font has Latin only). Following the app's language: `references/motionpad-autoload.md`, "Language".
 
 ## Layout
 
@@ -59,7 +59,7 @@ In a one-shot or headless run (such as `claude -p` or `codex exec`), do not leav
 
 ## Wiring summary
 
-- Autoload `MP` (name it as you like, keep one): signals `stepped(player, key, cell, t, strength)`, `released(...)`, `host_paused`, `host_resumed`; helpers `now_ms()`, `is_held(cell)`, `player_count()`, `ready_to_play()`, `exit_game()`, `publish(values)`; off the web `-- --layout=pairs4|cross2` and `-- --players=N` set the keyboard grouping and the seat count.
+- Autoload `MP` (name it as you like, keep one): signals `stepped(player, key, cell, t, strength)`, `released(...)`, `host_paused`, `host_resumed`, `captain_changed(player)`; helpers `now_ms()`, `is_held(cell)`, `player_count()`, `ready_to_play()`, `exit_game()`, `publish(values)`; off the web `-- --layout=pairs4|cross2` and `-- --players=N` set the keyboard grouping and the seat count.
 - Call `MP.ready_to_play()` once the first screen has been drawn, and `MP.publish({ "state": ..., "score": ... })` every time they change; `window.__probe()` reads them for `check`.
 - Use `t` from events for judging steps. It is on the `MotionPad.now()` clock: use `MP.now_ms()` for "now", not `Time.get_ticks_msec()`.
 - Choose control hints by `str(_mp.source)` on the `MotionPad` interface (`keyboard` in the preview, `mat` or `demo` inside an app): tiles always, keys (Q W E / A S D / Z X C) only for `keyboard`, never arrow keys; leave out fullscreen toggles (`DisplayServer.window_set_mode`) on the web (`mat-game-design`, "Control hints by input source"). `check` cannot read labels inside the `.pck`: read them yourself for cell numbers and keyboard words.
@@ -70,7 +70,7 @@ In a one-shot or headless run (such as `claude -p` or `codex exec`), do not leav
 ## Size and speed
 
 - The engine alone is tens of megabytes before compression. The loading screen and a download progress bar are not optional.
-- Cap the device pixel ratio in `boot.js` and keep effects light (`technique-picker`, performance category). Test on a phone: single-threaded web builds are slower than native.
+- Redraw only what changed (`references/gotchas.md`, "Drawing"). Cap the device pixel ratio in `boot.js` and keep effects light (`technique-picker`, performance category). Test on a phone: single-threaded web builds are slower than native.
 - Keep the first scene light; load larger scenes and audio while a title screen is up.
 
 ## Style
@@ -81,13 +81,11 @@ Typed GDScript, warnings treated seriously, rules separated from nodes: `referen
 
 - `references/web-export.md`: preset, project settings, what the export produces, memory on phones.
 - `references/boot-shell.md`: the page, boot script, and export script.
-- `references/motionpad-autoload.md`: the autoload and a small board scene.
+- `references/motionpad-autoload.md`: the autoload, a small board scene, the language.
 - `references/gdscript-style.md`: typing, tests, scene flow, pause.
 - `mpstudio skill motionpad-game saving.md`: what to save, `MotionPad.storage` and the `user://` fallback; the kit's `Save` autoload follows it.
 - `references/audio-in-godot.md`: what is allowed for sound.
-- `references/gotchas.md`: lossy WAV import and sample rate (sound that passes per file and fails the session), headless scripts, GDScript traps, macOS shell differences.
-
-Related: `playtest-and-check` (reading failures), `game-audio`, `export-game`.
+- `references/gotchas.md`: sound that passes per file and fails the session, drawing on phones, headless scripts, GDScript traps, macOS shell differences.
 
 ## Not in this skill
 

@@ -4,8 +4,11 @@ extends SceneTree
 ## the track choice and in the race, while playing and while the host has paused the game. On the
 ## next frame every word the HUD lists is in the new language and drawn by its fonts, and every
 ## font the words were drawn with before is still loaded: the canvas keeps the glyphs it was given
-## until it is drawn again, and the glyphs of a freed font show as blocks. A test of its own
-## because it needs the scene tree, its autoloads and its frames, which the suites in run.gd do not.
+## until it is drawn again, and the glyphs of a freed font show as blocks. The captain the host
+## names while paused (MP.captain_changed) is on the next frame too, and so are the lists simulated
+## players read (_steps_told), which are empty while the game is paused. On the podium every number
+## stands inside its block. A test of its own because it needs the scene tree, its autoloads and its
+## frames, which the suites in run.gd do not.
 
 const D := preload("res://test/driver.gd")
 
@@ -71,7 +74,9 @@ func _run() -> void:
 	_play([], Flow.SELECT_GRACE + 0.2)
 	_check(game.flow.state == Flow.S.SELECT, "every seat stepping goes on to the track choice")
 	await _switch("ja")
+	_check(game._steps_told["shown"].size() == 2, "the track choice asks its captain for both tiles (%s)" % [game._steps_told])
 	await _pause()
+	_check(game._steps_told["shown"].is_empty(), "and for nothing while paused")
 	await _switch("zh-TW")
 	await _switch("zh-Hans")
 	await _switch("en")
@@ -86,11 +91,17 @@ func _run() -> void:
 	var script := D.merged(pedal)
 	_play(script, 12.0)
 	_check(game.flow.state == Flow.S.RACE, "the warm-up and the countdown lead to the race")
+	_check(game._steps_told["next"].size() == 4 and game._steps_told["shown"].is_empty(), "in the race a step helps all four and the screen asks for none (%s)" % [game._steps_told])
 	await _pause()
+	_check(game._steps_told["next"].is_empty() and game._steps_told["shown"].is_empty(), "while the host has paused the game no step helps and none is asked for (%s)" % [game._steps_told])
 	await _switch("zh-TW")
 	await _switch("en")
 	await _switch("ja")
+	await _name_captain(2)
 	await _resume()
+	_check(game._steps_told["next"].size() == 4, "after the pause the steps are back")
+	await _announce_captain()
+	await _podium_numbers()
 	await _switch("zh-Hans")
 
 	OS.remove_logger(errors)
@@ -118,6 +129,55 @@ func _pause() -> void:
 func _resume() -> void:
 	mp.host_resumed.emit()
 	await _frames(2)
+
+
+## The host names a captain while paused: they lead, and the HUD is drawn again to show it.
+func _name_captain(player: int) -> void:
+	var drawn := [0]
+	var count := func() -> void: drawn[0] += 1
+	game.hud.draw.connect(count)
+	await _frames(2)
+	_check(drawn[0] == 0, "a paused HUD is not drawn again on its own")
+	mp.captain_changed.emit(player)
+	await _frames(2)
+	game.hud.draw.disconnect(count)
+	_check(game.flow.menu.captain == player and drawn[0] > 0, "the captain the host names while paused leads at once and the HUD is drawn again")
+
+
+## A menu announces the captain the host changed to, and nobody once the host names nobody.
+func _announce_captain() -> void:
+	var was: int = game.flow.state
+	game.flow.state = Flow.S.PODIUM
+	mp.captain_changed.emit(0)
+	await _frames(2)
+	_check(_listed(Strings.t("captain_now") % 1), "a change of captain is announced")
+	mp.captain_changed.emit(-1)
+	await _frames(2)
+	_check(game.flow.menu.captain == -1 and not _listed(Strings.t("captain_now") % 0), "once the host names nobody, no captain is announced")
+	game.flow.state = was
+
+
+## Every place's number stands inside its own block, the low one of the fourth place too.
+func _podium_numbers() -> void:
+	var was: int = game.flow.state
+	game.flow.results.clear()
+	for seat in 4:
+		game.flow.results.append({ "seat": seat, "group": seat, "place": seat, "time": 60.0 + seat, "finished": true, "awake": true })
+	game.flow.state = Flow.S.PODIUM
+	await _frames(2)
+	var bottom: float = game.hud.view.y * 0.5 + 205.0
+	for place in 4:
+		var found: Array = (game.hud.overlay._texts as Array).filter(func(w: Array) -> bool: return w[0] == str(place + 1) and w[3] == Look.INK)
+		_check(found.size() == 1, "the podium shows the number %d on its block" % (place + 1))
+		var size: int = found[0][2]
+		# A digit stands on its line, with nothing below it.
+		var foot: float = found[0][1].y + (game.font.get_ascent(size) - game.font.get_descent(size)) * 0.5
+		_check(foot <= bottom - 8.0, "the number %d ends %.0f above the foot of its block" % [place + 1, bottom - foot])
+	game.flow.state = was
+
+
+func _listed(words: String) -> bool:
+	return (game.hud.overlay._texts as Array).any(func(w: Array) -> bool: return w[0] == words)
 
 
 ## Changes the language and checks the words the HUD lists on the next frames.

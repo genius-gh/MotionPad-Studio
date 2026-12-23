@@ -1,6 +1,6 @@
 // Where the ring can go without touching anything, looking a few metres ahead. The assist uses
 // it to steer away from a rock the team is about to hit; the autopilot used by the tests and the
-// screenshot script uses it to choose where to go.
+// screenshot script, and the steps the probe names (steps.js), use it to choose where to go.
 import { RING_RADIUS, halfWidthAt } from './courses.js'
 
 const MARGIN = 0.25
@@ -50,4 +50,19 @@ export function starPull(course, s, collected, look = 18) {
     n += 1 - (st.s - s) / look
   })
   return n > 0 ? sum / n : null
+}
+
+/**
+ * The change of sideways speed (+ = right of the screen) that takes the ring `reaction` seconds from
+ * now into the free lane, over the stars ahead when `stars` and their line is free. wantX: a place
+ * to go to instead of the lane.
+ */
+export function steering(course, st, { reaction, stars = false, wantX }) {
+  const ahead = st.s + st.v * reaction
+  let want = wantX ?? freeLane(course, ahead, st.x + st.vx * 0.4, 24) ?? 0
+  const pull = stars ? starPull(course, st.s, st.collected) : null
+  const aimed = pull === null ? null : freeLane(course, ahead, pull, 24)
+  if (aimed !== null && Math.abs(aimed - pull) < 0.6) want = aimed
+  const target = Math.max(-3.2, Math.min(3.2, (want - (st.x + st.vx * 0.7)) * 1.6))
+  return target - st.vx
 }

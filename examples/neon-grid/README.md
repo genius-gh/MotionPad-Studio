@@ -39,7 +39,7 @@ mpstudio check .      # must say PASS
 mpstudio export .     # signs a .mpsg with your author key (a page opens if the key has a passphrase)
 ```
 
-`npm test` runs the rule tests (`test/logic.test.mjs`: chart, judging, scoring, ranks, the exit hold; `test/strings.test.mjs`: every text in all four languages, which results line says what, how a language tag is picked). `npm run synth` re-makes the sounds in `public/assets/`; the track needs `afconvert` (macOS) or `ffmpeg` for the AAC encode, and every file is measured with the core's game-sound rule while it is made. `node tools/shots.mjs <dir> [width height] [--lang <tag>] [--reduced-motion]` plays the game with a bot and saves screenshots of each screen (build first). `node tools/flicker.mjs [--reduced-motion]` plays the song with a bot and prints the worst second of flashes for regions of several sizes. `node tools/cover.mjs` makes `public/cover.webp` from the game's own stage (`tools/cover-scene.js`); `--review <dir>` adds a 112 px thumbnail and the cover as the app's featured cards show it.
+`npm test` runs the rule tests (`test/logic.test.mjs`: chart, judging, scoring, ranks, the exit hold, the steps the probe reports; `test/strings.test.mjs`: every text in all four languages, which results line says what, how a language tag is picked). `npm run synth` re-makes the sounds in `public/assets/`; the track needs `afconvert` (macOS) or `ffmpeg` for the AAC encode, and every file is measured with the core's game-sound rule while it is made. `node tools/shots.mjs <dir> [width height] [--lang <tag>] [--reduced-motion]` plays the game with a bot and saves screenshots of each screen (build first). `node tools/flicker.mjs [--reduced-motion]` plays the song with a bot and prints the worst second of flashes for regions of several sizes. `node tools/cover.mjs` makes `public/cover.webp` from the game's own stage (`tools/cover-scene.js`); `--review <dir>` adds a 112 px thumbnail and the cover as the app's featured cards show it.
 
 ## What is where
 
@@ -50,6 +50,7 @@ mpstudio export .     # signs a .mpsg with your author key (a page opens if the 
 | `src/logic.js` | tempo map, chart, judging, scoring (pure; shared by the game, the synth and the tests) |
 | `src/strings.js` | every text the player reads, in four languages, how the language is chosen, and the wording of the results lines |
 | `src/main.js` | flow, clock, input (steps, and touches in the menus), pause and resume |
+| `src/steps.js` | the steps that would help now and the steps the screen asks for now, which `window.__probe()` reports for simulated players (`mpstudio playtest . --play`) |
 | `src/scene.js`, `src/audio.js` | the three.js stage; sound on the Web Audio clock |
 | `public/` | page, styles, `assets/` (sounds), cover, `licenses/` |
 | `tools/` | `synth.mjs`, `shots.mjs`, `flicker.mjs`, `cover.mjs` and `cover-scene.js` |

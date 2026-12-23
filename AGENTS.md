@@ -26,6 +26,6 @@ Run `python3 tools/check-public.py` before every commit and `python3 tools/check
 - Docs and comments state what is true now; history lives in git. A comment gives a reason the code cannot show.
 - `contracts/` is a pinned copy: do not edit it here; open an issue. Keep `contracts/UPSTREAM.json` hashes matching.
 - A step that needs a person (a phone scan, a key passphrase) is handed to the person on a local page, never to the agent: a passphrase must not pass through a command argument, the environment, an MCP call or an agent's output. `key protect`, `key unprotect`, `key backup`, `key import` and `keygen --force` started by an agent open a page; never add a flag or argument that lets a passphrase or a backup reach the command any other way. Studio never uploads a package.
-- Text for users says "floor mat" and "high-frequency sound", and gives no frequency numbers beyond the game-sound rule.
+- Text for users says "mat" ("floor mat" only where a reader first meets the product) and "high-frequency sound", and gives no frequency numbers beyond the game-sound rule.
 - No over-design: every change names why it is needed.
 - Commit messages in English, one line saying what was done.

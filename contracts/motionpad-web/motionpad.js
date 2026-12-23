@@ -10,7 +10,7 @@
   if (W.MotionPad) return
 
   var perf = W.performance
-  var TYPES = ['down', 'up', 'status', 'pause', 'resume', 'languagechange']
+  var TYPES = ['down', 'up', 'status', 'pause', 'resume', 'languagechange', 'captainchange']
   var STATES = ['needsPermission', 'noPermission', 'off', 'listening', 'muted']
   var SOURCES = ['mat', 'demo', 'keyboard']
   var MENU_REPEAT_MS = 200
@@ -37,11 +37,13 @@
   var ios = !android && handlers && handlers.__mpHost && typeof handlers.__mpHost.postMessage === 'function' ? handlers.__mpHost : null
   var hosted = !!(android || ios)
 
-  var listeners = { down: [], up: [], status: [], pause: [], resume: [], languagechange: [] }
+  var listeners = { down: [], up: [], status: [], pause: [], resume: [], languagechange: [], captainchange: [] }
   var source = hosted ? 'mat' : 'keyboard'
   var route = 'game'
   var paused = false
   var language = null
+  var captain = null
+  var configured = false
   var storageOn = false
   var seq = 0
   var readySent = false
@@ -100,22 +102,37 @@
     return { id: layout.id, list: Object.freeze(list), owner: owner, keys: keys }
   }
 
+  // The captain is an index into the player list. A new list that names no captain of its own must
+  // not hand the old index to someone else: it is kept only for the same seat of the same layout.
   function useLayout(built) {
+    var before = captain === null || built.id !== layoutId ? null : playerList[captain]
     layoutId = built.id
     playerList = built.list
     cellOwner = built.owner
     keyCells = built.keys
+    if (before === null || !isLeader(captain) || playerList[captain].group !== before.group) captain = null
+  }
+
+  // One player has nobody to lead, so no index is a captain then.
+  function isLeader(v) {
+    return playerList.length > 1 && isInt(v, 0, playerList.length - 1)
+  }
+
+  // null clears the captain; anything that names no player leaves it as it is.
+  function readCaptain(value) {
+    if (value === null || isLeader(value)) captain = value
   }
 
   var FULL = { id: 'full', groups: [{ cells: { 1: 1, 2: 2, 3: 3, 4: 4, 6: 6, 7: 7, 8: 8, 9: 9 } }] }
   useLayout(buildLayout(FULL, [0]))
   // A host that knows the layout before the page starts sets __mpBoot ahead of this script, so
-  // the game's first line already reads the right MotionPad.layout, MotionPad.players and
-  // MotionPad.language. No languagechange for the boot value: no listener can exist yet.
+  // the game's first line already reads the right MotionPad.layout, MotionPad.players,
+  // MotionPad.captain and MotionPad.language. No event for a boot value: no listener can exist yet.
   var boot = W.__mpBoot
   if (boot && typeof boot === 'object') {
     var booted = buildLayout(boot.layout, boot.seats)
     if (booted) useLayout(booted)
+    readCaptain(boot.captain)
     if (typeof boot.language === 'string' && LANGUAGE_TAG.test(boot.language)) language = boot.language
   }
   var sensorOn = !hosted && !!boot && typeof boot === 'object' && boot.sensor === true
@@ -251,6 +268,10 @@
     emit('languagechange', Object.freeze({ type: 'languagechange', language: value }))
   }
 
+  function captainChanged(before) {
+    if (captain !== before) emit('captainchange', Object.freeze({ type: 'captainchange', player: captain }))
+  }
+
   function pageTime(hostTimeUs) {
     return offset === null ? now() : hostTimeUs / 1000 + offset
   }
@@ -267,14 +288,26 @@
         var built = m.layout === undefined ? null : buildLayout(m.layout, m.seats)
         if (m.layout !== undefined && !built) return
         if (built || m.source !== source) releaseAll()
+        var led = captain
         if (built) useLayout(built)
+        readCaptain(m.captain)
         source = m.source
+        // The first config is part of the start: the captain it brings where none was named yet is
+        // not a change. One that differs from __mpBoot's is, as the game may have read the old one.
+        var starting = !configured && led === null
+        configured = true
+        if (!starting) captainChanged(led)
         setLanguage(m.language)
         // Only a host with a transport answers a config; keyboard mode has storage only from the preview's boot.
         if (hosted && typeof m.storage === 'boolean') storageOn = m.storage
         return
       case 'language':
         setLanguage(m.language)
+        return
+      case 'captain':
+        var previous = captain
+        readCaptain(m.player)
+        captainChanged(previous)
         return
       case 'edge':
         if ((m.kind !== 'down' && m.kind !== 'up') || !isInt(m.cell, 1, 9) ||
@@ -584,7 +617,7 @@
 
   var api = {
     apiVersion: 1,
-    runtimeVersion: '1.3.0',
+    runtimeVersion: '1.4.0',
     on: function (type, fn) {
       if (TYPES.indexOf(type) < 0) throw new TypeError('MotionPad.on: unknown event ' + type)
       if (typeof fn !== 'function') throw new TypeError('MotionPad.on: listener is not a function')
@@ -624,6 +657,7 @@
   Object.defineProperty(api, 'source', { get: function () { return source }, enumerable: true })
   Object.defineProperty(api, 'layout', { get: function () { return layoutId }, enumerable: true })
   Object.defineProperty(api, 'players', { get: function () { return playerList }, enumerable: true })
+  Object.defineProperty(api, 'captain', { get: function () { return captain }, enumerable: true })
   Object.defineProperty(api, 'language', { get: function () { return language }, enumerable: true })
   Object.freeze(api)
   Object.defineProperty(W, 'MotionPad', { value: api, enumerable: true, writable: false, configurable: false })

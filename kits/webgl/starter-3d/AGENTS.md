@@ -1,6 +1,6 @@
 # {{title}}
 
-A floor-mat game made with the three.js starter. The player steps on a 3x3 mat; the game only ever sees `window.MotionPad`.
+A mat game made with the three.js starter. The player steps on a 3x3 mat; the game only ever sees `window.MotionPad`.
 
 Commands, run from this folder: `mpstudio build .`, `preview .`, `playtest .`, `check .`, `status .`, `clean .`, `doctor .`. The rules block at the end of this file (written by `mpstudio create` and `mpstudio init`) says which skill to read when; after export, tell the person where the `.mpsg` file is and that they publish it themselves or try it on a phone with `mpstudio pair <file>`.
 
@@ -13,5 +13,5 @@ Skills for this kit (read with `mpstudio skill <name>`): `webgl-game` (project l
 - `mpstudio export .` signs a `.mpsg` next to the project; `mpstudio skill export-game` says what to tell the person (back up a new key; publishing is theirs).
 - Only relative paths; no network, no inline scripts, no `eval`; no model files (not on the extension whitelist): build geometry in code. Sound above 16 kHz is refused.
 - `public/licenses/third_party.txt` is shipped with the game: keep it true when you add a library or an asset.
-- Title and results are menus run by the captain (the first player to step), also touchable: `src/menu.js` holds the rules (no DOM, no timers; `test/menu.test.mjs`), `src/menu-ui.js` and the `#menu` styles in `public/index.html` draw it. Read `mpstudio skill mat-game-design menus.md` before adding a screen or a layout.
+- If you keep the kit's menu: title and results are run by the captain (the one the player app names, else the first player to step), also touchable: `src/menu.js` holds the rules (no DOM, no timers; `test/menu.test.mjs`), `src/menu-ui.js` and the `#menu` styles in `public/index.html` draw it. Read `mpstudio skill mat-game-design menus.md` before adding a screen or a layout.
 - `tags` in `game.json` starts empty: as soon as you know what kind of game it is, run `mpstudio tags` and set at least one Genre (`kind`) tag, up to 8 ids in all (at most 3 Mechanics and 2 from each other group). Pick the Genre and Play mode first, then Mechanics, Theme & look and Occasion & mood. `mpstudio check .` fails until there is a Genre tag.

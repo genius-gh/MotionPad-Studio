@@ -3,9 +3,9 @@ name: mat-game-design
 description: Rules of the floor-mat medium and a concept template. Load before designing or changing a game's mechanics, player count, cell mapping, or screen layout for a 3x3 mat stepped on with feet.
 ---
 
-# Designing for a floor mat
+# Designing for the mat
 
-Where to go instead: the concept is set and techniques are next: `mpstudio skill technique-picker`; building it: `mpstudio skill webgl-game` or `mpstudio skill godot-game`; not sure where the game stands: `mpstudio skill motionpad-game`. Lost, or starting a game: `mpstudio skill motionpad-game`.
+Where to go instead: a game the person already has: `mpstudio skill adapt-game`; the concept is set and techniques are next: `mpstudio skill technique-picker`; building it: `mpstudio skill webgl-game` or `mpstudio skill godot-game`. Lost, or starting a game: `mpstudio skill motionpad-game`.
 
 The input is nine squares on the floor. People stand on them, step, hop, and shift weight. Everything below follows from that.
 
@@ -30,7 +30,8 @@ The input is nine squares on the floor. People stand on them, step, hop, and shi
 - Moving between far cells takes time and balance. Distance between required cells is difficulty.
 - Stepping rate per player: stay near two steps per second at most for long stretches.
 - People get tired and sweaty. Plan rests (`technique-picker`, pacing category).
-- Hops and stomps are allowed but not required; a small child or a person seated at the edge should be able to play something.
+- Hops, stomps and fast stepping are welcome, but the game can also be finished without them: a quiet way for neighbours, small children and sore knees (`mpstudio skill technique-picker techniques/accessibility-switches.md`).
+- Standing on one foot is short, and never the only way (`mpstudio skill technique-picker techniques/one-foot-safety.md`).
 
 ## Mat-shaped games vs scenes controlled by the mat
 
@@ -41,7 +42,16 @@ The input is nine squares on the floor. People stand on them, step, hop, and shi
 | Strengths | Instantly understood, easy to teach | Rich look, room for story |
 | Risks | Looks the same every time | The player forgets which cell does what |
 
-Mapping patterns for scenes (more in `references/mapping-patterns.md`): four cells as left, right, jump, attack (4 and 6 for left and right, 2 and 8 for the other two, 5 as rest); hold a cell to run; the two tiles of one pair alternately for a walk; co-op where each player pushes one side of a shared object. A worked two-tile scheme (hold to move, both to interact, the verbs change with the situation) is at the end of `references/mapping-patterns.md`.
+Mapping patterns for scenes (more in `references/mapping-patterns.md`): four cells as left, right, jump, attack (4 and 6 for left and right, 2 and 8 for the other two, 5 as rest); hold a cell to run; the two tiles of one pair alternately for a walk; co-op where each player pushes one side of a shared object. A worked two-tile scheme (hold to move, both to interact, the verbs change with the situation) is at the end of that page.
+
+## Four more ways to play
+
+Good games that fit none of the above. If one is the person's idea, build it as it is; do not turn it into a contest against the clock.
+
+- **Everyone shares the whole mat.** Declare `full`: every step counts for the group, whoever made it. It suits things done together, such as holding several tiles down at once or filling a picture. The app seats one player and the game cannot tell who stepped, so say in the listing text how many can join in, and show nothing on screen that claims to know.
+- **One person learns or collects.** A thing at a time, large, with its name; a step turns the page, another asks for more. Wrong answers show the right one and come back later. The book fills up and is kept (`collection-album`, `safe-saves`).
+- **No winning and no losing.** What keeps people there is that each step changes something and the result is theirs: a tune, a garden, a view. Vary it by place, time or season; let them stop on any screen (`toybox-first`).
+- **A story, or long text.** Reading is a rest for the legs, so there may be a lot of it: two lines at a time, turned by the reader, saved at every stop (`read-with-feet`, `choose-with-feet`, `chapters-and-stops`). Voices: `mpstudio skill game-audio processing.md`.
 
 ## Players and layouts
 
@@ -63,7 +73,7 @@ Check-in (who sits where) is done by the player app before the game starts unles
 
 ## Menus and who operates them
 
-Gameplay needs the mat; menus can always also be touched. With more than one player, the first to step is the captain and only the captain's steps move a menu; the captain's inputs depend on how many cells their seat has (four or more, three, two, one). The rules, the hint bar, "everyone ready" pages, the one-cell case, a checklist and the kit's menu module are in `references/menus.md`. Read it before building any title, level-select, difficulty or results screen.
+A game need not have menus. If it does, two things hold: every menu can also be touched, and nobody leaves the game by a stray step. The rest is a default for several players, which the kits' menu module does for you: the captain is the one the host names, else the first to step, and only the captain's steps move a menu. The rules, the hint bar, "everyone ready" pages and seats with few cells are in `references/menus.md`; read it before you build a menu.
 
 ## Seen from a few metres
 
@@ -74,7 +84,7 @@ Gameplay needs the mat; menus can always also be touched. With more than one pla
 
 The screen must show which tile to step so that a player sees it at a glance, without decoding text or a cell number. Never put a bare cell number in text a player reads ("step on 4", "cell 7 = OK"): players do not know the numbers, and after a layout splits the mat the numbers no longer match where the tiles lie. Cell numbers stay in code and docs (`cell` in events, layout tables). How to show the tile is your call; some ways that work:
 
-- A small picture of the player's own tiles as they lie (a four-tile plus for `cross2`, a left and right pair for `pairs4`, the 3x3 with the faded home spot for `full`) with the one to step lit in the player's colour, then the action word. The kits' menu hint bar does this (`tileGlyph` in `menu.js`, `tile_glyph` in `menu.gd`): for the presets on its own, and for a custom layout once the game reads its `pad-setup.json` and hands the module the seats it lays out, turned tiles included (`references/menus.md`, "Tile pictures of a custom layout").
+- A small picture of the player's own tiles as they lie (a four-tile plus for `cross2`, a left and right pair for `pairs4`, the 3x3 with the faded home spot for `full`) with the one to step lit in the player's colour, then the action word. The kits' menu hint bar does this (`tileGlyph` in `menu.js`, `tile_glyph` in `menu.gd`): for the presets on its own, and for a custom layout once the game reads its `pad-setup.json` and hands the module the seats it lays out, turned tiles included (`references/custom-tiles.md`).
 - An arrow by direction: 1 ↖, 2 ↑, 3 ↗, 4 ←, 6 →, 7 ↙, 8 ↓, 9 ↘ (cell 5 is home and is never asked for); after a split, `front` ↑, `left` ←, `right` →, `back` ↓. Check that the font you ship has the arrows.
 - Lighting the tile in the game's own board, when the game already draws the mat.
 - A position word (left, front), shown with one of the above or on its own in a text-only fallback such as a screen-reader label.
@@ -85,12 +95,9 @@ With one tile (`solo8`) there is nothing to point at: name it as the player's ow
 
 A chord is both tiles of one player's pair stepped at once, the "both" verb of a two-tile scheme in gameplay, and the confirm of a two-cell captain in a menu (`references/menus.md`).
 
-- **Detect** it as two `down` events on the player's two tiles (same `e.player`, both `key`s) whose times `t` are within a window, whether or not the first foot is still down when the second lands. Start with 100 ms (80 to 120) and tune it by watching people; it is a starting point, not a measured value (`mpstudio skill technique-picker techniques/chord-window.md`).
-- **While the first foot waits**, show it at once: light that tile in the player's glyph, and if the single tile has its own meaning, act on it straight away and upgrade to the chord when the second lands, rather than freezing for the window. A chord that does not arrive simply ends the window; nothing is punished.
-- **Never require it when a seat has one tile.** In menus it is the two-cell captain's confirm; a menu can always be touched too (`references/menus.md`).
-- **Chords are on one player's pair.** Two players stepping at once are two steps, not a chord.
-- A worked scheme built on it (hold to move, both to interact, the verbs change with the situation) is at the end of `references/mapping-patterns.md`.
-- **In a playtest `--shots` script** two cells cannot be held at once: steps run one after the other. Two consecutive cell steps with `holdMs: 0` on the first, `{ "cell": 1, "holdMs": 0 }, { "cell": 2 }`, deliver the two `down` events a few tens of milliseconds apart (measured at 2 to 50 ms), with the first `up` in between. A detector that keys on the two `down` times, as above, sees the chord, so a script can reach the screens behind it; one that needs both tiles held at the same moment cannot be driven by a script. Use the cells of the seat the script plays: seat 0 of `pairs4` is cells 1 and 2 (add `--layout pairs4` when the game declares other layouts too).
+- **Detect** it by the times of the two `down` events, 100 ms apart to start with, or by both tiles staying held for a moment, which suits a second foot that comes late. The code, the numbers and when to turn the second way off: `mpstudio skill technique-picker techniques/chord-window.md`.
+- **While the first foot waits**, light that tile at once. If the single tile has its own meaning, act on it straight away and upgrade when the second lands. A chord that does not arrive is not punished.
+- **Only on one player's pair.** Two players stepping at once are two steps, and a seat with one tile is never asked for a chord.
 
 ## Control hints by input source
 
@@ -108,22 +115,18 @@ Read `MotionPad.source` and show the hint that matches how the game is being pla
 
 ## Sessions, safety, fatigue
 
-- A round is one to three minutes; a session is a few rounds. The first round is easy.
-- Put rests inside rounds. Do not make anyone step off the mat or onto another player. Shared cells at the centre are everyone's reach.
+- The maker decides how long the game is: one song, a twelve-chapter story or months of visits. What the body limits is stepping without a break, so plan where the feet rest (reading, watching and thinking count) and where people can stop and come back. The first stretch is easy. For a long game see `mpstudio skill technique-picker whole-journey.md`.
+- Put rests inside play. Do not make anyone step off the mat or onto another player.
 - Offer a calmer mode and never rely on sound alone or on flashing effects.
 - Pause: the host may pause at any time. Held cells are released first, then `pause` arrives; handle `resume` without punishing the gap (`references/pause-and-exit.md`).
 
 ## Concept template
 
-Fill `references/concept-template.md` and save the filled copy in the game project root as `CONCEPT.md` (`DESIGN-CHOICES.md` and `export-game` refer to that file). When to fill it follows `motionpad-game`: before building on the full path, right after the first playable prototype on the short path; either way before the game is called ready. If a field is empty, ask the person or write your assumption and mark it as an assumption. For the tags field, suggest ids in this order: first the Genre (at least one) and the Play mode, then Mechanics, Theme & look and Occasion & mood (`references/genres.md`, "Tags from the genre and the mechanics", gives the ids for the genres and mechanics of this skill), within the limits `mpstudio tags` prints, and copy them into `tags` in `game.json`.
+A small game (one loop, no chapters, a menu at most) needs only the ten-line note in `mpstudio skill technique-picker design-choices-template.md`. For a larger one, fill `references/concept-template.md` and save it in the project root as `CONCEPT.md`: before building on the full path, right after the first playable prototype on the short path. If a field is empty, ask the person or write your assumption and mark it as an assumption. For the tags, suggest ids from `references/genres.md` ("Tags from the genre and the mechanics") within the limits `mpstudio tags` prints, and put them in `tags` in `game.json`.
 
 ## Related
 
-- `references/menus.md`: menus, the captain, "everyone ready" pages.
-- `references/genres.md`: genres and mechanics for floor-mat games, from "a game like X" to a layout, controls and techniques.
-- `references/setup-steps.md`: the steps of a custom layout's `pad-setup.json`, and joining each group into one piece.
-- `technique-picker`: which techniques to add, based on the concept.
-- `webgl-game`, `godot-game`: building it.
+- `references/genres.md`: genres and mechanics for mat games, from "a game like X" to a layout, controls and techniques.
 
 ## Not in this skill
 

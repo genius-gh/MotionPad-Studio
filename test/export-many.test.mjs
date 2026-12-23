@@ -120,6 +120,8 @@ test('done page: nobody pressing a button ends it after the limit with the plain
 test('done page: a page no tab asks about any more ends soon, without waiting for the whole limit', async () => {
   const page = await startHandoff({ model: { kind: 'done', file: 'g.mpsg', keyActions: ['backup'] }, openBrowser: false })
   try {
+    // It was open in a tab, which is now closed; a page that never started is another case (blank-page.test.mjs).
+    await state(page)
     const began = Date.now()
     const result = await followDonePage(page, { done: { kind: 'done', file: 'g.mpsg', keyActions: ['backup'] }, shown: true, keyFolder: keyFolder(), quietMs: 300 })
     assert.equal(result, null)

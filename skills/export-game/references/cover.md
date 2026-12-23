@@ -2,6 +2,8 @@
 
 These are suggestions, not rules. A cover does not have to be a screenshot of the game: it should make someone want to open the game. When the person already has a composition in mind, theirs comes first; use this page to fill gaps.
 
+The look of the game itself: `mpstudio skill game-look`.
+
 When the person asks you to make the cover, offer 2 or 3 different directions and let them choose.
 
 ## How a cover is shown
@@ -58,4 +60,4 @@ Starting points, not a formula:
 - **Inside the game**: move the camera closer and take a screenshot.
 - **The original art files**, when the game has them.
 
-Studio does not make or convert covers; it only checks the package. Put the finished file where `game.json` `cover` points.
+Studio does not make or convert covers. Put the finished file where `game.json` `cover` points. `check` and `export` then advise, and never stop, when there is no cover, when more than 2% of it falls outside 16:9 (1792×1024 and 1344×768, which picture tools give for 16:9, are fine), and when it is over 300 KB: everyone who browses the catalogue downloads it.

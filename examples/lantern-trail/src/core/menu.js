@@ -25,6 +25,7 @@ const WORDS = {
     ready: 'Everyone: step on one of your own cells when ready',
     forceStart: 'Captain: step again to start with those who are ready',
     idle: 'Captain idle - change it by hand',
+    idleHost: 'Captain idle - pause to change the captain in the app',
     eq: (a, b) => `${a} = ${b}`,
   },
   'zh-TW': {
@@ -39,6 +40,7 @@ const WORDS = {
     ready: '大家準備好就踩自己的任一格',
     forceStart: '隊長再踩一次，帶已準備好的人先開始',
     idle: '隊長沒動？可以用手換隊長',
+    idleHost: '隊長沒動？暫停後在 App 換隊長',
     eq: (a, b) => `${a}＝${b}`,
   },
   'zh-Hans': {
@@ -53,6 +55,7 @@ const WORDS = {
     ready: '大家准备好就踩自己的任意一格',
     forceStart: '队长再踩一次，带已准备好的人先开始',
     idle: '队长没动？可以用手换队长',
+    idleHost: '队长没动？暂停后在 App 换队长',
     eq: (a, b) => `${a}＝${b}`,
   },
   ja: {
@@ -65,8 +68,9 @@ const WORDS = {
     yours: '自分のマスを踏む',
     noCaptain: '最初に踏んだ人がメニューを操作します',
     ready: '準備ができたら、自分のマスのどれかを踏んでください',
-    forceStart: 'リーダー：もう一度踏むと、準備ができた人だけで始めます',
-    idle: 'リーダーが動かない？手で交代できます',
+    forceStart: 'キャプテン：もう一度踏むと、準備ができた人だけで始めます',
+    idle: 'キャプテンが動かない？手で交代できます',
+    idleHost: 'キャプテンが動かない？一時停止してアプリでキャプテンを変更',
     eq: (a, b) => `${a}＝${b}`,
   },
 }
@@ -335,7 +339,8 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
     lastCaptainStep = clock
   }
 
-  function cancelPending() { half = null; hold = null }
+  // What was under way ends with the page, and with a captain who no longer leads.
+  function cancelPending() { half = null; hold = null; idleUntil = -1 }
 
   function focusId() { return ids[focusIndex] }
 
@@ -382,6 +387,9 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
   }
 
   const api = {
+    /** Set while the host names the captain: the idle hint then says to change them in the app. */
+    hostNamed: false,
+
     /** A MotionPad `down` or `up` event (player, key). Returns what it caused. */
     feed(e) {
       const p = e.player
@@ -489,7 +497,7 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
     /** The mat group a player stands on, which decides their number, colour and shape. */
     group(p) { return groups[p] ?? p },
     marker(p) { return seatMarker(groups[p] ?? p) },
-    get idleText() { return WORDS[language].idle },
+    get idleText() { return WORDS[language][api.hostNamed ? 'idleHost' : 'idle'] },
     /**
      * The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
      * { key, glyph, word, text }: `key` is the position name to step (null for plain text),

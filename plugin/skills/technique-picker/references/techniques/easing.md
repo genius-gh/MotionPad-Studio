@@ -4,7 +4,7 @@ Category: impact-and-juice. Source term: Easing curves.
 
 **What.** Use one ease-out curve as the default for every move of UI, camera, and highlights. Linear moves look cheap.
 
-**Add when** always, as a single helper. **Not as** long eases on cell selection, which feel laggy.
+**Add when** things glide from place to place (panels, the camera, a character between cells), as a single helper. **Not as** long eases on cell selection, which feel laggy.
 
 **Starting point.** 0.2 to 0.3 s for UI; shorter for responses to a step.
 

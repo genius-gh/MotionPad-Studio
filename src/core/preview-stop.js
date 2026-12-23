@@ -2,8 +2,11 @@
 // run that has to end (claude -p, codex exec), needs a way to stop it by name, so the running
 // preview leaves a note of its process and address in the project's .mpstudio/ folder, and
 // `preview <dir> --stop` ends the process that note names.
-import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+// Not rmSync: on Windows, Node 25.2.1 ends the whole process for a path with other letters than ASCII in it.
+const remove = (file) => { try { unlinkSync(file) } catch (e) { if (e.code !== 'ENOENT') throw e } }
 
 const NOTE = 'preview.json'
 const STOP_WAIT_MS = 5000
@@ -30,7 +33,7 @@ export function notePreview(projectDir, { pid = process.pid, url }) {
 export function forgetPreview(projectDir, pid = process.pid) {
   const file = join(folderOf(projectDir), NOTE)
   try {
-    if (JSON.parse(readFileSync(file, 'utf8')).pid === pid) rmSync(file, { force: true })
+    if (JSON.parse(readFileSync(file, 'utf8')).pid === pid) remove(file)
   } catch {
     // No note, or not one of ours: nothing to remove.
   }
@@ -54,12 +57,12 @@ export async function stopPreview(projectDir) {
   const { pid, url } = note ?? {}
   const valid = Number.isSafeInteger(pid) && pid > 0 && typeof url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\//.test(url)
   if (!valid || pid === process.pid || !alive(pid) || !(await answers(url))) {
-    rmSync(file, { force: true })
+    remove(file)
     return { stopped: false }
   }
   process.kill(pid, 'SIGTERM')
   const until = Date.now() + STOP_WAIT_MS
   while (alive(pid) && Date.now() < until) await new Promise((ok) => setTimeout(ok, 100))
-  rmSync(file, { force: true })
+  remove(file)
   return { stopped: true }
 }

@@ -2,7 +2,7 @@
 
 Category: pacing-and-fun. Source terms: Mastery curve, Variable reward, Risk vs reward.
 
-**What.** Make progress visible inside one short session: a combo counter, a best run, a personal best, an optional far cell that pays more. Praise effort.
+**What.** Make progress visible while playing: a combo counter, a best run, a personal best, an optional far cell that pays more. Praise effort.
 
 **Add when** players are expected to repeat, or compete. **Not as** a punishing score screen: low-skill players must not feel bad.
 

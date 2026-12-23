@@ -13,7 +13,7 @@ for (const scenario of vectors.scenarios) {
   test(`vector: ${scenario.name}`, async () => {
     const rt = loadRuntime({ mode: scenario.mode, startMs: scenario.startMs, boot: scenario.boot })
     const events = []
-    for (const type of ['down', 'up', 'status', 'pause', 'resume', 'languagechange']) rt.MotionPad.on(type, (e) => events.push(e))
+    for (const type of ['down', 'up', 'status', 'pause', 'resume', 'languagechange', 'captainchange']) rt.MotionPad.on(type, (e) => events.push(e))
     const settled = []
     let sentSeen = 0
     for (const [i, step] of scenario.steps.entries()) {
@@ -56,7 +56,7 @@ test('MotionPad is frozen, read-only, and __mpDeliver is not enumerable', () => 
   assert.equal(w.MotionPad, mp)
   assert.equal(Object.keys(w).includes('__mpDeliver'), false)
   assert.equal(typeof w.__mpDeliver, 'function')
-  assert.deepEqual(Object.keys(mp).sort(), ['apiVersion', 'assets', 'exit', 'isHeld', 'language', 'layout', 'now', 'off', 'on', 'players', 'ready', 'runtimeVersion', 'setRoute', 'source', 'storage'])
+  assert.deepEqual(Object.keys(mp).sort(), ['apiVersion', 'assets', 'captain', 'exit', 'isHeld', 'language', 'layout', 'now', 'off', 'on', 'players', 'ready', 'runtimeVersion', 'setRoute', 'source', 'storage'])
 })
 
 test('a throwing listener is reported and the others still run', () => {

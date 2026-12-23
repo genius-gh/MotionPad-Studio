@@ -4,7 +4,7 @@ Category: impact-and-juice. Source term: Squash and stretch.
 
 **What.** A short scale pulse on the stepped cell, the avatar, or the thing that was hit. It is instant feedback you can see from a distance.
 
-**Add when** always on the cell or avatar that responded. **Not as** a big deformation on text or on the whole screen.
+**Add when** a cell or an avatar responds to a step. **Not as** a big deformation on text or on the whole screen.
 
 **Starting points.** 10 to 30 percent deformation; recover in about 0.1 to 0.15 s. Cap the total when pulses stack.
 

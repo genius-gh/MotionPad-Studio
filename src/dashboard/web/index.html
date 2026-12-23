@@ -23,7 +23,19 @@
     <span id="status" class="muted" role="status" aria-live="polite"></span>
   </div>
 </header>
-<main id="main" tabindex="-1"><p>Loading...</p></main>
+<!-- What the page says until its script starts, or when it never does; style.css holds it back for a moment. -->
+<main id="main" tabindex="-1">
+<section class="unstarted panel">
+<h2>The dashboard has not started in this browser</h2>
+<p>This page is a read-only view of your game project. Studio opened it on your computer (<code>mpstudio dashboard</code>).</p>
+<p>While you can read this, the page's own script has not started, and the page shows nothing without it. If nothing changes in a few seconds:</p>
+<ol class="plain">
+<li>Copy the whole address from the address bar, with the part after the #.</li>
+<li>Open it in a private (incognito) window or in another browser on this computer. The address is only for you: do not send it to anyone.</li>
+<li>If it does not open, or has nothing after the #, start the dashboard again, or ask your agent to.</li>
+</ol>
+</section>
+</main>
 <footer id="footer" class="muted"></footer>
 </body>
 </html>

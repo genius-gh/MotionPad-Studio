@@ -143,6 +143,9 @@ test('through MCP: export_many signs two games with a key without a passphrase, 
     assert.equal(r.structuredContent.state, 'done')
     assert.deepEqual(r.structuredContent.result.games.map((g) => [g.ok, g.file]), [[true, 'eps.mpsg'], [true, 'zeta.mpsg']])
     assert.match(text, /^exported: eps\.mpsg$/m)
+    // Said once for both games, and the same in the fields.
+    assert.deepEqual(text.split('\n').filter((l) => l.startsWith('next: ')).map((l) => l.split(' ')[1]), ['Back', 'Try', 'Upload'])
+    assert.match(r.structuredContent.result.next.upload, /^Upload the files yourself .*MotionPad Plaza/)
     const again = await mcp.client.callTool({ name: 'export_many', arguments: { projectDirs: dirs } }, undefined, { timeout: 600000 })
     assert.equal(again.isError, true)
     assert.match(again.content.map((c) => c.text).join('\n'), /eps\.mpsg already exists; nothing was built or signed/)
@@ -174,4 +177,6 @@ test('at a terminal: one confirmation listing both games, the passphrase asked o
     assert.equal((await readHistory(id, { folder: env.MPSTUDIO_STATE_DIR, keyFolder: env.MPSTUDIO_KEY_DIR })).length, 1)
   }
   assert.deepEqual(r.games.map((g) => g.file), [join(out, 'eta.mpsg'), join(out, 'theta.mpsg')])
+  // A person at a terminal gets the command for the key that signed, with its folder.
+  assert.ok(r.next.backupCommand.includes('--key-dir ') && r.next.backupCommand.includes(env.MPSTUDIO_KEY_DIR), r.next.backupCommand)
 })

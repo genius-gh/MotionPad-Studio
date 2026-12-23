@@ -15,7 +15,7 @@ For games where the mat controls a scene. Pick one pattern, write it in the conc
 
 Rules of thumb:
 
-- No more than three or four choices at once for a mixed group.
+- Three or four choices at once are comfortable for a mixed group; more need groups, pages or a touch.
 - Put actions that happen often on cells that are easy to reach and to return from.
 - Keep dangerous or tiring actions off the corners the player has to lunge to, unless lunging is the game.
 - Two different actions on one cell, separated by tap versus hold, need clear feedback (`mpstudio skill technique-picker techniques/hold-vs-tap.md`).

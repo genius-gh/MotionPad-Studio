@@ -47,6 +47,7 @@ h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 .5rem; }
 h2 { font-size: 1.15rem; margin: 1.5rem 0 .4rem; }
 h2.first { margin-top: 0; }
 p { margin: .5rem 0; }
+a { color: var(--accent); }
 .muted { color: var(--muted); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 main:focus-visible { outline: none; }
@@ -104,3 +105,8 @@ button.danger { background: var(--bad-bg); color: var(--bad); border: 2px solid 
 }
 details summary { cursor: pointer; font-weight: 600; }
 details p { margin: .6rem 0 0; }
+/* The words for a page whose script does not start. They stay hidden only while this animation runs,
+   so a page that starts as usual never shows them, and nothing but this file is needed to show them. */
+.unstarted { animation: hold 2s step-end; }
+@keyframes hold { from { visibility: hidden; } }
+.unstarted + .unstarted { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }

@@ -72,6 +72,8 @@ var stage_off := Vector2.ZERO
 var glow_tex: GradientTexture2D
 var add_mat: CanvasItemMaterial
 var ready_sent := false
+## What simulated players read, "next" and "shown", as last sent to the page.
+var steps_told := {}
 
 var backdrop: ColorRect
 var board: Node2D
@@ -161,6 +163,7 @@ func _ready() -> void:
 	LavaText.use(MP.language())
 	_use_fonts()
 	session = LavaSession.new(MP.seated_players().size(), 20261210, MP.host_seated(), MP.groups_by_player())
+	session.host_captain(MP.captain())
 	_build_world()
 	_build_hud()
 	_build_overlay()
@@ -172,6 +175,7 @@ func _ready() -> void:
 	MP.host_paused.connect(_on_host_pause)
 	MP.host_resumed.connect(_on_host_resume)
 	MP.language_changed.connect(_on_language)
+	MP.captain_changed.connect(session.host_captain)
 	for box in [title_box, select_box, results_box, pause_box, hud_root]:
 		box.visible = false
 		box.modulate.a = 0.0
@@ -1438,7 +1442,7 @@ func _update_overlays(delta: float, phase: int) -> void:
 	var st := session.phase_ticks / 60.0
 	if phase == LavaSession.Phase.TITLE:
 		var sub: Label = title_box.get_node("Sub")
-		sub.modulate.a = 0.6 + 0.4 * sin(st * 3.2)
+		sub.modulate.a = 0.8 + 0.2 * sin(st * 3.2)
 		for i in title_chars.size():
 			var l: Label = title_chars[i]
 			var home: Vector2 = l.get_meta("home", l.position)
@@ -1483,7 +1487,7 @@ func _update_overlays(delta: float, phase: int) -> void:
 		_update_hint()
 	var on_menu := phase == LavaSession.Phase.SELECT or phase == LavaSession.Phase.RESULTS
 	hint_box.visible = on_menu and not session.paused
-	lbl_captain.visible = on_menu and session.menu.changed()
+	lbl_captain.visible = on_menu and session.menu.changed() and session.captain() >= 0
 	var tag_look: int = session.looks[maxi(session.captain(), 0)]
 	if tag_look != drawn_tag_look:
 		drawn_tag_look = tag_look
@@ -1502,16 +1506,53 @@ func _hop_height(seat: int) -> float:
 ## on screen; each shows the captain's tiles with the one to step lit, in the captain's colour.
 func _update_hint() -> void:
 	var m := session.menu
-	var items: Array[Dictionary] = []
-	if m.idle_hint():
-		items.append({"key": "", "glyph": {}, "word": m.idle_text(), "text": m.idle_text()})
-	else:
-		items = m.hint_items()
-	hint_bar.show_items(items, P_COLORS[session.looks[maxi(session.captain(), 0)]], Vector2(960, 1013))
+	hint_bar.show_items(_hint_items(), P_COLORS[session.looks[maxi(session.captain(), 0)]], Vector2(960, 1013))
 	var k := m.hold_progress()
 	hold_bar.visible = k > 0.0
 	hold_bar.position = Vector2(-stage_off.x, 946)
 	hold_bar.size = Vector2((get_viewport_rect().size.x) * k, 8)
+
+
+func _hint_items() -> Array[Dictionary]:
+	var m := session.menu
+	if not m.idle_hint():
+		return m.hint_items()
+	var only: Array[Dictionary] = [{"key": "", "glyph": {}, "word": m.idle_text(), "text": m.idle_text()}]
+	return only
+
+
+## The steps the screen asks for now, from the state it is drawn from, for the simulated players of
+## `mpstudio playtest --play` (window.__probe().shown): { player, key }, without a key when the screen
+## names no tile. In play that is a slab cracking under a character: its marks say to leave and not
+## where to. The gems and the way to them are the player's to see, and an empty seat's invitation to
+## join is for somebody who does not play yet.
+func _prompts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if session.paused:
+		return out
+	match session.phase:
+		LavaSession.Phase.TITLE:
+			for seat in 2:
+				if session.joined[seat]:
+					out.append({"player": seat})
+		LavaSession.Phase.SELECT, LavaSession.Phase.RESULTS:
+			if session.menu.idle_hint():
+				return out
+			if session.captain() < 0:
+				for seat in 2:
+					if session.joined[seat]:
+						out.append({"player": seat})
+				return out
+			for item in _hint_items():
+				if item["key"] == session.menu.roles()["confirm"]:
+					out.append({"player": session.captain(), "key": item["key"]})
+		LavaSession.Phase.PLAY:
+			var r := session.rules
+			for p in r.players:
+				var leave: bool = p.mode == LavaConfig.Mode.ALIVE and r.state[p.cell(r.n)] == LavaConfig.Slab.CRACK
+				if not r.over and (leave or p.mode == LavaConfig.Mode.AWAY):
+					out.append({"player": p.seat})
+	return out
 
 
 func _fill_results() -> void:
@@ -1580,3 +1621,9 @@ func _publish() -> void:
 		return
 	var v := session.probe()
 	MP.publish(v)
+	# The bridge carries plain values only, so a list goes as text, made and sent only when it changes.
+	var lists := {"next": session.next_steps(), "shown": _prompts()}
+	for name in lists:
+		if lists[name] != steps_told.get(name):
+			steps_told[name] = lists[name]
+			MP.publish({name: JSON.stringify(lists[name])})

@@ -4,7 +4,7 @@ Category: teaching-in-seconds. Source terms: Recognition over recall, Mental mod
 
 **What.** Draw a small 3x3 grid, or put the cell icon in the scene, so people always see which cell does what. Same arrangement as the mat, same icon per action on every screen.
 
-**Add when** always. **Not as** a large overlay that covers the action.
+**Add when** the cells stand for actions or places that a player would have to remember. **Not as** a large overlay that covers the action.
 
 **Starting point.** A mini grid in a corner at about 8 to 10 percent of the screen height, inside the safe area (`legibility-safe-area`), with each live cell drawn in its action's colour and icon. Decide once how the board is oriented and keep it.
 

@@ -49,6 +49,16 @@ test('bootConfig seats the groups asked for, in that order, and ignores a list t
   for (const bad of [[], [2], [0, 0], [-1], [0.5], 'x', [0, 1, 2]]) assert.deepEqual(bootConfig(pad, { seats: bad }).seats, [0, 1], JSON.stringify(bad))
 })
 
+test('bootConfig names a captain by the number of their seat, and only when one is asked for', () => {
+  const pad = { layouts: ['cross2', 'pairs4'], players: { min: 1, max: 4 } }
+  assert.ok(!('captain' in bootConfig(pad, {})), 'a host that names nobody sends no captain')
+  assert.equal(bootConfig(pad, { captain: 1 }).captain, 0)
+  assert.equal(bootConfig(pad, { captain: 2 }).captain, 1)
+  assert.equal(bootConfig(pad, { layoutId: 'pairs4', seats: [3, 0], captain: 4 }).captain, 0, 'the number of the seat, not of the player')
+  assert.equal(bootConfig(pad, { captain: 0 }).captain, null)
+  assert.equal(bootConfig(pad, { seats: [1], captain: 1 }).captain, null, 'nobody is on that seat')
+})
+
 test('the preview server starts the runtime in the layout of the page address, and reads a bad pad as one player', async () => {
   const { startGameServer } = await import('../src/core/server.js')
   const page = Buffer.from('<!doctype html><html><head><title>x</title></head><body></body></html>')
@@ -81,6 +91,50 @@ test('the preview server starts the runtime in the layout of the page address, a
     assert.equal(JSON.parse(/^window\.__mpBoot=(.*);\n/.exec(js)[1]).layout.id, 'full')
   } finally {
     await bad.close()
+  }
+})
+
+test('a page address that names a captain gives the game one, and the number keys then change it; without it nothing is added', async () => {
+  const { startGameServer } = await import('../src/core/server.js')
+  const { RUNTIME_SOURCE, loadRuntime } = await import('./runtime-harness.mjs')
+  const page = Buffer.from('<!doctype html><html><head><title>x</title></head><body></body></html>')
+  const served = await startGameServer({
+    source: async (path) => (path === 'index.html' ? page : null),
+    manifest: async () => Buffer.from(JSON.stringify({ pad: { layouts: ['pairs4'] } })),
+  })
+  const open = async (query) => {
+    const html = await (await fetch(`${served.url}${query}`)).text()
+    const src = /<script src="([^"]+)">/.exec(html)[1]
+    return (await fetch(`${served.origin}${src}`)).text()
+  }
+  try {
+    const plain = await open('?players=3')
+    assert.doesNotMatch(plain.split('\n')[0], /captain/)
+    assert.ok(plain.endsWith(RUNTIME_SOURCE), 'the runtime alone, as before')
+    for (const bad of ['', '9', '-1', '1.5', 'x', '01']) assert.equal(await open(`?players=3&captain=${bad}`), plain, JSON.stringify(bad))
+
+    // Seats 4, 1 and 2, in that order: players 0, 1 and 2.
+    const rt = loadRuntime({ source: await open('?seats=3,0,1&captain=4') })
+    const got = []
+    rt.MotionPad.on('captainchange', (e) => got.push(e.player))
+    assert.equal(rt.MotionPad.captain, 0)
+    const press = (n, extra) => rt.key('keydown', `Digit${n}`, extra)
+    press(1)
+    press(1)
+    assert.equal(rt.MotionPad.captain, 1)
+    press(3)
+    assert.equal(rt.MotionPad.captain, 1, 'nobody is on seat 3')
+    press(2, { metaKey: true })
+    assert.equal(rt.MotionPad.captain, 1, 'a browser shortcut is not a captain')
+    press(0)
+    press(4)
+    assert.deepEqual(got, [1, null, 0])
+    const none = loadRuntime({ source: await open('?players=3&captain=0') })
+    assert.equal(none.MotionPad.captain, null)
+    none.key('keydown', 'Digit2')
+    assert.equal(none.MotionPad.captain, 1, 'captain=0 names nobody yet, and the keys work')
+  } finally {
+    await served.close()
   }
 })
 

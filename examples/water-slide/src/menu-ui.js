@@ -117,7 +117,7 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {} }
         badge.firstChild.hidden = p !== captain
         setText(badge.lastChild, String(menu.marker(p).number))
       }
-      setText(banner, menu.changed ? page.captainNow(menu.marker(captain).number) : '')
+      setText(banner, menu.changed && captain !== null ? page.captainNow(menu.marker(captain).number) : '')
       hint.style.setProperty('--seat', colour)
       const line = hint.firstChild
       if (menu.idleHint) {

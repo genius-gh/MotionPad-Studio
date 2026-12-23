@@ -1,7 +1,7 @@
 // What the screens do with a step: the rules know the ring, this file knows the menus. The
-// captain (the first player to step) runs the course choice and the results page; everyone ticks
-// the "ready" page for themselves; during a run every step is a push. No DOM, no clock of its
-// own: it follows the game clock, so a pause stops the menu timers too.
+// captain (the one the host names, else the first player to step) runs the course choice and the
+// results page; everyone ticks the "ready" page for themselves; during a run every step is a push.
+// No DOM, no clock of its own: it follows the game clock, so a pause stops the menu timers too.
 import { createMenu, presetSeats, seatGroups } from './menu.js'
 
 export const COURSE_IDS = Object.freeze(['course0', 'course1', 'course2'])
@@ -10,7 +10,7 @@ const MENU_MODES = new Set(['title', 'results', 'summary'])
 
 /**
  * rules: the object from createRules. layout / players: MotionPad.layout and MotionPad.players.
- * captain: a seat number when the host names one, otherwise the first seated stepper leads.
+ * captain: a player index when the host names one, otherwise the first seated stepper leads.
  * hooks: { setRoute(route), leave(), wave(player), captain(event) }, all optional.
  */
 export function createFlow({ rules, layout, players, captain = null, lang = 'en', hooks = {}, timings = {} }) {
@@ -18,10 +18,12 @@ export function createFlow({ rules, layout, players, captain = null, lang = 'en'
   const groups = []
   const fill = (list) => { seats.length = 0; seats.push(...presetSeats(layout, list)); groups.length = 0; groups.push(...seatGroups(list)) }
   fill(players)
-  const menu = createMenu({ seats, groups, options: COURSE_IDS, mode: 'choose', captain, lang, timings })
+  const menu = createMenu({ seats, groups, options: COURSE_IDS, mode: 'choose', lang, timings: { pageIgnoreMs: 0, ...timings } })
   const st = rules.state()
   let lastMode = null
   let lastClock = null
+  let host = captain
+  menu.hostCaptain(host)
 
   const lockFor = () => (st.mode === 'title' ? 0.6 : st.mode === 'results' ? 2.4 : st.mode === 'summary' ? 3 : 0)
   const readyPage = () => st.mode === 'intro' && !st.introShort
@@ -88,14 +90,33 @@ export function createFlow({ rules, layout, players, captain = null, lang = 'en'
     },
     /** A touch on an option (or on the start button of the ready page): anyone, any time. */
     pointer(id) { return act(menu.pointer(id)) },
-    /** A hand picked a captain. */
-    setCaptain(player) { return act(menu.setCaptain(player)) },
+    /** A hand picked a captain in the game. The host's captain is changed in the host, or the two would disagree. */
+    setCaptain(player) { return host === null ? act(menu.setCaptain(player)) : [] },
+    /** The host named a captain (a player index) or nobody (null); it holds at once, paused or in a run. */
+    hostCaptain(player) {
+      host = player
+      return act(menu.hostCaptain(player))
+    },
     /** The seated players changed (someone left, someone joined). */
     setPlayers(list) {
       fill(list)
-      if (menu.captain !== null && !menu.seated.includes(menu.captain)) menu.setCaptain(null)
+      if (menu.captain !== null && !menu.seated.includes(menu.captain)) {
+        menu.hostCaptain(null) // the menu lets nobody else change a captain the host named
+        menu.setCaptain(null)
+      }
+      if (host !== null) act(menu.hostCaptain(host))
       rules.setSeats(list)
     },
     setLang(next) { menu.setLang(next) },
   }
+}
+
+/**
+ * Keeps the flow's captain the host's: MotionPad.captain, then every captainchange. An older
+ * runtime has no such member and throws for the event's name, so the member is looked for first.
+ */
+export function followHostCaptain(MP, flow) {
+  if (!('captain' in MP)) return
+  flow.hostCaptain(MP.captain)
+  MP.on('captainchange', (e) => flow.hostCaptain(e.player))
 }

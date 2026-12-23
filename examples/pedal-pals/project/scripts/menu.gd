@@ -28,6 +28,7 @@ const WORDS := {
 		"ready": "Everyone: step on one of your own cells when ready",
 		"force_start": "Captain: step again to start with those who are ready",
 		"idle": "Captain idle - change it by hand",
+		"idle_host": "Captain idle - pause to change the captain in the app",
 		"eq": "%s = %s",
 	},
 	"zh-TW": {
@@ -42,6 +43,7 @@ const WORDS := {
 		"ready": "大家準備好就踩自己的任一格",
 		"force_start": "隊長再踩一次，帶已準備好的人先開始",
 		"idle": "隊長沒動？可以用手換隊長",
+		"idle_host": "隊長沒動？暫停後在 App 換隊長",
 		"eq": "%s＝%s",
 	},
 	"zh-Hans": {
@@ -56,6 +58,7 @@ const WORDS := {
 		"ready": "大家准备好就踩自己的任意一格",
 		"force_start": "队长再踩一次，带已准备好的人先开始",
 		"idle": "队长没动？可以用手换队长",
+		"idle_host": "队长没动？暂停后在 App 换队长",
 		"eq": "%s＝%s",
 	},
 	"ja": {
@@ -68,8 +71,9 @@ const WORDS := {
 		"yours": "自分のマスを踏む",
 		"no_captain": "最初に踏んだ人がメニューを操作します",
 		"ready": "準備ができたら、自分のマスのどれかを踏んでください",
-		"force_start": "リーダー：もう一度踏むと、準備ができた人だけで始めます",
-		"idle": "リーダーが動かない？手で交代できます",
+		"force_start": "キャプテン：もう一度踏むと、準備ができた人だけで始めます",
+		"idle": "キャプテンが動かない？手で交代できます",
+		"idle_host": "キャプテンが動かない？一時停止してアプリでキャプテンを変更",
 		"eq": "%s＝%s",
 	},
 }
@@ -97,6 +101,8 @@ var captain := -1 ## -1 until someone leads
 var mode := "choose" ## "choose" or "ready"
 var scheme := "" ## "dpad", "three", "pair" or "tap"; "" while there is no captain
 var focus_index := 0
+## Set while the host names the captain: the idle hint then says to change them in the app.
+var host_named := false
 ## The mat group of each player (MP.groups_by_player()); a player past the end stands for themselves.
 var groups: Array[int] = []
 var lang := "en"
@@ -414,7 +420,7 @@ func ticks() -> Array[int]:
 
 
 func idle_text() -> String:
-	return str(WORDS[lang]["idle"])
+	return str(WORDS[lang]["idle_host" if host_named else "idle"])
 
 
 ## The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
@@ -638,6 +644,7 @@ func _cancel_pending() -> void:
 	_half = {}
 	_hold_key = ""
 	_hold_done = false
+	_idle_until = -1.0
 
 
 func _move(dir: int) -> Array[Dictionary]:

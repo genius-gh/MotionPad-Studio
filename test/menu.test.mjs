@@ -233,6 +233,59 @@ test('the host naming the first captain is not a change; naming nobody lets the 
   assert.deepEqual(m.feed(down(1, 'left')), [{ type: 'captain', player: 1, changed: false }])
 })
 
+// The runtime contracts/ carried before MotionPad.captain, which hosts already out ship.
+const RUNTIME_130 = readFileSync(new URL('./fixtures/motionpad-1.3.0.js', import.meta.url), 'utf8')
+const PAIR_BOOT = { layout: { id: 'pairs4', groups: [{ cells: { left: 1, right: 2 } }, { cells: { left: 3, right: 6 } }, { cells: { left: 9, right: 8 } }, { cells: { left: 7, right: 4 } }] }, seats: [0, 1, 2, 3] }
+
+test('followHostCaptain: the captain MotionPad.captain names leads from the start, and every captainchange holds at once, in a pause too', async () => {
+  const { followHostCaptain } = await import('../kits/webgl/starter-3d/src/menu.js')
+  const rt = loadRuntime({ boot: { ...PAIR_BOOT, captain: 0 } })
+  const m = make(PAIRS)
+  followHostCaptain(rt.MotionPad, (player) => m.hostCaptain(player))
+  assert.equal(m.captain, 0, 'player 0 is a captain')
+  rt.deliver({ t: 'pause' })
+  rt.deliver({ t: 'captain', player: 3 })
+  assert.equal(m.captain, 3, 'the app changes the captain while the game is paused')
+  rt.deliver({ t: 'resume' })
+  assert.deepEqual(m.setCaptain(1), [], 'a touch on a badge does not change the captain the host named')
+  assert.equal(m.captain, 3)
+  rt.deliver({ t: 'captain', player: null })
+  assert.equal(m.captain, null)
+  assert.deepEqual(m.setCaptain(1), [{ type: 'captain', player: 1, changed: false }])
+  assert.deepEqual(rt.reported, [])
+})
+
+test('followHostCaptain on a runtime without a captain, and on a host that names nobody, leaves the game its own captain', async () => {
+  const { followHostCaptain } = await import('../kits/webgl/starter-3d/src/menu.js')
+  const old = loadRuntime({ source: RUNTIME_130, boot: PAIR_BOOT })
+  assert.equal(old.MotionPad.runtimeVersion, '1.3.0')
+  assert.throws(() => old.MotionPad.on('captainchange', () => {}), /unknown event/, 'why the member is looked for first')
+  for (const rt of [old, loadRuntime({ boot: PAIR_BOOT })]) {
+    const m = make(PAIRS)
+    followHostCaptain(rt.MotionPad, (player) => m.hostCaptain(player))
+    assert.equal(m.captain, null)
+    assert.deepEqual(m.feed(down(2, 'left')), [{ type: 'captain', player: 2, changed: false }], 'the first to step leads')
+    assert.deepEqual(m.setCaptain(1), [{ type: 'captain', player: 1, changed: true }], 'a touch on a badge changes it')
+    const lone = make([PAIRS[0]])
+    followHostCaptain(rt.MotionPad, (player) => lone.hostCaptain(player))
+    assert.equal(lone.captain, 0)
+  }
+})
+
+test('the host changing the captain cancels a waiting half chord and a leave hold', () => {
+  const chord = make(PAIRS)
+  chord.hostCaptain(0)
+  chord.feed(down(0, 'right'))
+  chord.hostCaptain(2)
+  assert.deepEqual(chord.tick(TIMINGS.chordMs + 1), [])
+  const hold = make(CROSS)
+  hold.hostCaptain(0)
+  hold.feed(down(0, 'back'))
+  hold.tick(1000)
+  hold.hostCaptain(1)
+  assert.deepEqual([hold.holdProgress, hold.tick(5000)], [0, []])
+})
+
 test('feet never change the captain, and a quiet captain keeps the lead; others stepping only raise a hint', () => {
   const m = make(CROSS)
   m.feed(down(0, 'front'))
@@ -441,6 +494,16 @@ test('pickLang maps a language tag to the menu words: script first, then region,
   const { pickLang } = await import('../kits/webgl/starter-3d/src/menu.js')
   for (const [tag, want] of PICKS) assert.equal(pickLang(tag), want, tag)
   for (const none of [undefined, null, 7]) assert.equal(pickLang(none), 'en')
+})
+
+test('the captain has one name in each language, the one the player app uses', () => {
+  const words = { en: /captain/i, 'zh-TW': /隊長/, 'zh-Hans': /队长/, ja: /キャプテン/ }
+  for (const [lang, word] of Object.entries(words)) {
+    const m = make(PAIRS, { captain: 0, lang, mode: 'ready' })
+    m.feed(down(0, 'left'))
+    m.tick(TIMINGS.readyWaitMs)
+    for (const text of [m.idleText, m.hint]) assert.match(text, word, lang)
+  }
 })
 
 test('every menu language has every word: no hint or idle text says undefined', async () => {

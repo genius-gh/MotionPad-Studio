@@ -1005,6 +1005,10 @@
      "choose"
     ],
     [
+     "tick",
+     1500
+    ],
+    [
      "snap"
     ],
     [
@@ -1023,6 +1027,10 @@
      "ready"
     ],
     [
+     "tick",
+     1500
+    ],
+    [
      "down",
      0,
      "left"
@@ -1038,6 +1046,248 @@
     "snap | captain=1 | focus=y | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
     "event player=0 type=ready",
     "snap | captain=1 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=Everyone: step on one of your own cells when ready"
+   ]
+  },
+  {
+   "name": "after a page change steps do nothing for a moment, so moving feet cannot step the page away; then they count",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "captain": 0,
+   "steps": [
+    [
+     "page",
+     [
+      "again",
+      "title"
+     ],
+     "choose"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "down",
+     0,
+     "back"
+    ],
+    [
+     "tick",
+     400
+    ],
+    [
+     "up",
+     0,
+     "back"
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "tick",
+     1099
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "tick",
+     1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ]
+   ],
+   "expect": [
+    "snap | captain=0 | focus=again | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=1 type=wave",
+    "event dir=1 focus=title type=move",
+    "event id=title type=confirm"
+   ]
+  },
+  {
+   "name": "after a page change a touch still picks at once, and nobody leads by a step that did not count",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "steps": [
+    [
+     "page",
+     [
+      "again",
+      "title"
+     ],
+     "choose"
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "pointer",
+     "title"
+    ],
+    [
+     "page",
+     [
+      "go"
+     ],
+     "ready"
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ],
+    [
+     "tick",
+     1500
+    ],
+    [
+     "down",
+     1,
+     "front"
+    ]
+   ],
+   "expect": [
+    "event id=title type=confirm",
+    "event changed=false player=1 type=captain",
+    "event player=1 type=ready"
+   ]
+  },
+  {
+   "name": "the idle hint goes with the page it came up on, however little time passes in the round between, and with the captain the host takes back",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "steps": [
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "page",
+     [
+      "again",
+      "title"
+     ],
+     "choose"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "host",
+     0
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "snap"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=0 | focus=again | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=again | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=none | focus=again | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=The first player to step runs the menu"
    ]
   },
   {
@@ -1170,6 +1420,10 @@
      "ready"
     ],
     [
+     "tick",
+     1500
+    ],
+    [
      "down",
      0,
      "4"
@@ -1191,7 +1445,7 @@
     "event player=1 type=wave",
     "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=左＝上一个 · 右＝下一个 · 前＝确定 · 后＝返回 · 右后: 按住 2 秒＝离开",
     "event player=0 type=ready",
-    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[0] | hint=大家准备好就踩自己的任意一格",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=大家准备好就踩自己的任意一格",
     "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=队长再踩一次，带已准备好的人先开始"
    ]
   },
@@ -1325,6 +1579,10 @@
      "ready"
     ],
     [
+     "tick",
+     1500
+    ],
+    [
      "down",
      0,
      "4"
@@ -1346,8 +1604,840 @@
     "event player=1 type=wave",
     "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[] | hint=左＝前の項目 · 右＝次の項目 · 前＝決定 · 後ろ＝戻る · 右後ろ: 2秒踏み続ける＝終了",
     "event player=0 type=ready",
-    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=true | ticks=[0] | hint=準備ができたら、自分のマスのどれかを踏んでください",
-    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=リーダー：もう一度踏むと、準備ができた人だけで始めます"
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=準備ができたら、自分のマスのどれかを踏んでください",
+    "snap | captain=0 | focus=go | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[0] | hint=キャプテン：もう一度踏むと、準備ができた人だけで始めます"
+   ]
+  },
+  {
+   "name": "the captain the host names leads before anyone steps; another's step only waves and a touch on their badge changes nothing",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event player=0 type=wave",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event dir=1 focus=b type=move",
+    "snap | captain=1 | focus=b | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "player 0 is a captain the host can name",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a change by the host holds while the clock stands still, as in a pause; it is announced and steps wait a moment",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "host",
+     1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "host",
+     1
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "tick",
+     1500
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     1,
+     "right"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event changed=true player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event dir=1 focus=b type=move",
+    "event player=0 type=wave"
+   ]
+  },
+  {
+   "name": "the host names another than the first to step, then the one who leads: only the first is a change",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "host",
+     1
+    ],
+    [
+     "tick",
+     1500
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "host",
+     0
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event changed=true player=1 type=captain",
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "once the host names nobody the first to step leads and a touch on a badge changes it, as without a host",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     1
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=The first player to step runs the menu",
+    "event changed=false player=0 type=captain",
+    "event changed=true player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a captain named and cleared within a moment: nobody is left to announce",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "host",
+     1
+    ],
+    [
+     "tick",
+     500
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "tick",
+     1000
+    ],
+    [
+     "down",
+     0,
+     "front"
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event changed=true player=1 type=captain",
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=The first player to step runs the menu",
+    "event changed=false player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a host that names nobody from the start leaves the lead with the first to step",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "snap | captain=1 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event changed=true player=0 type=captain",
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=true | changed=true | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)"
+   ]
+  },
+  {
+   "name": "a host that names nobody leaves a lone player leading",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    null
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     -1
+    ],
+    [
+     "snap"
+    ],
+    [
+     "down",
+     0,
+     "right"
+    ]
+   ],
+   "expect": [
+    "snap | captain=0 | focus=a | scheme=dpad | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=left = previous · right = next · front = OK · back = back (hold 2 s = leave)",
+    "event dir=1 focus=b type=move"
+   ]
+  },
+  {
+   "name": "a player without a seat in the menu cannot lead: naming one is naming nobody",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b",
+    "c"
+   ],
+   "steps": [
+    [
+     "host",
+     5
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "captain",
+     0
+    ],
+    [
+     "host",
+     1
+    ],
+    [
+     "host",
+     5
+    ],
+    [
+     "snap"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=1 type=captain",
+    "event changed=true player=0 type=captain",
+    "event changed=true player=1 type=captain",
+    "snap | captain=none | focus=a | scheme=none | hold=0.000 | marker=false | changed=false | idle=false | ticks=[] | hint=The first player to step runs the menu"
+   ]
+  },
+  {
+   "name": "all ready: the captain the host named, not the first to step, starts after the wait",
+   "seats": [
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ],
+    [
+     "left",
+     "right"
+    ]
+   ],
+   "options": [
+    "start"
+   ],
+   "mode": "ready",
+   "steps": [
+    [
+     "host",
+     2
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "tick",
+     10000
+    ],
+    [
+     "down",
+     0,
+     "left"
+    ],
+    [
+     "down",
+     2,
+     "left"
+    ],
+    [
+     "down",
+     2,
+     "left"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=2 type=captain",
+    "event player=0 type=ready",
+    "event player=2 type=ready",
+    "event forced=true players=[0,2] type=allReady"
+   ]
+  },
+  {
+   "name": "the captain the host names is quiet: the hint says to change them in the app; once the host names nobody, by hand (en)",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "lang": "en",
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "idle"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "idle Captain idle - pause to change the captain in the app",
+    "idle Captain idle - pause to change the captain in the app",
+    "event changed=false player=1 type=captain",
+    "idle Captain idle - change it by hand"
+   ]
+  },
+  {
+   "name": "the captain the host names is quiet: the hint says to change them in the app; once the host names nobody, by hand (zh-TW)",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "lang": "zh-TW",
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "idle"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "idle 隊長沒動？暫停後在 App 換隊長",
+    "idle 隊長沒動？暫停後在 App 換隊長",
+    "event changed=false player=1 type=captain",
+    "idle 隊長沒動？可以用手換隊長"
+   ]
+  },
+  {
+   "name": "the captain the host names is quiet: the hint says to change them in the app; once the host names nobody, by hand (zh-Hans)",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "lang": "zh-Hans",
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "idle"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "idle 队长没动？暂停后在 App 换队长",
+    "idle 队长没动？暂停后在 App 换队长",
+    "event changed=false player=1 type=captain",
+    "idle 队长没动？可以用手换队长"
+   ]
+  },
+  {
+   "name": "the captain the host names is quiet: the hint says to change them in the app; once the host names nobody, by hand (ja)",
+   "seats": [
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ],
+    [
+     "front",
+     "left",
+     "right",
+     "back"
+    ]
+   ],
+   "options": [
+    "a",
+    "b"
+   ],
+   "lang": "ja",
+   "steps": [
+    [
+     "host",
+     0
+    ],
+    [
+     "tick",
+     20000
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ],
+    [
+     "captain",
+     1
+    ],
+    [
+     "idle"
+    ],
+    [
+     "host",
+     -1
+    ],
+    [
+     "down",
+     1,
+     "left"
+    ],
+    [
+     "idle"
+    ]
+   ],
+   "expect": [
+    "event changed=false player=0 type=captain",
+    "event player=1 type=wave",
+    "idle キャプテンが動かない？一時停止してアプリでキャプテンを変更",
+    "idle キャプテンが動かない？一時停止してアプリでキャプテンを変更",
+    "event changed=false player=1 type=captain",
+    "idle キャプテンが動かない？手で交代できます"
    ]
   }
  ]

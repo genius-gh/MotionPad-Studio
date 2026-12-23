@@ -12,7 +12,7 @@ Category: step-response-and-forgiveness (and pacing). Mat technique M5, rewritte
 // src/rest-on-home.js
 export function createRest({ restMs = 800 } = {}) {
   const held = new Set()
-  let freeSince = 0
+  let freeSince = null                 // from the first tick on
   let resting = false
   return {
     feed(e) {
@@ -22,6 +22,7 @@ export function createRest({ restMs = 800 } = {}) {
     },
     // Returns true once, when a rest has just begun.
     tick(t) {
+      freeSince ??= t
       if (held.size === 0 && !resting && t - freeSince >= restMs) { resting = true; return true }
       return false
     },
@@ -35,7 +36,7 @@ extends Node
 
 const REST_MS := 800.0
 var _held: Dictionary = {}
-var _free_since := 0.0
+var _free_since := -1.0 # from the first tick on
 var _resting := false
 
 func feed(e: Dictionary) -> void:
@@ -51,6 +52,8 @@ func feed(e: Dictionary) -> void:
 			_free_since = float(e["t"])
 
 func tick(t: float) -> bool:
+	if _free_since < 0.0:
+		_free_since = t
 	if _held.is_empty() and not _resting and t - _free_since >= REST_MS:
 		_resting = true
 		return true

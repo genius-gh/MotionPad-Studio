@@ -3,6 +3,7 @@ import { GROUND_Y, H, PLAYER, STAGE, W } from '../core/params.js'
 import { stageDef } from '../core/levels.js'
 import { mulberry32 } from '../core/rng.js'
 import { KEY_ACTIONS, SEAT_KEYS } from '../core/game.js'
+import { eachPrompt } from '../prompts.js'
 
 const THEME = ['wood', 'cave', 'ridge']
 const DECO = {
@@ -12,6 +13,8 @@ const DECO = {
 }
 const SEAT_RGB = [[1, 0.42, 0.38], [1, 0.84, 0.3]]
 const markOf = (look) => (look === 0 ? 'ui_circle' : 'ui_square')
+/** The tiles drawn in the box over a hero. */
+const SEAT_PROMPT = { walk: ['ui_left', 'ui_right'], jump: ['ui_jump'], attack: ['ui_attack'] }
 const CELL_ICON = { left: 'ui_left', right: 'ui_right', jump: 'ui_jump', attack: 'ui_attack' }
 
 // The group as the player lays it out: a plus with the front tile on top, the back tile below,
@@ -69,7 +72,8 @@ export function createScene({ gl, vis, fx, S: strings, game }) {
       for (let x = x0 + Math.floor((from - x0) / 256) * 256; x < Math.min(x1, cam + W + 256); x += 256) {
         const w = Math.min(256, x1 - x)
         if (w <= 0) continue
-        gl.draw(page, f[1], f[2], w, 260, x - cam, GROUND_Y - 6, w, 260)
+        // Half a pixel inside its picture on either side: smoothed at the very edge, it would show what lies beside it as a line.
+        gl.draw(page, f[1] + 0.5, f[2], w * 255 / 256, 260, x - cam, GROUND_Y - 6, w, 260)
       }
       gl.rect(x1 - cam - 3, GROUND_Y - 6, 3, 260, 0.16, 0.1, 0.19)
       gl.rect(x0 - cam, GROUND_Y - 6, 3, 260, 0.16, 0.1, 0.19)
@@ -310,24 +314,16 @@ export function createScene({ gl, vis, fx, S: strings, game }) {
   }
 
   function prompts(s, cam) {
-    // The boxes for the team strike, a fallen partner, the plate and the shield share one place in
-    // the middle: lifting a fallen partner comes first, and the others wait while it shows.
-    const down = s.players.some((p, i) => p.down && (i < game.nPlayers || p.helper) && p.downT < 420)
-    if (s.stageIndex === 0 && s.phase !== 'clear') {
-      for (let i = 0; i < game.nPlayers; i++) {
-        const p = s.players[i]
-        if (p.down) continue
-        const x = Math.max(300, Math.min(W - 300, p.x - cam))
-        const y = 330 + i * 110
-        if (!s.tut.walk[i]) bubble(x, y, 560, S.walk, ['ui_left', 'ui_right'], SEAT_RGB[game.look(i)])
-        else if (!s.tut.jump[i] && s.def.gaps.some((g) => g.x0 - p.x < 900 && g.x0 - p.x > -100)) bubble(x, y, 520, S.jump, ['ui_jump'], SEAT_RGB[game.look(i)])
-        else if (!s.tut.attack[i] && s.enemies.some((e) => !e.dead && Math.abs(e.x - p.x) < 1000)) bubble(x, y, 520, S.attack, ['ui_attack'], SEAT_RGB[game.look(i)])
+    eachPrompt(s, game.nPlayers, (kind, i) => {
+      if (kind === 'team') bubble(W / 2, 400, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
+      else if (kind === 'revive') bubble(W / 2, 400, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
+      else if (kind === 'plate') bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), 400, 760, S.plate, [], [0.6, 0.9, 1])
+      else if (kind === 'shield') bubble(W / 2, 400, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
+      else {
+        const x = Math.max(300, Math.min(W - 300, s.players[i].x - cam))
+        bubble(x, 330 + i * 110, kind === 'walk' ? 560 : 520, S[kind], SEAT_PROMPT[kind], SEAT_RGB[game.look(i)])
       }
-      if (!down && game.nPlayers === 2 && !s.tut.team && s.tut.attack[0] && s.tut.attack[1] && s.enemies.filter((e) => !e.dead).length >= 2) bubble(W / 2, 400, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
-    }
-    if (down) bubble(W / 2, 400, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
-    else if (s.plate && !s.plate.latched && !s.plate.pressed && Math.abs(s.players[0].x - s.plate.x) < 900 && s.players[0].x < s.plate.gateX) bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), 400, 760, S.plate, [], [0.6, 0.9, 1])
-    else if (s.boss && s.boss.shield > 0) bubble(W / 2, 400, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
+    })
     if (s.guided && s.phase === 'clear') text(S.guided, W / 2, 330, 48, { align: 'c' })
   }
 

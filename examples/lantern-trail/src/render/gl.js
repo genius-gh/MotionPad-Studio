@@ -28,41 +28,56 @@ function compile(gl, type, source) {
 export function createGL(canvas, width, height) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: false, powerPreference: 'high-performance' })
   if (!gl) return null
-  const program = gl.createProgram()
-  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERT))
-  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAG))
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
-  gl.useProgram(program)
-  gl.uniform2f(gl.getUniformLocation(program, 'u_res'), width, height)
-  gl.uniform1i(gl.getUniformLocation(program, 'u_tex'), 0)
-  const offLoc = gl.getUniformLocation(program, 'u_off')
-  gl.uniform2f(offLoc, 0, 0)
-
   const floats = new Float32Array(MAX_QUADS * 4 * 5)
   const colors = new Uint32Array(floats.buffer)
-  const vbo = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
-  gl.bufferData(gl.ARRAY_BUFFER, floats.byteLength, gl.DYNAMIC_DRAW)
   const index = new Uint16Array(MAX_QUADS * 6)
   for (let i = 0; i < MAX_QUADS; i++) index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6)
-  const ibo = gl.createBuffer()
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo)
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
-  const stride = 20
-  for (const [name, size, type, norm, off] of [['a_pos', 2, gl.FLOAT, false, 0], ['a_uv', 2, gl.FLOAT, false, 8], ['a_col', 4, gl.UNSIGNED_BYTE, true, 16]]) {
-    const loc = gl.getAttribLocation(program, name)
-    gl.enableVertexAttribArray(loc)
-    gl.vertexAttribPointer(loc, size, type, norm, stride, off)
-  }
-  gl.enable(gl.BLEND)
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-  gl.disable(gl.DEPTH_TEST)
 
+  let offLoc = null
+  let white = null
   let count = 0
   let bound = null
   let calls = 0
   let quads = 0
+
+  /** Everything the context holds but the pictures: at the start, and again when a lost context is back, empty. */
+  function setup() {
+    const program = gl.createProgram()
+    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERT))
+    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAG))
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    gl.useProgram(program)
+    gl.uniform2f(gl.getUniformLocation(program, 'u_res'), width, height)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_tex'), 0)
+    offLoc = gl.getUniformLocation(program, 'u_off')
+    gl.uniform2f(offLoc, 0, 0)
+
+    const vbo = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
+    gl.bufferData(gl.ARRAY_BUFFER, floats.byteLength, gl.DYNAMIC_DRAW)
+    const ibo = gl.createBuffer()
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
+    const stride = 20
+    for (const [name, size, type, norm, off] of [['a_pos', 2, gl.FLOAT, false, 0], ['a_uv', 2, gl.FLOAT, false, 8], ['a_col', 4, gl.UNSIGNED_BYTE, true, 16]]) {
+      const loc = gl.getAttribLocation(program, name)
+      gl.enableVertexAttribArray(loc)
+      gl.vertexAttribPointer(loc, size, type, norm, stride, off)
+    }
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.disable(gl.DEPTH_TEST)
+    count = 0
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]))
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    white = { tex, w: 1, h: 1 }
+    bound = null
+  }
+  setup()
 
   function texture(source) {
     const tex = gl.createTexture()
@@ -84,16 +99,6 @@ export function createGL(canvas, width, height) {
     calls++
     count = 0
   }
-
-  const white = (() => {
-    const c = new Uint8Array([255, 255, 255, 255])
-    const tex = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, tex)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, c)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    return { tex, w: 1, h: 1 }
-  })()
 
   function use(t) {
     if (bound !== t.tex) { flush(); gl.bindTexture(gl.TEXTURE_2D, t.tex); bound = t.tex }
@@ -147,7 +152,7 @@ export function createGL(canvas, width, height) {
   }
 
   return {
-    gl, texture, release, draw, rect, flush, resize, white,
+    gl, texture, release, draw, rect, flush, resize, restore: setup,
     setOffset(x, y) { flush(); gl.uniform2f(offLoc, x, y) },
     clear(r, g, b) { gl.clearColor(r, g, b, 1); gl.clear(gl.COLOR_BUFFER_BIT) },
     stats() { const s = { calls, quads }; calls = 0; quads = 0; return s },

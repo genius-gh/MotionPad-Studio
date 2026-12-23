@@ -112,7 +112,7 @@ try {
   await chord(0)
   await drive(s => s.state === 'grid', { pedalIn: [] })
   await page.waitForTimeout(1500)
-  await drive(s => s.state === 'grid' && s.score > 12)
+  await drive(s => s.state === 'grid' && s.strokes > 12)
   await shot('tutorial')
   await drive(s => s.state === 'count')
   await page.waitForTimeout(900)

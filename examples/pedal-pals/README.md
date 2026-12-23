@@ -16,7 +16,7 @@ Tags in `game.json`: `race`, `alternate` (the list is `mpstudio tags`).
 - **Catch-up**: the kart behind gets a speed bonus and a runaway leader gives a little back, so a slower rider finishes near a faster one. Nobody is out of the race.
 - **Players**: each player has a colour and a shape: 1 red circle, 2 yellow square, 3 green triangle, 4 purple diamond, by the mat group the player checked in on (someone alone on the second group is player 2). Two or three players work the same; an empty seat just stays on the grid.
 - **Controls by position name**: the game reads each event's `key`, `left` or `right`, never a cell number, and shows none. The picture on every card is the laid-out pair, a left pad and a right pad.
-- **Menus and the captain**: the first player to step is the captain (a crown and the seat number on the focused track card, the corner card and the seat pill). Only the captain's steps run the track choice and the podium: left foot moves to the previous option, right foot to the next, and both feet together (within 0.1 s of each other) confirm the focused one; standing still never confirms. Other players' steps make their pill hop and never move the cursor. The title and the grid warm-up are "everyone ready" pages: each player's own step ticks their card, the karts still roll, and after 10 seconds the captain's next step starts with those who are ready. Every option can also be touched or clicked, and a touch on a seat's pill makes that seat captain. A hint bar at the bottom of every menu shows the captain's own two tiles with the ones to step lit (left, right, then both for OK), with the word beside them.
+- **Menus and the captain**: one player is the captain, the one the player app names (`MotionPad.captain`; a change there holds at once, also while the game is paused or in a race), else the first player to step (a crown and the seat number on the focused track card, the corner card and the seat pill). Only the captain's steps run the track choice and the podium: left foot moves to the previous option, right foot to the next, and both feet together (within 0.1 s of each other) confirm the focused one; standing still never confirms. Other players' steps make their pill hop and never move the cursor. The title and the grid warm-up are "everyone ready" pages: each player's own step ticks their card, the karts still roll, and after 10 seconds the captain's next step starts with those who are ready. Every option can also be touched or clicked, and a touch on a seat's pill makes that seat captain when the app names none. A hint bar at the bottom of every menu shows the captain's own two tiles with the ones to step lit (left, right, then both for OK), with the word beside them.
 - **Screens**: title (a toy: step and the karts roll), track choice (the captain's), warm-up on the grid, countdown, race, finish, podium (race again, or pick another track). The place badges over the karts appear when the race starts.
 - **Languages**: Traditional Chinese (the original), Simplified Chinese, English, Japanese. The language follows the player app while the game runs (`languagechange`), the loading screen included.
 
@@ -66,9 +66,10 @@ node tools/export-test.mjs <empty-work-dir>   # the same pipeline on a copy with
 ```sh
 godot --headless --path project --script res://test/run.gd
 godot --headless --path project --script res://test/language_scene.gd
+node --test test/audio-worklets.test.mjs
 ```
 
-Eleven suites (`project/test/suite_*.gd`): tracks, pedalling, steering, items, catch-up, finish order, the order of screens (including pause and an absent player), the menus (captain only, waves, the chord that confirms, standing still that never does, the podium menu, the ready pages, touch, a fuzz of other seats' steps, the hint in each language), the words (every language has every word, with the same numbers to fill in; the number the captain wears), whole sessions for two, three and four players driven only by scripted events, and a seeded fuzz of random events. `language_scene.gd` runs the real scene: it changes the language on the title, the track choice and in the race, while playing and while paused, and checks that every word on screen is then in the new language, drawn by its fonts, and that no font drawn with before was freed. `mpstudio build` runs both before exporting.
+Twelve suites (`project/test/suite_*.gd`): tracks, pedalling, steering, items, catch-up, finish order, the order of screens (including pause and an absent player), the menus (captain only, the captain the host names and its changes, waves, the chord that confirms, standing still that never does, the podium menu, the ready pages, touch, a fuzz of other seats' steps, the hint in each language), the steps that help and the steps the screen asks for (what `window.__probe()` reports as `next` and `shown` to the simulated players of `mpstudio playtest . --play`), the words (every language has every word, with the same numbers to fill in; the number the captain wears), whole sessions for two, three and four players driven only by scripted events, and a seeded fuzz of random events. `language_scene.gd` runs the real scene: it changes the language on the title, the track choice and in the race, while playing and while paused, and checks that every word on screen is then in the new language, drawn by its fonts, and that no font drawn with before was freed; it also checks that the two lists of steps are empty while the game is paused. `mpstudio build` runs both before exporting.
 
 ## What is where
 
@@ -80,13 +81,14 @@ Eleven suites (`project/test/suite_*.gd`): tracks, pedalling, steering, items, c
 | `project/scripts/menu.gd` | `MatMenu`, a copy of the Godot kit's menu module (captain, chord confirm, hint text, waits); the game's own words, in four languages, stay in `strings.gd` |
 | `project/scripts/game.gd`, `motionpad.gd` | the scene that connects them, and the `MP` autoload (the only input path; `layout_id()`, `seated_players()`, `groups_by_player()`, `language()` and `set_route()` are copied from the kit; `language_changed` is the host's `languagechange`) |
 | `project/test/` | the headless rule tests and the language scene test |
+| `test/` | the tests of those two files |
 | `project/dev/` | the glyph check and the font baking, run by the build, and the character list `tools/make_font.py` reads; kept out of the export |
 | `project/audio/` | the sounds, made by `tools/make_audio.py` (48 kHz WAV, kept as PCM) |
 | `project/fonts/` | the font subsets (`.ttf`, committed): `pedalpals-black` for Traditional Chinese and English, `pedalpals-sc-black` and `pedalpals-jp-black` with the characters Simplified Chinese and Japanese draw differently or the first lacks; their baked distance fields (`.res`, made by the build, not committed) |
 | `shell/` | the page and boot script that start the engine, with the loading screen |
-| `public/` | cover and licence texts copied into `dist/` |
+| `public/` | cover and licence texts copied into `dist/`, and `index.audio.worklet.js` and `index.audio.position.worklet.js`, which take the place of the engine's files of those names (see "Memory on an iPhone") |
 | `tools/` | `make_audio.py`, `measure_audio.mjs`, `make_font.py`, `shots.mjs` (screenshots by real key presses; `--lang` sets the browser's language, `--switch` has the host change it), `export-test.mjs` |
-| `licenses/` | licence of the fonts; `public/licenses/` is what ships |
+| `licenses/` | licences of the fonts and of the engine code those two files are derived from; `public/licenses/` is what ships |
 | `DESIGN-CHOICES.md` | which techniques it uses, which it does not, and every parameter |
 
 ## Sound
@@ -110,6 +112,15 @@ Drawing the same pictures as shapes each frame, as the game did before, cost abo
 | Simplified Chinese | 1,679 / 43 | 1,417 / 36 | 458 / 10 | 1,013 / 25 |
 
 None of these makes a vertex array or a buffer; the arc that closes the warm-up (at most its last three seconds) makes three of each a frame. On that phone, in the player app with its on-screen pad for 30 minutes, the game held about 60 frames a second instead of about 19, and the page's memory rose about 0.4 MiB a minute (352 MiB at the start, 363 at the end, 380 at most). Most of the growth this game had before was stopped by the two changes `mpstudio build` makes to the engine's runtime (see `mpstudio skill godot-game web-export.md`); the frame rate comes from this drawing, and `getParameter` now takes 13 percent of the main thread, which is idle for 39 percent.
+
+## Memory on an iPhone
+
+On an iPhone the page grew from 418 to 571 MiB in 30 minutes of play, while on Android it stayed level. Two things add up:
+
+- The first time a track's music plays, the engine keeps it decoded, 8 to 11 MB each: about 37 MB once all four have played, and no more after that.
+- The engine's two sound worklets send the page a message for every audio block, about 375 a second each. WebKit keeps a small record for every message that reaches the page's script, and gives the memory back only in a full collection. In the iPhone simulator that came about 15 minutes apart, and until then the records grew by about 2.3 MB a minute.
+
+The two worklets in `public/` do the same work with far fewer messages: ten position reports a second (the game never asks for a position) and one report every fourth block from the mixer, which only plays silence here, because every sound of the game is a sample. The build copies `public/` over the engine's files, so nothing else changes. With them the records stay level in the simulator. Not measured on an iPhone yet: Lava Hop has the engine's own worklets and the same growing records in the simulator, yet stayed level on the phone, so the phone may not collect as the simulator does. Another Godot version may change what the page and its worklets say to each other: compare the two files with the export's own when you change it.
 
 ## Not verified
 

@@ -124,9 +124,18 @@ export function normalizePad(pad) {
  * layoutId and players come from the preview's address; anything not usable falls back to the
  * first declared layout and to as many players as it and the game allow. `seats` (the groups
  * that are taken, in player order, like the host's seat list) wins over `players` when it is
- * usable: group indexes of the layout, no repeats, no more than the game allows.
+ * usable: group indexes of the layout, no repeats, no more than the game allows. `captain` is the
+ * number of a seat as a game draws it (its group plus one): the result then names the player on it
+ * as the host's captain, or nobody for 0 or a seat nobody is on.
  */
-export function bootConfig(pad, { layoutId, players, seats } = {}) {
+export function bootConfig(pad, { captain, ...asked } = {}) {
+  const boot = seating(pad, asked)
+  if (captain === undefined) return boot
+  const player = boot.seats.indexOf(captain - 1)
+  return { ...boot, captain: player < 0 ? null : player }
+}
+
+function seating(pad, { layoutId, players, seats }) {
   const normal = normalizePad(pad)
   const layout = normal.layouts.find(l => l.id === layoutId) ?? normal.layouts[0]
   const most = Math.min(normal.players.max, layout.groups.length)

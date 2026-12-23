@@ -5,11 +5,12 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from '
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { checkerInfo } from '../src/core/check.js'
+import { canPlaySound, checkerInfo, playtest } from '../src/core/check.js'
 import { runDoctor } from '../src/core/doctor.js'
 import { CODES, consolidate, explainError, foldEchoes, makeFinding, sanitizeText, tagLayout } from '../src/core/findings.js'
 import { coverFinding, titleProblem, versionProblem } from '../src/core/package.js'
 import { metadataFindings } from '../src/core/project-check.js'
+import { folderSource, startGameServer } from '../src/core/server.js'
 import { chrome, run } from './helpers.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
@@ -90,6 +91,16 @@ test('early checks: version, title, cover and licences', async () => {
   assert.deepEqual((await metadataFindings({ projectDir: dir, title: 'T', version: '0.1.0' }, ['index.html'])).map(f => f.code), ['W_NO_LICENSES'])
 })
 
+test('check refuses a "minRuntime" newer than the runtime every app already out has, and its next step is to look for the member', async () => {
+  const project = { projectDir: mkdtempSync(join(tmpdir(), 'mpstudio-minruntime-')), title: 'T', version: '0.1.0' }
+  const found = async (minRuntime) => metadataFindings({ ...project, minRuntime }, ['index.html'])
+  assert.deepEqual(await found('1.3'), [])
+  const [f, ...more] = await found('1.4')
+  assert.deepEqual([more.length, f.code, f.severity, f.file], [0, 'E_PROJECT_CONFIG', 'error', 'game.json'])
+  assert.match(f.message, /refuse the whole game.*look for the newer member/)
+  assert.match(f.next, /^Remove "minRuntime" .*'captain' in MotionPad/)
+})
+
 test('the checker identity: name, version and a hash of the rules that changes with the limits', () => {
   const a = checkerInfo()
   assert.equal(a.name, 'mpstudio')
@@ -158,7 +169,7 @@ test('a version that is not a version and a missing cover fail check before expo
 test('end to end: the broken project reports at most four findings, once each, with the layouts, and the JSON holds no local path', { skip }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-broken-'))
   mkdirSync(join(dir, 'dist'))
-  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'broken', title: 'Broken', version: '0.1.0', entry: 'index.html', tags: ['arcade', 'coop'], languages: ['zh-Hant', 'en'], players: [1, 2], pad: { layouts: ['full', 'cross2'], players: { min: 1, max: 2 }, checkin: 'host' } }))
+  writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'broken', title: 'Broken', version: '0.1.0', entry: 'index.html', cover: 'cover.png', tags: ['arcade', 'coop'], languages: ['zh-Hant', 'en'], players: [1, 2], pad: { layouts: ['full', 'cross2'], players: { min: 1, max: 2 }, checkin: 'host' } }))
   writeFileSync(join(dir, 'listing.json'), JSON.stringify({ format: 'motionpad-listing', formatVersion: 1, texts: { 'zh-Hant': { title: '壞掉' }, en: { title: 'Broken' } } }))
   writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>b</title><script src="main.js"></script>')
   writeFileSync(join(dir, 'dist', 'main.js'), `window.__probe = () => ({ state: 'x' })
@@ -166,6 +177,7 @@ MotionPad.ready()
 fetch('https://example.com/data.json').then(r => r.json())
 eval('1 + 1')
 `)
+  writeFileSync(join(dir, 'dist', 'cover.png'), Buffer.from('89504e470d0a1a0a0000000d494844520000078000000438', 'hex'))
   writeFileSync(join(dir, 'dist', 'Bad Name.PNG'), 'x')
   const r = run(['check', dir, '--json'], { MPSTUDIO_KEY_DIR: join(dir, 'no-key') })
   assert.equal(r.status, 1, r.stderr)
@@ -179,6 +191,32 @@ eval('1 + 1')
   assert.deepEqual(j.checker, checkerInfo())
   for (const bad of [dir, realpathSync(dir), tmpdir(), realpathSync(tmpdir()), homedir()]) assert.ok(!r.stdout.includes(bad), `the JSON names ${bad}`)
   assert.ok(!/Hz/.test(j.findings.map(f => f.next).join()))
+})
+
+test('a file the game asks for and does not have is named, once for each file', { skip }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mpstudio-missing-'))
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>m</title><h1>Missing</h1><img src="assets/star.png?v=2"><script src="main.js"></script>')
+  writeFileSync(join(dir, 'main.js'), "fetch('data/levels.json')\nMotionPad.ready()")
+  const served = await startGameServer({ source: folderSource(dir), manifest: () => Buffer.from('{}') })
+  try {
+    const r = await playtest(served, { outDir: join(dir, 'out'), shots: [{ wait: 300 }] })
+    assert.deepEqual(r.findings.map(f => [f.code, f.file]).sort(), [['E_CONSOLE_ERROR', 'assets/star.png'], ['E_CONSOLE_ERROR', 'data/levels.json']])
+    for (const f of r.findings) {
+      assert.match(f.message, new RegExp(`404 \\(Not Found\\): ${f.file}$`))
+      assert.ok(f.next.includes(f.file) && /output folder/.test(f.next), f.next)
+    }
+  } finally {
+    await served.close()
+  }
+})
+
+test('only a package with no trace of a way to play sound counts as silent', () => {
+  const files = (js, extra = {}) => new Map(Object.entries({ 'index.html': '<canvas></canvas>', 'main.js': js, ...extra }).map(([k, v]) => [k, Buffer.from(v)]))
+  assert.equal(canPlaySound(files('MotionPad.ready()')), false)
+  assert.equal(canPlaySound(files('', { 'cover.webp': 'Audio' })), false)
+  for (const js of ['new AudioContext()', 'new (window.webkitAudioContext)()', "new Audio('a')", "document.createElement('audio')"]) assert.equal(canPlaySound(files(js)), true, js)
+  // An engine may have its sounds where the check cannot see them.
+  for (const extra of [{ 'a.m4a': '' }, { 'index.wasm': '' }, { 'more.html': '<audio src="a"></audio>' }]) assert.equal(canPlaySound(files('', extra)), true, JSON.stringify(extra))
 })
 
 test('doctor: every item says ok, warn or fail; a missing browser fails with a next step; the key folder is never named', async () => {

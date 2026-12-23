@@ -191,7 +191,7 @@ const ja = {
   backTitle: 'タイトルに戻る',
   allDone: '全コースクリア！',
   total: '合計',
-  captainNow: 'リーダーが{n}番に交代',
+  captainNow: 'キャプテンが{n}番に交代',
   leave: '抜けた人がいます。水の流れが手伝います',
   syncPop: 'シンクロ！',
   boostPop: '加速！',

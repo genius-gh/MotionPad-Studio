@@ -2,11 +2,11 @@
 
 Category: pacing-and-fun. Mat technique M14.
 
-**What.** Cap intense stepping per player, insert rests, make first rounds short, and let a player pause by stepping off or onto a rest spot.
+**What.** Cap intense stepping per player, insert rests, make the first stretch easy, and let a player pause by stepping off or onto a rest spot.
 
-**Add when** rounds exceed three minutes, or the game asks for repeated big movements. **Not when** a round is a few seconds.
+**Add when** the feet work for more than about a minute without a break, or the game asks for repeated big movements. **Not when** a stretch is a few seconds. What is limited is stepping without a rest, not the length of the round or the game.
 
-**Starting points (estimates).** At most about two steps per second per player for long stretches; three to five minutes per round for adults; shorter for children; an easy round after every hard one. A calm mode halves the target rate.
+**Starting points (estimates).** At most about two steps per second per player for long stretches; after a minute or two of steady stepping, something that needs no feet (a line of story, a result, a view); sooner for children; an easy stretch after every hard one. A calm mode halves the target rate.
 
 ```js
 // src/fatigue-pacing.js
@@ -37,7 +37,7 @@ func per_second() -> float:
 	return _steps.size() / (WINDOW_MS / 1000.0)
 ```
 
-**Pitfalls.** Do not rely on a pause; most people just stop and lose the game. Offer rests inside the loop (`flow-and-rests`, `rest-on-home`). A heated room and a long session need breaks: show a gentle suggestion after ten minutes.
+**Pitfalls.** Do not rely on a pause; most people just stop and lose the game. Offer rests inside the loop (`flow-and-rests`, `rest-on-home`, `activity-mix`). A heated room and a long session need breaks: show a gentle suggestion after ten minutes.
 
 **Test.** A scripted player stepping three times per second for ten seconds makes `tooHard` true; one step per second does not.
 

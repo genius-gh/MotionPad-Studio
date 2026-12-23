@@ -7,7 +7,7 @@ import { authorKeyState, createAuthorKey, keyDir, openKeyText, protectAuthorKey,
 import { fingerprint, rawPublicKey } from '../core/keys.js'
 import { checkPassphrase } from '../core/keyvault.js'
 import { sanitizeText } from '../core/findings.js'
-import { keyReplacedNotice as keyReplacedText } from './flows.js'
+import { keyReplacedNotice as keyReplacedText, pageNote } from './flows.js'
 import { refuseInCI, startHandoff } from './server.js'
 
 export const KEY_TASKS = Object.freeze(['protect', 'unprotect', 'backup', 'restore', 'replace'])
@@ -34,7 +34,7 @@ function newPassphraseProblem(next, again, { optional = false } = {}) {
  *   { url, opened, done: Promise<result>, close() }
  * result: { ok: true, task, fingerprint, ... public facts, notices } or
  *         { ok: false, reason: 'cancelled' | 'timeout' | 'blocked' | 'stopped', message }.
- * onWaiting({ what: 'key-<task>', url, opened }) is called once the page is up.
+ * onWaiting({ what: 'key-<task>', url, opened, page }) is called once the page is up.
  */
 export async function keyPageFlow({ task, keyFolder, openBrowser = true, timeoutMs, env = process.env, start = startHandoff, onWaiting } = {}) {
   if (!KEY_TASKS.includes(task)) throw new Error(`task must be one of ${KEY_TASKS.join(', ')}`)
@@ -153,13 +153,13 @@ export async function keyPageFlow({ task, keyFolder, openBrowser = true, timeout
 
   const model = { task, step: 'form', fingerprint: st.fingerprint, protected: st.protected, backupAt: st.backupAt }
   const page = await start({ model: { kind: 'key', ...model }, submit, openBrowser, timeoutMs, env })
-  onWaiting?.({ what: `key-${task}`, url: page.url, opened: page.opened })
+  onWaiting?.({ what: `key-${task}`, url: page.url, opened: page.opened, page: page.page })
   const done = page.done.then((r) => {
     const unsaid = sent ? '; the backup file was sent to the browser, but the person did not confirm it was saved, so no backup is recorded' : ''
     held = null
     sent = null
     if (r.outcome === 'answered' && r.result) return r.result
-    if (r.outcome === 'timeout') return stop('timeout', `nobody answered the page in time; nothing was changed${unsaid}`)
+    if (r.outcome === 'timeout') return stop('timeout', `nobody answered the page in time; nothing was changed${unsaid}${pageNote(page.page?.state)}`)
     if (r.outcome === 'cancelled') return stop('cancelled', `${r.reason === 'too-many-attempts' ? 'cancelled after too many wrong tries' : 'cancelled by the person'}; nothing was changed${unsaid}`)
     return stop('stopped', `the page was closed; nothing was changed${unsaid}`)
   })

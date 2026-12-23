@@ -39,7 +39,7 @@ three-player layout is not offered (*written*, owner 2026-12-10: custom layouts 
 |---|---|---|---|
 | One action per player | picked | the ring's direction is a team decision | angles above |
 | Teach by doing | picked | each player's group is drawn as laid out (plus, or left and right tile) with "any tile = push" and their push arrow, which also shows on the water for about 1.4 s after each push; the ready page waits for everyone; the line over the slide that repeats it fades once the run has gone on a while, so it stops covering the water ahead, and it waits for the countdown's last word and steps aside while a tip is up | line fades after 10 s |
-| Chord / sync | picked | rewards agreeing, never required | 150 ms window, x1.3 |
+| Chord / sync | picked | rewards agreeing, never required; only two pushes with real force count as a sync push (points, sound, words), because mashing lands inside the window all the time | 150 ms window, x1.3 for any two pushes; counted from 70% of a stroke each, a 0.37 s gap |
 | Rhythm | picked, soft | a steady stroke is strongest, mashing keeps 45% | full stroke at 0.49 s gap |
 | Anti-mash | picked | the gap rule only; the old "same cell twice" rule is gone because the tile no longer matters | floor 45% |
 | Debounce | picked | one foot bouncing is one step | 50 ms per cell, 90 ms per seat |
@@ -64,8 +64,9 @@ every course for every subset, in 0.5 to 0.72 of par, so no course, width or par
 
 ## Menus (captain convention)
 
-The first player to step leads (`menus.md`, *written*); the module is `menu.js`, copied from the
-kit. Course choice: a `cross2` captain has four tiles and uses the d-pad (left and right to move,
+The captain the host names leads, else the first player to step (`menus.md`, *written*); the module is
+`menu.js`, copied from the kit. While the host names one, a touch on a badge in the game does not
+change it, so the game and the app never show two captains. Course choice: a `cross2` captain has four tiles and uses the d-pad (left and right to move,
 front to confirm, back to go back, hold back 2 s to leave); a `pairs4` captain has two tiles and
 moves with left and right and confirms by stepping both tiles together: a second tile's step within
 100 ms of the first is a chord and picks the option that was focused before the first foot, so a
@@ -87,7 +88,7 @@ one pool, instanced stars. Adaptive render scale starting at 0.75. The CSP forbi
 inline scripts, network and `data:` images, so textures are drawn on canvases and the UI fonts
 are subsets of Noto Sans TC, SC and JP (OFL) shipped as woff2, one per script, each with the
 hint-bar words of `menu.js`. The page's `lang` picks the font list; the TC subset comes second in
-every list and draws the few characters the SC and JP source fonts lack (the arrows, star, tick and
+every list and draws the few characters the SC source font lacks (the arrows, star, tick and
 times sign, and 漩).
 
 Text: 繁體中文, 简体中文, English and 日本語, every string in all four, so a screen never mixes

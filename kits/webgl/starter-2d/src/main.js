@@ -2,7 +2,8 @@
 // captain. Replace the drawing and the rules; keep the shape: read the mat only through
 // window.MotionPad, call MotionPad.ready() once the first screen is drawn, and expose
 // window.__probe so `mpstudio check` can see that the game reacts.
-import { createMenu, pickLang, presetSeats, seatGroups } from './menu.js'
+import * as game from '../game.json'
+import { createMenu, followHostCaptain, pickLang, presetSeats, seatGroups } from './menu.js'
 import { createMenuView } from './menu-ui.js'
 
 const canvas = document.getElementById('stage')
@@ -50,8 +51,9 @@ let remainingMs = 0
 const HOME = 5 // the centre is the player's home spot: the board draws it dim and never lights it
 let paused = false
 
-// Title and results are menus: the captain (the first player to step) runs them with their feet,
-// anyone can also touch an option. Play is not a menu: every player's steps count there.
+// Title and results are menus: the captain (the one the app names, else the first player to step)
+// runs them with their feet, anyone can also touch an option. Play is not a menu: every player's
+// steps count there.
 const ROUNDS_MS = { normal: 30000, short: 15000 }
 const PAGES = {
   title: { options: ['normal', 'short'], title: document.title, subtitle: 'Step to pick a round', labels: { normal: 'Normal round, 30 s', short: 'Short round, 15 s' } },
@@ -60,12 +62,19 @@ const PAGES = {
 let page = 'title'
 let lastRoundMs = ROUNDS_MS.normal
 const MP = window.MotionPad
-// MotionPad.language is a proposed host field; until a host sends it, the browser's language decides.
-const menu = createMenu({ seats: presetSeats(MP.layout, MP.players), groups: seatGroups(MP.players), options: PAGES.title.options, lang: pickLang(MP.language ?? navigator.language) })
+// The hint bar speaks a language game.json declares, so it never differs from the text above it: the
+// one the host asks for (MotionPad.language, null when it sends none; else the browser's) when it is
+// declared, otherwise the first declared. Write PAGES in a language before you declare it.
+const declared = (game.languages ?? ['en']).map((tag) => pickLang(tag))
+const asked = pickLang(MP.language ?? navigator.language)
+const lang = declared.includes(asked) ? asked : declared[0]
+const menu = createMenu({ seats: presetSeats(MP.layout, MP.players), groups: seatGroups(MP.players), options: PAGES.title.options, lang })
 const view = createMenuView(document.getElementById('menu'), {
   onPick: (id) => act(menu.pointer(id)),
   onCaptain: (player) => act(menu.setCaptain(player)),
 })
+// Not tied to a page or to the frame loop: the app changes the captain while the game is paused.
+followHostCaptain(MP, (player) => act(menu.hostCaptain(player)))
 
 function show(next) {
   page = next
@@ -113,8 +122,8 @@ function frame(now) {
   const dt = last === null || paused ? 0 : Math.min(now - last, 250)
   last = now
   if (dt > 0) {
-    act(menu.tick(dt))
-    if (page === 'play') {
+    if (page !== 'play') act(menu.tick(dt))
+    else {
       remainingMs = Math.max(0, remainingMs - dt)
       if (remainingMs === 0) show('results')
     }

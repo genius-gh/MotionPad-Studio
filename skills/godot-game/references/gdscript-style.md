@@ -21,6 +21,7 @@ Annotate variables, parameters, and returns. Typed code turns many runtime error
 extends Node2D
 
 var _rules: Node
+var _shown: Dictionary = {}
 
 func _ready() -> void:
 	_rules = Node.new()
@@ -33,7 +34,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_rules.tick(MP.now_ms())
-	queue_redraw()
+	var state: Dictionary = _rules.get_state()
+	if state != _shown:  # drawing costs far more than comparing (gotchas.md, "Drawing")
+		_shown = state.duplicate(true)
+		queue_redraw()
 ```
 
 ## Signals and awaits

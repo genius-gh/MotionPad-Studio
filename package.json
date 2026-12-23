@@ -1,6 +1,6 @@
 {
   "name": "motionpad-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Toolkit for building floor-mat web games with a coding agent and exporting them as signed game packages",
   "type": "module",
   "keywords": [
@@ -50,7 +50,8 @@
     "test": "node --test --test-concurrency=1 'test/*.test.mjs'",
     "test:fast": "node test/run-tier.mjs fast",
     "check:public": "python3 tools/check-public.py",
-    "pack:release": "node tools/release-pack.mjs"
+    "pack:release": "node tools/release-pack.mjs",
+    "pack:desktop": "node tools/desktop-pack.mjs"
   },
   "publishConfig": {
     "access": "public"
@@ -61,5 +62,8 @@
     "playwright-core": "1.65.2",
     "qrcode": "1.5.4",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2"
   }
 }

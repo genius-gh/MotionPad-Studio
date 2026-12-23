@@ -27,6 +27,8 @@ var _last_state := -1
 var _dust_t := 0.0
 var _announced := false
 var _frames := 0
+## What simulated players read, "next" and "shown", as last sent to the page.
+var _steps_told := {}
 var _final_flag := -1
 
 
@@ -38,6 +40,8 @@ func _ready() -> void:
 	flow = Flow.new(count, int(Time.get_ticks_usec() & 0xffffff), seated, MP.groups_by_player())
 	_use_language(MP.language())
 	MP.language_changed.connect(_use_language)
+	flow.host_captain(MP.captain())
+	MP.captain_changed.connect(_on_host_captain)
 	# The pictures are painted from the Traditional Chinese font's digits; the words use the
 	# language's own font.
 	art = Art.new()
@@ -106,6 +110,12 @@ func _use_language(tag: String) -> void:
 		hud.queue_redraw()
 
 
+func _on_host_captain(player: int) -> void:
+	flow.host_captain(player)
+	# The host changes the captain while the game is paused, when nothing draws the crown again.
+	hud.queue_redraw()
+
+
 func _on_stepped(player: int, key: String, _cell: int, t: float, _strength: float) -> void:
 	flow.feed({ "type": "down", "player": player, "key": key, "t": t })
 
@@ -130,6 +140,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_paused() -> void:
 	hud.paused = true
 	hud.queue_redraw()
+	# Nothing sends them again before the game goes on.
+	_tell_steps()
 	get_tree().paused = true
 
 
@@ -162,12 +174,24 @@ func _process(delta: float) -> void:
 	var total := 0
 	for r in flow.sim.racers:
 		total += r.strokes
-	MP.publish({ "state": String(Flow.S.keys()[flow.state]).to_lower(), "score": total, "track": flow.track_id(),
+	MP.publish({ "state": String(Flow.S.keys()[flow.state]).to_lower(), "strokes": total, "track": flow.track_id(),
 		"choice": flow.choice, "time": snappedf(flow.sim.time, 0.1), "captain": flow.menu.captain })
+	_tell_steps()
 	_frames += 1
 	if _frames == 3 and not _announced:
 		_announced = true
 		MP.ready_to_play()
+
+
+## The steps that help now and the steps the screen asks for (Flow.next_steps, Hud.prompts). The
+## bridge carries plain values only, so a list goes as text, made and sent only when it changes.
+func _tell_steps() -> void:
+	var nothing: Array[Dictionary] = []
+	var lists := { "next": nothing if hud.paused else flow.next_steps(), "shown": hud.prompts() }
+	for name in lists:
+		if lists[name] != _steps_told.get(name):
+			_steps_told[name] = lists[name]
+			MP.publish({ name: JSON.stringify(lists[name]) })
 
 
 func _bind(sim: RaceSim) -> void:

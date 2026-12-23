@@ -8,8 +8,8 @@
 //                (the opened key is dropped at once; exportGame opens it again to sign)
 //   verify       replaces that check: async (passphrase) => boolean (tests)
 //   output       the output file as the page names it (the path inside the project), in place of the bare file name
-//   onWaiting    ({ url, what: 'passphrase' | 'replace' }) called once the page is up, so the caller can tell
-//                the agent where the person has to go
+//   onWaiting    ({ url, what: 'passphrase' | 'replace', opened, page }) called once the page is up, so the caller
+//                can tell the agent where the person has to go; page says whether it started (flows.js)
 //   notices      strings pushed by the adapters, for the caller to report
 //   page()       the handoff of the passphrase page while it is still open after the passphrase was
 //                accepted (it shows "working"), else null; the caller moves it on with next() and
@@ -20,12 +20,10 @@
 // yes is the person's: a page shows the summary with a replace button, and the same page then
 // asks for the passphrase if the key needs one. askPassphrase resolves with the passphrase the
 // person typed and was verified, or throws an Error whose message starts with "cancelled" (the
-// terminal prompt throws "cancelled" too); a timeout throws "timed out waiting for the person".
+// terminal prompt throws "cancelled" too); a timeout throws "timed out waiting for the person". Both
+// carry pageState, how far the page came.
 import { loadAuthorKey } from '../core/authorkey.js'
 import { startHandoff } from './server.js'
-
-/** How an agent's person backs the key up: on a page. The terminal command is for a person at a terminal only. */
-export const BACKUP_ON_PAGE = 'Make one with: `mpstudio key backup` (or the key_backup tool), which opens a page where the person sets a backup passphrase and downloads the encrypted backup.'
 
 const wrongPassphrase = (error) => error?.code === 'KEY_WRONG_PASSPHRASE'
 
@@ -37,9 +35,10 @@ export function unattendedPrompts({ keyFolder, verify, output, openBrowser = tru
   // The replace page, answered and waiting for what comes next (the passphrase, or the end).
   let confirmed = null
   let confirmCalls = 0
-  const leftPage = (result) => {
-    if (result.outcome === 'timeout') return Object.assign(new Error('timed out waiting for the person'), { code: 'HANDOFF_TIMEOUT' })
-    return Object.assign(new Error(result.reason === 'too-many-attempts' ? 'cancelled: too many wrong passphrases' : 'cancelled'), { code: 'HANDOFF_CANCELLED' })
+  const leftPage = (result, handoff) => {
+    const pageState = handoff.page?.state
+    if (result.outcome === 'timeout') return Object.assign(new Error('timed out waiting for the person'), { code: 'HANDOFF_TIMEOUT', pageState })
+    return Object.assign(new Error(result.reason === 'too-many-attempts' ? 'cancelled: too many wrong passphrases' : 'cancelled'), { code: 'HANDOFF_CANCELLED', pageState })
   }
 
   const check = verify ?? (async (passphrase) => {
@@ -63,11 +62,11 @@ export function unattendedPrompts({ keyFolder, verify, output, openBrowser = tru
         if (Array.isArray(options?.items)) items = options.items
         if (!options?.replace) return true
         const handoff = await start({ model: { kind: 'confirm', summary: { ...summary, replacing: true } }, openBrowser, continues: true, timeoutMs, env })
-        onWaiting?.({ url: handoff.url, what: 'replace', opened: handoff.opened })
+        onWaiting?.({ url: handoff.url, what: 'replace', opened: handoff.opened, page: handoff.page })
         const result = await handoff.done
         if (result.outcome !== 'answered') {
           await handoff.close()
-          throw leftPage(result)
+          throw leftPage(result, handoff)
         }
         page = confirmed = handoff
         return true
@@ -75,12 +74,8 @@ export function unattendedPrompts({ keyFolder, verify, output, openBrowser = tru
       notices.push('Signing stopped: the key that opened was not the one shown in the summary.')
       return false
     },
-    async confirmNoBackup(lines) {
-      // The lines are the terminal prompt's; its backup command needs a terminal, so the page one replaces it.
-      for (const line of Array.isArray(lines) ? lines : []) if (!/key export/.test(String(line))) notices.push(String(line))
-      notices.push(BACKUP_ON_PAGE)
-      return true
-    },
+    // Yes without a notice: what the export leaves to do says it, with the command for this key (leftToDo in flows.js).
+    async confirmNoBackup() { return true },
     async askPassphrase() {
       let typed
       const verifyTyped = async (passphrase) => {
@@ -97,7 +92,7 @@ export function unattendedPrompts({ keyFolder, verify, output, openBrowser = tru
       } else {
         if (page) { await page.close(); page = null }
         handoff = await start({ model: { kind: 'passphrase', summary, ...(items ? { items } : {}) }, verify: verifyTyped, openBrowser, continues: true, timeoutMs, env })
-        onWaiting?.({ url: handoff.url, what: 'passphrase', opened: handoff.opened })
+        onWaiting?.({ url: handoff.url, what: 'passphrase', opened: handoff.opened, page: handoff.page })
       }
       try {
         const result = await handoff.done
@@ -105,7 +100,7 @@ export function unattendedPrompts({ keyFolder, verify, output, openBrowser = tru
           page = handoff
           return typed
         }
-        throw leftPage(result)
+        throw leftPage(result, handoff)
       } finally {
         typed = undefined
         if (page !== handoff) await handoff.close()

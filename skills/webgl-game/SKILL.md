@@ -5,7 +5,7 @@ description: Build a floor-mat game with plain canvas, WebGL 2, or three.js insi
 
 # Building with WebGL, canvas, or three.js
 
-Where to go instead: no concept or layout yet: `mpstudio skill mat-game-design`; `check` or `playtest` fails: `mpstudio skill playtest-and-check`; a sound is refused: `mpstudio skill game-audio`; Godot instead: `mpstudio skill godot-game`. Lost, or starting a game: `mpstudio skill motionpad-game`.
+Where to go instead: a game the person already has: `mpstudio skill adapt-game`; no concept or layout yet: `mpstudio skill mat-game-design`; `check` or `playtest` fails: `mpstudio skill playtest-and-check`; a sound is refused: `mpstudio skill game-audio`; Godot instead: `mpstudio skill godot-game`. Lost, or starting a game: `mpstudio skill motionpad-game`.
 
 Use `mat-game-design` and `technique-picker` first. This skill is the how: project layout, the rules the package imposes, the main loop, and wiring `window.MotionPad`.
 
@@ -22,7 +22,7 @@ dist/              build output; never edit
 
 `build` bundles every file in `build.entries` (ES modules, packages from `node_modules` resolved) and copies `build.static` unchanged. Output is several files, not one. `status` prints the resolved configuration. The 2D scaffold has no `package.json`; when you add a dependency or tests there, create one first (`npm init -y`, then set `"type": "module"`); the 3D kit has one already. Keep rules in a module with no DOM so tests can run them (`mpstudio skill technique-picker scripted-events.md`).
 
-Text: Declare the languages your game's text is in as `languages` in `game.json` (BCP 47 tags, for example `["en"]` or `["zh-Hant", "en"]`). English is recommended so more players can read the game, but a game need not be multilingual: one language is fine, and `check` only warns. When the host gives `MotionPad.language` (proposed, not yet in the runtime), show the text in that language if the game has it; otherwise fall back to the game's own default language. Keep every on-screen string in one table per language so the choice is one lookup.
+Text: declare the languages the game's text is in as `languages` in `game.json` (BCP 47 tags, for example `["en"]` or `["zh-Hant", "en"]`). One language is fine; English is recommended so more players can read it, and `check` only warns. Following the app's language, and where to load and save progress: `references/wiring-motionpad.md`.
 
 ## The package rules (they fail `check`, not just warn)
 
@@ -67,9 +67,9 @@ requestAnimationFrame(now => { frame(now); MP.ready() })
 Notes:
 
 - `MP.ready()` once, after the first screen is drawn. Without it `check` fails after ten seconds.
-- `window.__probe()` returns `{ state, score }`; `check` and `playtest` read it before and after the scripted steps to see that the game reacts.
+- `window.__probe()` returns `{ state, score }`; `check` and `playtest` read it before and after the scripted steps to see that the game reacts. With `next` and `shown` in it simulated players can play the game: `mpstudio skill playtest-and-check simulated-players.md`.
 - Judge steps with `e.t` (on the `MP.now()` clock), not the frame time.
-- Events and layouts: `references/wiring-motionpad.md`.
+- Events, layouts, language and saving: `references/wiring-motionpad.md`.
 
 ## Screen size and orientation
 
@@ -103,8 +103,6 @@ In a one-shot or headless run (such as `claude -p` or `codex exec`), do not leav
 | `MotionPad.ready()` was not called | call it after the first draw, and make sure the script ran |
 | many `URL` warnings from a bundled library | three.js and similar libraries contain links in comments and strings; they are warnings, not errors |
 | black canvas on a phone, works on the computer | the phone does not support a feature you used (try WebGL 2 with a canvas 2D fallback, as the starter does) |
-
-Related: `playtest-and-check`, `game-audio`, `export-game`.
 
 ## Not in this skill
 

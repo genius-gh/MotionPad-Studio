@@ -3,11 +3,13 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { godotBinary } from '../src/core/build-godot.js'
 import { stopEsbuild } from '../src/core/build.js'
 import { createProject, KITS } from '../src/core/create.js'
 import { readProjectConfig } from '../src/core/package.js'
 import { chrome, run } from './helpers.mjs'
-import { addGenreTag, buildAndCheck, godotSkipReason, madeWith012, npmInstall, STUDIO_ROOT, temp } from './kit-helpers.mjs'
+import { playWithHostCaptain } from './host-captain.mjs'
+import { addGenreTag, buildAndCheck, godotSkipReason, madeWith, madeWith012, npmInstall, STUDIO_ROOT, temp } from './kit-helpers.mjs'
 
 const skipChrome = chrome ? false : 'no system Chrome'
 test.after(() => stopEsbuild())
@@ -44,11 +46,14 @@ test('webgl-2d kit: create, build, check', { skip: skipChrome }, async () => {
   const dir = join(temp('kit-2d'), 'my-game')
   await createProject({ dir, kit: 'webgl-2d' })
   addGenreTag(dir)
-  const { checked } = await buildAndCheck(dir)
+  const { checked } = await buildAndCheck(dir, { sessionAudio: true })
   assert.deepEqual(checked.errors, [])
+  // The one kit with no sound gets one line about it, not one for each way of looking.
+  assert.deepEqual(checked.report.notes.map(n => n.split(':')[0]), ['no sound'])
+  assert.deepEqual(checked.findings.filter(f => /^W_(PAGE|STEPS|HOST)/.test(f.code)), [])
 })
 
-test('webgl-3d kit: create, install, rule and menu tests, build, check', { skip: skipChrome }, async (t) => {
+test('webgl-3d kit: create, install, rule and menu tests, build, check, and the captain a host names', { skip: skipChrome }, async (t) => {
   const dir = join(temp('kit-3d'), 'my-game')
   await createProject({ dir, kit: 'webgl-3d' })
   addGenreTag(dir)
@@ -58,6 +63,7 @@ test('webgl-3d kit: create, install, rule and menu tests, build, check', { skip:
   const { checked } = await buildAndCheck(dir, { sessionAudio: true })
   assert.deepEqual(checked.errors, [])
   assert.ok(existsSync(join(dir, 'dist', 'main.js')))
+  await playWithHostCaptain(dir)
 })
 
 // A 16-bit mono PCM WAV of a low sine (a hundredth of the rate), `seconds` long, at `rate`.
@@ -112,13 +118,59 @@ test('godot kit: the MP autoload has the pairs4 and cross2 keyboard maps and pla
 })
 
 const noGodot = await godotSkipReason()
-test('godot kit: create, build (rule tests and web export), check', { skip: skipChrome || noGodot || false, timeout: 600000 }, async () => {
+
+/** Starts a Godot project without a window: an export does not notice a call to a function that is not there. */
+function startsWithoutErrors(dir) {
+  const r = spawnSync(godotBinary(), ['--headless', '--path', join(dir, 'project'), '--quit-after', '5'], { encoding: 'utf8', timeout: 120000 })
+  assert.doesNotMatch(r.stdout + r.stderr, /SCRIPT ERROR/)
+}
+
+test('godot kit: create, build (rule tests and web export), check, and the captain a host names', { skip: skipChrome || noGodot || false, timeout: 600000 }, async () => {
   const dir = join(temp('kit-godot'), 'my-game')
   await createProject({ dir, kit: 'godot' })
   addGenreTag(dir)
   const { built, checked } = await buildAndCheck(dir)
   assert.ok(built.files.includes('index.wasm') && built.files.includes('boot.js') && built.files.includes('licenses/godot-engine.txt'), built.files.join(', '))
   assert.deepEqual(checked.errors, [])
+  await playWithHostCaptain(dir)
+})
+
+// The board with a menu that says the captain has just changed and has none, as an author's own menu.gd may.
+const NOBODY_TO_ANNOUNCE = `extends SceneTree
+
+class Spy extends MatMenu:
+	var asked: Array[int] = []
+	func marker(p: int) -> Dictionary:
+		asked.append(p)
+		return super(p)
+	func changed() -> bool:
+		return true
+
+func _init() -> void:
+	_run()
+
+func _run() -> void:
+	await process_frame
+	var board: Node2D = load("res://main.tscn").instantiate()
+	root.add_child(board)
+	await process_frame
+	var spy := Spy.new([["left", "right"], ["left", "right"]], ["normal", "short"])
+	board._menu = spy
+	board._page = "title"
+	for i in 5:
+		await process_frame
+	print("asked for ", spy.asked)
+	quit(1 if spy.asked.is_empty() or spy.asked.has(-1) else 0)
+`
+test('godot kit: the board announces no captain when there is none, however soon after a change', { skip: noGodot || false, timeout: 600000 }, async () => {
+  const dir = join(temp('kit-godot-nobody'), 'my-game')
+  await createProject({ dir, kit: 'godot' })
+  const godot = (...args) => spawnSync(godotBinary(), ['--headless', '--path', join(dir, 'project'), ...args], { encoding: 'utf8', timeout: 300000 })
+  godot('--import')
+  writeFileSync(join(dir, 'project', 'test', 'nobody.gd'), NOBODY_TO_ANNOUNCE)
+  const r = godot('--script', 'res://test/nobody.gd')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.doesNotMatch(r.stdout + r.stderr, /SCRIPT ERROR/)
 })
 
 test('godot build: a failing rule test stops the build', { skip: noGodot || false, timeout: 600000 }, async () => {
@@ -139,13 +191,13 @@ test('godot build: a script that does not parse stops the build although Godot e
   const config = await readProjectConfig(dir)
   const { writeFileSync } = await import('node:fs')
   writeFileSync(join(dir, 'project', 'test', 'run.gd'), 'extends SceneTree\nfunc _init() -> void:\n\tvar x = \n\tquit(0)\n')
-  // The Windows build of Godot exits 1 for a script that does not parse; the macOS one exits 0 after printing the error.
-  const how = process.platform === 'win32' ? 'godot exit 1' : 'godot printed a script error but exited 0'
+  // Godot on Windows and Linux exits 1 for a script that does not parse; on macOS it exits 0 after printing the error.
+  const how = process.platform === 'darwin' ? 'godot printed a script error but exited 0' : 'godot exit 1'
   await assert.rejects(buildProject(config), new RegExp(`res://test/run\\.gd failed \\(${how}\\)[\\s\\S]*Parse Error`))
   assert.equal(existsSync(join(dir, 'dist')), false)
 })
 
-test('godot: a project made with Studio 0.1.2 whose menu.gd the author changed still builds after upgrade --apply, which writes the kit\'s board.gd and holds the tests of menu.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
+test('godot: a project made with Studio 0.1.2 whose menu.gd the author changed still builds after upgrade --apply, which holds the kit\'s board.gd and the tests of menu.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
   const dir = await madeWith012('012-build-godot', 'godot')
   const menu = join(dir, 'project', 'scripts', 'menu.gd')
   const [first, ...rest] = readFileSync(menu, 'utf8').split('\n')
@@ -156,14 +208,11 @@ test('godot: a project made with Studio 0.1.2 whose menu.gd the author changed s
   const { buildProject } = await import('../src/core/build.js')
   const built = await buildProject(await readProjectConfig(dir))
   assert.ok(built.files.includes('index.wasm'), built.files.join(', '))
+  startsWithoutErrors(dir)
   const status = (path) => applied.files.find((f) => f.path === path).status
-  // board.gd only draws what menu.gd returns, and draws this older menu.gd's as well.
-  assert.deepEqual(applied.written, ['project/scripts/board.gd'])
-  assert.equal(status('project/scripts/board.gd'), 'update')
-  assert.equal(readFileSync(join(dir, 'project', 'scripts', 'board.gd'), 'utf8'), readFileSync(join(STUDIO_ROOT, 'kits', 'godot', 'starter', 'project', 'scripts', 'board.gd'), 'utf8'))
-  for (const path of ['project/test/menu_test.gd', 'project/test/glyph_vectors.json']) assert.equal(status(path), 'held', path)
-  // The menu vectors are the same in 0.1.2 and this kit, so there is nothing to hold.
-  assert.equal(status('project/test/menu_vectors.json'), 'current')
+  // The kit's board.gd calls host_captain, which this menu.gd lacks as well; motionpad.gd runs with the older board.gd.
+  assert.deepEqual(applied.written, ['project/scripts/motionpad.gd', 'shell/boot.js'])
+  for (const path of ['project/scripts/board.gd', 'project/test/menu_test.gd', 'project/test/glyph_vectors.json', 'project/test/menu_vectors.json']) assert.equal(status(path), 'held', path)
 })
 
 test('godot: a project made with Studio 0.1.2 whose menu.gd the author moved still builds after upgrade --apply, which holds the tests of menu.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
@@ -177,10 +226,26 @@ test('godot: a project made with Studio 0.1.2 whose menu.gd the author moved sti
   const { buildProject } = await import('../src/core/build.js')
   const built = await buildProject(await readProjectConfig(dir))
   assert.ok(built.files.includes('index.wasm'), built.files.join(', '))
+  startsWithoutErrors(dir)
   const status = (path) => applied.files.find((f) => f.path === path).status
   assert.equal(status('project/scripts/menu.gd'), 'removed')
-  for (const path of ['project/test/menu_test.gd', 'project/test/glyph_vectors.json']) assert.equal(status(path), 'held', path)
-  assert.deepEqual(applied.written, ['project/scripts/board.gd'])
+  for (const path of ['project/scripts/board.gd', 'project/test/menu_test.gd', 'project/test/glyph_vectors.json', 'project/test/menu_vectors.json']) assert.equal(status(path), 'held', path)
+  assert.deepEqual(applied.written, ['project/scripts/motionpad.gd', 'shell/boot.js'])
+})
+
+test('godot: a project made with Studio 0.2.0 whose board.gd the author changed builds after upgrade --apply with the kit\'s new menu.gd and motionpad.gd beside it; one whose motionpad.gd they changed builds with the older board.gd', { skip: noGodot || false, timeout: 600000 }, async () => {
+  const { applyUpgrade } = await import('../src/core/upgrade.js')
+  const { buildProject } = await import('../src/core/build.js')
+  const rest = ['project/scripts/menu.gd', 'project/test/menu_test.gd', 'project/test/menu_vectors.json', 'shell/boot.js']
+  for (const [mine, written] of [['board.gd', ['project/scripts/menu.gd', 'project/scripts/motionpad.gd', ...rest.slice(1)]], ['motionpad.gd', rest]]) {
+    const dir = await madeWith('0.2.0', `020-build-${mine}`, 'godot')
+    const file = join(dir, 'project', 'scripts', mine)
+    writeFileSync(file, `${readFileSync(file, 'utf8')}\n\n# my own line\n`)
+    assert.deepEqual((await applyUpgrade(dir)).written, written, mine)
+    const built = await buildProject(await readProjectConfig(dir))
+    assert.ok(built.files.includes('index.wasm'), built.files.join(', '))
+    startsWithoutErrors(dir)
+  }
 })
 
 test('godot build without Godot says what to install', async () => {

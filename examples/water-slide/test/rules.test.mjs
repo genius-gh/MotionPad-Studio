@@ -108,6 +108,50 @@ test('two players pushing within the chord window push harder and are counted as
   assert.ok(Math.abs(synced.rules.state().vx) > Math.abs(lone) * 1.2)
 })
 
+/** Two seats that push together, the second 60 ms after the first, `beats` times `gapMs` apart. Returns the pushes and the synced pushes. */
+function together(gapMs, beats, { rush = null } = {}) {
+  const g = inPlay('cross2', 2)
+  const events = []
+  for (let i = 0; i < beats; i++) {
+    const t = g.clock
+    push(g, 0)
+    // The other seat keeps the beat too, or runs on the spot.
+    advance(g, gapMs, rush ? Array.from({ length: Math.floor(gapMs / rush) }, (_, n) => down(cellOf(g, 1), t + 60 + n * rush, 1)) : [down(cellOf(g, 1), t + 60, 1)])
+    events.push(...g.rules.drain())
+  }
+  return { pushes: events.filter(e => e.type === 'push'), syncs: g.rules.state().syncs, popped: events.filter(e => e.type === 'sync').length }
+}
+
+test('a pair that pushes together on a beat gets every synced push', () => {
+  for (const gapMs of [1000, 600, 500, 400]) {
+    const r = together(gapMs, 8)
+    assert.equal(r.syncs, 8, `a push every ${gapMs} ms`)
+    assert.equal(r.popped, 8)
+    assert.equal(r.pushes.filter(e => e.sync).length, 8, 'the second push of each pair splashes')
+  }
+})
+
+test('mashing is no synced push, however close the feet land', () => {
+  const mash = together(200, 40)
+  assert.equal(mash.syncs, 1, 'only the first push of each, which nobody rushed')
+  assert.equal(mash.pushes.filter(e => e.sync).length, 1)
+  assert.equal(together(500, 16, { rush: 125 }).syncs, 1, 'nor for a steady player beside somebody who mashes')
+})
+
+test('pushes close together still add up in the water, synced or not', () => {
+  const second = (partner) => {
+    const g = inPlay('cross2', 2)
+    const st = g.rules.state()
+    push(g, 1)
+    advance(g, 200)
+    if (partner) push(g, 0)
+    st.vx = 0
+    push(g, 1, 20)
+    return Math.abs(st.vx)
+  }
+  assert.ok(Math.abs(second(true) / second(false) - TUNING.syncBonus) < 1e-9)
+})
+
 test('fewer players push a little harder each', () => {
   assert.ok(TUNING.teamScale[2] > TUNING.teamScale[3] && TUNING.teamScale[3] > TUNING.teamScale[4])
 })

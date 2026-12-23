@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## Who steps what: the title and the grid are "everyone ready" pages (every seated player's step
 ## ticks them, and the karts still roll). The track choice and the podium are choose-one menus run
-## by the captain, the first player to step: one tile moves the focus, both tiles together confirm
-## it; the others' steps only wave. The race is play.
+## by the captain, the one the host names, else the first player to step: one tile moves the focus,
+## both tiles together confirm it; the others' steps only wave. The race is play.
 
 enum S { TITLE, SELECT, GRID, COUNT, RACE, FINISH, PODIUM }
 
@@ -17,6 +17,8 @@ const GRID_MIN := 4.0
 const GRID_MAX := 10.0
 const GRID_WAIT_LIMIT := 40.0
 const GRID_READY_STROKES := 6
+## A rider who makes no stroke for this long in the race sees the foot cue again.
+const REMIND_AFTER := 3.0
 const COUNT_TIME := 3.0
 const FINISH_TIME := 3.2
 const PODIUM_PROMPT := 2.5
@@ -41,6 +43,7 @@ var results: Array[Dictionary] = []
 var last_track := -1
 var _count_shown := -1
 var _select_age := 0.0
+var _host_captain := -1
 
 
 ## `seated` lists the seat numbers of the people on the mat; empty means seats 0 to player_count - 1.
@@ -105,9 +108,20 @@ func pointer(id: String) -> void:
 				_act(menu.pointer(id))
 
 
-## A hand picked a captain (a touch on that player's badge).
+## A hand picked a captain (a touch on that player's badge). A captain the host named is changed in
+## the host, or the two would disagree.
 func set_captain(seat: int) -> void:
-	_act(menu.set_captain(seat))
+	if _host_captain < 0:
+		_act(menu.set_captain(seat))
+
+
+## The host named a captain (a player index) or nobody (-1). It holds at once, in a race too.
+func host_captain(player: int) -> void:
+	if player == _host_captain:
+		return
+	_host_captain = player
+	menu.host_named = player >= 0
+	_act(menu.set_captain(player))
 
 
 ## The number the captain wears: their mat group's, as on their marker and pill (a player's index
@@ -130,6 +144,35 @@ func hint_items() -> Array[Dictionary]:
 		var only: Array[Dictionary] = [{ "key": "", "glyph": {}, "word": text, "text": text }]
 		return only
 	return menu.hint_items()
+
+
+## The steps that would help now by the rules, shown on the screen or not, for the simulated players
+## of `mpstudio playtest --play` (window.__probe().next): { "player", "key" }, without a key when
+## either tile will do. Changing lanes is left out: a simulated player cannot step twice on one tile
+## within DOUBLE_MAX. The podium names nothing, so that the race's numbers stay.
+func next_steps() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match state:
+		S.TITLE:
+			for seat in menu.seated():
+				if not menu.changed() and not menu.ticks().has(seat):
+					out.append({ "player": seat })
+		S.SELECT:
+			if _select_age < SELECT_GRACE or menu.changed():
+				return out
+			if menu.captain < 0:
+				for seat in menu.seated():
+					out.append({ "player": seat })
+			else:
+				for key in [menu.roles()["prev"], menu.roles()["next"]]:
+					out.append({ "player": menu.captain, "key": key })
+		S.GRID, S.COUNT, S.RACE:
+			for seat in menu.seated():
+				var r := sim.racers[seat]
+				# On the grid strokes past the warm-up fade before GO; those of the countdown do not.
+				if not r.finished and (state != S.GRID or r.strokes < GRID_READY_STROKES):
+					out.append({ "player": seat } if r.last_foot < 0 else { "player": seat, "key": "right" if r.last_foot == 0 else "left" })
+	return out
 
 
 func _menu_event(e: Dictionary) -> Dictionary:

@@ -1,0 +1,64 @@
+{
+  "about": "What create in Studio 0.2.0 recorded in game.json for these kit files (studio.files), and the files as it wrote them: a project made with 0.2.0 for the upgrade tests.",
+  "version": "0.2.0",
+  "files": {
+    "webgl-2d": {
+      "src/menu.js": {
+        "kit": "faebf8f899eff5e527184241a7e0802b",
+        "project": "faebf8f899eff5e527184241a7e0802b"
+      },
+      "src/menu-ui.js": {
+        "kit": "d42ef7605620dbd905fda32b03b878e8",
+        "project": "d42ef7605620dbd905fda32b03b878e8"
+      },
+      "src/main.js": {
+        "kit": "45df7b02cfc1d91217ae1dc84a86ac18",
+        "project": "45df7b02cfc1d91217ae1dc84a86ac18"
+      }
+    },
+    "webgl-3d": {
+      "src/menu.js": {
+        "kit": "faebf8f899eff5e527184241a7e0802b",
+        "project": "faebf8f899eff5e527184241a7e0802b"
+      },
+      "src/menu-ui.js": {
+        "kit": "d42ef7605620dbd905fda32b03b878e8",
+        "project": "d42ef7605620dbd905fda32b03b878e8"
+      },
+      "src/main.js": {
+        "kit": "e0795a82233c04896275c530c5e63c01",
+        "project": "e0795a82233c04896275c530c5e63c01"
+      },
+      "test/menu.test.mjs": {
+        "kit": "e5882fb7ef94513b0c07fbf617e9606f",
+        "project": "e5882fb7ef94513b0c07fbf617e9606f"
+      }
+    },
+    "godot": {
+      "project/scripts/menu.gd": {
+        "kit": "0cd6e87387cb9ff5e1138254dd034d7f",
+        "project": "0cd6e87387cb9ff5e1138254dd034d7f"
+      },
+      "project/scripts/board.gd": {
+        "kit": "d51e4e6e6c756e5fe6a701d9497fe532",
+        "project": "d51e4e6e6c756e5fe6a701d9497fe532"
+      },
+      "project/scripts/motionpad.gd": {
+        "kit": "5c06c5ff5ccd70acf9bb1f6a2bc3111a",
+        "project": "5c06c5ff5ccd70acf9bb1f6a2bc3111a"
+      },
+      "project/test/menu_test.gd": {
+        "kit": "fece087f8f667e9e562e5b1154687cc1",
+        "project": "fece087f8f667e9e562e5b1154687cc1"
+      },
+      "project/test/menu_vectors.json": {
+        "kit": "c512ad97ecf111468d9aaaea8800dd0b",
+        "project": "c512ad97ecf111468d9aaaea8800dd0b"
+      },
+      "shell/boot.js": {
+        "kit": "5a9651ad5a066c7ae7ee044248630ed0",
+        "project": "5a9651ad5a066c7ae7ee044248630ed0"
+      }
+    }
+  }
+}

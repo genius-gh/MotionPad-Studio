@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { stopEsbuild } from '../src/core/build.js'
 import { startPairing } from '../src/core/pair.js'
 import { dashboardFlow, pairFlow, waitingLine } from '../src/handoff/flows.js'
-import { answer, cleanProject, pageOf, request, run, spawnCli } from './helpers.mjs'
+import { answer, cleanProject, MP, pageOf, request, run, spawnCli } from './helpers.mjs'
 import { makeFixtures } from './make-fixtures.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-al-${name}-`))
@@ -106,7 +106,7 @@ test('keygen and key show work without a terminal: no passphrase, public facts o
   assert.equal(made.status, 0, made.stderr)
   assert.match(made.stdout, /^fingerprint: [0-9a-f ]+$/m)
   assert.match(made.stdout, /no passphrase/)
-  assert.match(made.stdout, /mpstudio key backup/)
+  assert.match(made.stdout, new RegExp(`${MP} key backup`))
   assert.doesNotMatch(made.stdout, /key export/)
   assert.ok(!made.stdout.includes(env.MPSTUDIO_KEY_DIR))
   const again = run(['keygen'], env, '')

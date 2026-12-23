@@ -116,3 +116,8 @@ a { color: var(--accent); }
   .cell { min-height: 84px; }
 }
 @media (prefers-reduced-motion: no-preference) { button, #nav a { transition: border-color .1s; } }
+/* The words for a page whose script does not start. They stay hidden only while this animation runs,
+   so a page that starts as usual never shows them, and nothing but this file is needed to show them. */
+.unstarted { animation: hold 2s step-end; }
+@keyframes hold { from { visibility: hidden; } }
+#reload:empty { display: none; }

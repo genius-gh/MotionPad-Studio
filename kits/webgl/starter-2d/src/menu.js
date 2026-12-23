@@ -1,6 +1,7 @@
 // Menu control for a floor-mat game, with no DOM, no timers and no clock of its own. The game
 // feeds in steps (`feed`) and elapsed time (`tick`); every call returns the events it caused.
-// The first seated player to step is the captain and the only one whose steps move the menu.
+// The captain is the one the host names (`hostCaptain`), else the first seated player to step, and the
+// only one whose steps move the menu.
 // Every timing below is an untested starting point: nobody has stepped on a real mat with it.
 
 export const TIMINGS = Object.freeze({
@@ -8,6 +9,7 @@ export const TIMINGS = Object.freeze({
   holdLeaveMs: 2000, // hold the leave cell this long to leave
   readyWaitMs: 10000, // an all-ready page: after this the captain may start with those who ticked
   changeIgnoreMs: 1500, // after a captain change, steps are ignored for this long
+  pageIgnoreMs: 1500, // and after setPage: feet still moving would step a results page away unread
   idleMs: 20000, // captain quiet this long, and someone else steps: show the idle hint
   idleHintMs: 4000,
 })
@@ -25,6 +27,7 @@ const WORDS = {
     ready: 'Everyone: step on one of your own cells when ready',
     forceStart: 'Captain: step again to start with those who are ready',
     idle: 'Captain idle - change it by hand',
+    idleHost: 'Captain idle - pause to change the captain in the app',
     eq: (a, b) => `${a} = ${b}`,
   },
   'zh-TW': {
@@ -39,6 +42,7 @@ const WORDS = {
     ready: '大家準備好就踩自己的任一格',
     forceStart: '隊長再踩一次，帶已準備好的人先開始',
     idle: '隊長沒動？可以用手換隊長',
+    idleHost: '隊長沒動？暫停後在 App 換隊長',
     eq: (a, b) => `${a}＝${b}`,
   },
   'zh-Hans': {
@@ -53,6 +57,7 @@ const WORDS = {
     ready: '大家准备好就踩自己的任意一格',
     forceStart: '队长再踩一次，带已准备好的人先开始',
     idle: '队长没动？可以用手换队长',
+    idleHost: '队长没动？暂停后在 App 换队长',
     eq: (a, b) => `${a}＝${b}`,
   },
   ja: {
@@ -65,8 +70,9 @@ const WORDS = {
     yours: '自分のマスを踏む',
     noCaptain: '最初に踏んだ人がメニューを操作します',
     ready: '準備ができたら、自分のマスのどれかを踏んでください',
-    forceStart: 'リーダー：もう一度踏むと、準備ができた人だけで始めます',
-    idle: 'リーダーが動かない？手で交代できます',
+    forceStart: 'キャプテン：もう一度踏むと、準備ができた人だけで始めます',
+    idle: 'キャプテンが動かない？手で交代できます',
+    idleHost: 'キャプテンが動かない？一時停止してアプリでキャプテンを変更',
     eq: (a, b) => `${a}＝${b}`,
   },
 }
@@ -133,6 +139,18 @@ export function seatGroups(players) {
   const groups = []
   for (const { player, group } of players) groups[player] = group ?? player
   return groups
+}
+
+/**
+ * Calls take(player) with the captain the host names: MotionPad.captain now, then every
+ * captainchange, a player index (0 is one) or null for nobody. An app older than the captain has no
+ * such member and its runtime throws for the event's name, so the member is looked for first; take
+ * is then never called.
+ */
+export function followHostCaptain(MP, take) {
+  if (!('captain' in MP)) return
+  take(MP.captain)
+  MP.on('captainchange', (e) => take(e.player))
 }
 
 // A player's number, colour and shape follow the mat group they stand on, never the order they
@@ -297,7 +315,8 @@ export function resolveRoles(names, overrides = {}) {
  * groups: the mat group of each player (seatGroups); a player without one stands for themselves.
  * options: the ids of the choices, in the order they are drawn.
  * mode: 'choose' (pick one option) or 'ready' (every seated player ticks; see setPage).
- * captain: a player index when the host says who it is; otherwise the first seated stepper.
+ * captain: a player index who leads from the start; otherwise the first seated stepper. The captain a
+ * host names goes through hostCaptain.
  * setup: setupSeats of a game with a pad-setup.json, indexed by player; the hint bar's pictures
  * then show each seat as that file lays it out.
  */
@@ -310,6 +329,7 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
   let focusIndex = 0
   let who = captain !== null && seated().includes(captain) ? captain : null
   let plan = who === null ? null : resolveRoles(seats[who], roles)
+  let host = null // the captain the host named
   let ignoreUntil = -1
   let changedUntil = -1
   let idleUntil = -1
@@ -335,7 +355,20 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
     lastCaptainStep = clock
   }
 
-  function cancelPending() { half = null; hold = null }
+  // What was under way ends with the page, and with a captain who no longer leads.
+  function cancelPending() { half = null; hold = null; idleUntil = -1 }
+
+  function lead(p) {
+    if (p === null) { who = null; plan = null; changedUntil = -1; cancelPending(); return [] }
+    if (!seated().includes(p) || p === who) return []
+    const replaced = who !== null
+    assign(p)
+    if (replaced) {
+      changedUntil = ignoreUntil = clock + T.changeIgnoreMs
+      idleUntil = -1
+    }
+    return [{ type: 'captain', player: p, changed: replaced }]
+  }
 
   function focusId() { return ids[focusIndex] }
 
@@ -446,20 +479,25 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
       if (i >= 0) focusIndex = i
     },
 
-    /** The host or a hand picked a captain. A change announces itself and ignores steps for a moment. */
-    setCaptain(p) {
-      if (p === null) { who = null; plan = null; cancelPending(); return [] }
-      if (!seated().includes(p) || p === who) return []
-      const replaced = who !== null
-      assign(p)
-      if (replaced) {
-        changedUntil = ignoreUntil = clock + T.changeIgnoreMs
-        idleUntil = -1
-      }
-      return [{ type: 'captain', player: p, changed: replaced }]
+    /**
+     * A hand in the game picked a captain (a touch on a seat badge). A change announces itself and
+     * ignores steps for a moment. It does nothing while the host names one: that captain is changed
+     * in the host, or the two would disagree.
+     */
+    setCaptain(p) { return host === null ? lead(p) : [] },
+
+    /**
+     * The host named a captain (a player index), or nobody (null): then the first to step leads. It
+     * holds at once, on any page, in play and in a pause.
+     */
+    hostCaptain(p) {
+      const named = seated().includes(p) ? p : null
+      if (named === host) return []
+      host = named
+      return lead(named)
     },
 
-    /** Start another page (title, results, an all-ready page). The captain stays. */
+    /** Start another page (title, results, an all-ready page). The captain stays; steps count again after pageIgnoreMs, a touch at once. */
     setPage({ options: next = ids, mode: nextMode = pageMode, focus = 0 } = {}) {
       ids = [...next]
       pageMode = nextMode
@@ -468,6 +506,7 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
       done = false
       pageStart = clock
       lastCaptainStep = clock
+      ignoreUntil = clock + T.pageIgnoreMs
       cancelPending()
     },
 
@@ -489,7 +528,8 @@ export function createMenu({ seats, groups = [], options = [], mode = 'choose', 
     /** The mat group a player stands on, which decides their number, colour and shape. */
     group(p) { return groups[p] ?? p },
     marker(p) { return seatMarker(groups[p] ?? p) },
-    get idleText() { return WORDS[language].idle },
+    /** What the idle hint says: a captain the host named is changed in the host, which has the game paused then. */
+    get idleText() { return WORDS[language][host === null ? 'idle' : 'idleHost'] },
     /**
      * The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
      * { key, glyph, word, text }: `key` is the position name to step (null for plain text),

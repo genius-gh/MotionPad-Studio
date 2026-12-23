@@ -1,12 +1,12 @@
 // The sessions a compatible phone app would run: the runtime in host mode, steps delivered as host
 // messages, no pointer or keyboard input (the app's game view takes no touches); then the game at
 // a phone and a tablet screen size.
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { browserLabel, closeBrowser, holdings, launchBrowser, waitFor, watchPage } from './check.js'
+import { closeBrowser, holdings, launchBrowser, launchFinding, stoppedFinding, waitFor, watchPage } from './check.js'
 import { foldEchoes, makeFinding, tagLayout } from './findings.js'
-import { startBlockedNote } from './hint.js'
 import { bootConfig } from './pad.js'
+import { movesAlone, progressOf } from './progress.js'
 
 // An Android web view's user agent, without a device name: games that sniff for a phone see one.
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -58,9 +58,10 @@ const FIT_PROBE = () => {
   return { vw, vh, scrolls, canvas: true, cover: visible / (vw * vh), cut: 1 - visible / (best.width * best.height), w: Math.round(best.width), h: Math.round(best.height) }
 }
 
-// Runs in a blank page: the share of pixels that differ between two PNG screenshots.
-const PIXEL_DIFF = async ([a, b]) => {
-  const pixels = async (b64) => {
+// These run in a blank page: the pixels of a PNG screenshot, the share of them that differ
+// between two, and whether every one of a picture has the same colour.
+const PIXELS = () => {
+  window.pixelsOf = async (b64) => {
     const bin = atob(b64)
     const bytes = new Uint8Array(bin.length)
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
@@ -70,28 +71,24 @@ const PIXEL_DIFF = async ([a, b]) => {
     g.drawImage(bitmap, 0, 0)
     return g.getImageData(0, 0, bitmap.width, bitmap.height).data
   }
-  const x = await pixels(a)
-  const y = await pixels(b)
+}
+const PIXEL_DIFF = async ([a, b]) => {
+  const x = await window.pixelsOf(a)
+  const y = await window.pixelsOf(b)
   if (x.length !== y.length) return 1
   let changed = 0
   for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 48) changed++
   return changed / (x.length / 4)
 }
+const ONE_COLOUR = async (b64) => new Uint32Array((await window.pixelsOf(b64)).buffer).every((pixel, _i, all) => pixel === all[0])
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 const nowUs = () => Number(process.hrtime.bigint() / 1000n)
 
-/** Whether a session's probe samples changed: true, false, or null when there were none to compare. */
-export function probesAdvanced(probes) {
-  const values = probes.filter(p => p.value !== undefined).map(p => JSON.stringify(p.value))
-  if (values.length < 2) return null
-  return values.some(v => v !== values[0])
-}
-
 const idOf = (f) => `${f.code}|${f.key ?? f.message}`
 
-/** What the host-mode passes need from a keyboard session: whether its probe changed, and what it found. */
-export const keyboardSummary = (session) => ({ advanced: probesAdvanced(session.probes), ids: session.findings.map(idOf) })
+/** What the host-mode passes need from a keyboard session: whether its steps moved the game, what it found, and its last picture. */
+export const keyboardSummary = (session) => ({ advanced: progressOf(session.probes, movesAlone(session.idle ?? [])).moved, ids: session.findings.map(idOf), picture: session.picture ?? null })
 
 /**
  * A page in host mode. The host side follows a compatible app's order: its first message from
@@ -139,7 +136,7 @@ function collector() {
   const echoes = new Map()
   const add = (code, message, extra) => { const f = makeFinding(code, message, extra); findings.push(f); return f }
   const addEcho = (code, message, echo, extra) => echoes.set(add(code, message, extra), echo)
-  return { add, addEcho, done: () => foldEchoes(findings, echoes) }
+  return { add, addEcho, clean: () => findings.length === 0, done: () => foldEchoes(findings, echoes) }
 }
 
 const probeValue = (page) => page.evaluate(() => {
@@ -147,48 +144,67 @@ const probeValue = (page) => page.evaluate(() => {
   try { return { value: JSON.parse(JSON.stringify(window.__probe())) } } catch (e) { return { threw: String(e && e.message || e) } }
 })
 
-/** One host-mode session on one layout. Raw findings come back untagged, as the page reported them. */
-async function hostSession(browser, served, { layout, seats, outDir, keyboardAdvanced, scratch }) {
+/** One host-mode session on one layout. Raw findings come back untagged, as the page reported them. keyboard: keyboardSummary of the same layout. */
+async function hostSession(browser, served, { layout, seats, outDir, keyboard, scratch }) {
   const c = collector()
   const out = { layout: layout.id, probes: [], received: [], pointer: [], notes: [], extra: [], screenshot: null }
   const { context, page, received, deliver, clock } = await openHosted(browser, served, { viewport: { width: 1280, height: 720 }, layout, seats, add: c.add, addEcho: c.addEcho })
   try {
-    return await hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboardAdvanced, scratch, c, out })
+    const stood = (alone) => standingMoves(browser, served, { layout, seats, alone, scratch })
+    return await hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboard, scratch, stood, c, out })
   } finally {
     await context.close().catch(() => {})
   }
 }
 
-async function hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboardAdvanced, scratch, c, out }) {
+async function hostSteps({ page, received, deliver, clock, layout, seats, outDir, keyboard, scratch, stood, c, out }) {
   out.received = received
   out.clock = clock
   const ready = await waitFor(() => received.includes('{"t":"ready"}'), 10000)
-  const sample = async (at) => { const r = await probeValue(page); if (r.value !== undefined) out.probes.push({ at, value: r.value }) }
+  const read = async () => (await probeValue(page)).value
+  const sample = async (at, extra) => { const value = await read(); if (value !== undefined) out.probes.push({ at, value, ...extra }) }
+  const picture = async () => (await page.screenshot()).toString('base64')
   if (!ready) {
     out.extra.push(makeFinding('E_HOST_READY_TIMEOUT', 'host mode: MotionPad.ready() was not called within 10 s of load', { key: 'host-ready' }))
   } else {
     // The app delivers steps only once the game said ready and input is live.
-    const step = async (cell) => {
+    const step = async (cell, whileDown = async () => {}) => {
       await deliver({ t: 'edge', kind: 'down', cell, strength: 0.8, hostTimeUs: nowUs() })
       await sleep(80)
+      await whileDown()
       await deliver({ t: 'edge', kind: 'up', cell, strength: 0, hostTimeUs: nowUs() })
       await sleep(170)
     }
-    await sample('host ready')
-    await sleep(500)
-    for (const cell of STEP_CELLS) await step(cell)
-    // A seat of two cells confirms a menu by stepping both together, as a player would.
-    for (const g of seats) {
-      const cells = Object.values(layout.groups[g]?.cells ?? {})
-      if (cells.length !== 2) continue
-      for (const cell of cells) {
-        await deliver({ t: 'edge', kind: 'down', cell, strength: 0.8, hostTimeUs: nowUs() })
-        await sleep(30)
+    const everyCell = async (whileDown) => {
+      for (const cell of STEP_CELLS) await step(cell, whileDown)
+      // A seat of two cells confirms a menu by stepping both together, as a player would.
+      for (const g of seats) {
+        const cells = Object.values(layout.groups[g]?.cells ?? {})
+        if (cells.length !== 2) continue
+        for (const cell of cells) {
+          await deliver({ t: 'edge', kind: 'down', cell, strength: 0.8, hostTimeUs: nowUs() })
+          await sleep(30)
+        }
+        await sleep(80)
+        for (const cell of cells) await deliver({ t: 'edge', kind: 'up', cell, strength: 0, hostTimeUs: nowUs() })
+        await sleep(400)
       }
-      await sleep(80)
-      for (const cell of cells) await deliver({ t: 'edge', kind: 'up', cell, strength: 0, hostTimeUs: nowUs() })
-      await sleep(400)
     }
+    await sample('host ready')
+    const reports = out.probes.length > 0
+    const idle = [out.probes[0]?.value]
+    for (let i = 0; i < 4; i++) { await sleep(125); idle.push(await read()) }
+    const alone = reports ? movesAlone(idle) : new Set()
+    // Without a probe the picture is all there is: does any step change it while the foot is down?
+    // Null is not known: Chrome cannot always capture a page, and advice must not stop the session.
+    const glance = () => picture().catch(() => null)
+    const still = reports ? null : await glance()
+    let pictureMoved = still === null ? null : false
+    await everyCell(async () => {
+      if (pictureMoved !== false) return
+      const now = await glance()
+      pictureMoved = now === null ? null : await scratch.evaluate(PIXEL_DIFF, [still, now]).then(share => share > 0, () => null)
+    })
     await sample('host steps')
     // Input stops while a cell is held: `up` for every held cell, then `pause`, then the status.
     await deliver({ t: 'edge', kind: 'down', cell: STEP_CELLS[0], strength: 0.8, hostTimeUs: nowUs() })
@@ -197,10 +213,10 @@ async function hostSteps({ page, received, deliver, clock, layout, seats, outDir
     await deliver({ t: 'pause' })
     await deliver({ t: 'status', state: 'off' })
     await sleep(300)
-    const a = (await page.screenshot()).toString('base64')
+    const a = await picture()
     await sleep(700)
-    const b = (await page.screenshot()).toString('base64')
-    await sample('host paused')
+    const b = await picture()
+    await sample('host paused', { paused: true })
     const moved = await scratch.evaluate(PIXEL_DIFF, [a, b]).catch(() => 0)
     if (moved > PAUSE_MOVED) out.extra.push(makeFinding('W_HOST_PAUSE_IGNORED', `host mode: ${Math.round(moved * 100)}% of the screen changed during 0.7 s after "pause"`, { key: 'host-pause' }))
     await deliver({ t: 'status', state: 'listening' })
@@ -208,19 +224,100 @@ async function hostSteps({ page, received, deliver, clock, layout, seats, outDir
     await sleep(500)
     for (const cell of STEP_CELLS.slice(0, 2)) await step(cell)
     await sample('host resumed')
+    let progress = progressOf(out.probes, alone)
+    if (progress.left === false) {
+      // The first step of a round may only have claimed the menu, so a game still in its first
+      // state gets a second round before anything is said about it.
+      await everyCell()
+      await sample('host second round')
+      progress = progressOf(out.probes, alone)
+    }
     out.pointer = await page.evaluate(() => window.__mpsgPointer ?? []).catch(() => [])
-    const advanced = probesAdvanced(out.probes)
-    if (advanced === false && keyboardAdvanced === true) {
+    out.screenshot = await hostScreenshot(page, outDir, layout)
+    // An error explains a game that stands still better than a guess about its design does.
+    const clean = c.clean() && !keyboard.ids?.length
+    if (progress.left === false && clean && await centreMoves({ read, step, alone, last: out.probes.at(-1).value })) {
+      out.extra.push(makeFinding('W_HOST_CENTRE_ONLY', 'host mode: two rounds of steps on the eight outer tiles left the game in its first state, and one step on the centre tile took it on; the real mat has no sensor in the centre', { key: 'host-centre' }))
+    } else if (progress.moved === false && keyboard.advanced === true) {
       if (out.pointer.length) out.extra.push(makeFinding('W_HOST_WAITS_FOR_TAP', `host mode: the steps did not change window.__probe() (they did with the keyboard), and the game listens for ${out.pointer.slice(0, 4).join(', ')}: it may be waiting for a tap, which a compatible app never delivers`, { key: 'host-tap' }))
       else out.extra.push(makeFinding('W_HOST_NO_PROGRESS', 'host mode: the steps did not change window.__probe(), though the same steps did with the keyboard', { key: 'host-progress' }))
+    } else if (clean) {
+      const pictures = [keyboard.picture, a, b, await readPicture(out.screenshot)].filter(Boolean)
+      const blank = (await Promise.all(pictures.map(p => scratch.evaluate(ONE_COLOUR, p).catch(() => false)))).every(Boolean)
+      const inert = !blank && ((progress.moved === false && keyboard.advanced === false) || pictureMoved === false)
+      const held = inert ? await stood(alone) : null
+      const nor = held === 'leaves' ? 'and two tiles held for 2 s only left the game' : 'nor did two tiles held for 2 s'
+      if (blank) out.extra.push(makeFinding('W_PAGE_BLANK', 'every picture taken while the game ran is one flat colour, with the keyboard and in host mode: nothing was drawn', { key: 'blank' }))
+      else if (held === 'starts') out.notes.push('host mode: single steps changed nothing, two tiles held for 2 s did; what comes after such a start was not played')
+      else if (inert && reports) out.extra.push(makeFinding('W_STEPS_CHANGE_NOTHING', `no step changed what window.__probe() reports, with the keyboard or in host mode, ${nor} (the pause flag, the menu captain and values that keep changing on their own are not counted)`, { key: 'no-reaction' }))
+      else if (inert) out.extra.push(makeFinding('W_STEPS_CHANGE_NOTHING', `no step changed the picture in host mode, ${nor}, and the game has no window.__probe() that would say more`, { key: 'no-reaction' }))
     }
-    if (advanced === null) out.notes.push('host mode: no window.__probe() samples; whether steps advance the game was not compared')
+    if (progress.moved === null) out.notes.push(reports ? 'host mode: the state window.__probe() reports changes on its own; whether steps advance the game was not judged' : 'host mode: no window.__probe() samples; whether steps advance the game was not compared')
   }
   if (received.includes('{"t":"exit"}')) out.notes.push('host mode: the game called MotionPad.exit() during the session')
-  await mkdir(outDir, { recursive: true })
-  out.screenshot = join(outDir, `screenshot-host-${layout.id}.png`)
-  await page.screenshot({ path: out.screenshot })
+  out.screenshot ??= await hostScreenshot(page, outDir, layout)
   return { ...out, raw: c.done() }
+}
+
+async function hostScreenshot(page, outDir, layout) {
+  await mkdir(outDir, { recursive: true })
+  const path = join(outDir, `screenshot-host-${layout.id}.png`)
+  await page.screenshot({ path })
+  return path
+}
+
+const readPicture = (path) => readFile(path).then(data => data.toString('base64'), () => null)
+
+/**
+ * Whether one step on the centre tile takes on a game the eight outer tiles left in its first
+ * state. The same stretch of time without a step comes first, so a change the clock made is not
+ * put down to the step. read() gives the probe value, step(cell) one step, last the newest sample.
+ */
+async function centreMoves({ read, step, alone, last }) {
+  const SETTLE_MS = 300
+  await sleep(250 + SETTLE_MS)
+  const waited = await read()
+  await step(5)
+  await sleep(SETTLE_MS)
+  return progressOf([{ value: waited }, { value: await read() }], new Set([...alone, ...movesAlone([last, waited])])).left === true
+}
+
+// Where a player stands with both feet: the seat's left and right, on a whole mat the cells beside the middle.
+const BOTH_FEET = [['left', 'right'], ['4', '6']]
+
+/**
+ * What standing on two tiles for a while does to a game no step changed: 'starts' it, 'leaves' it (a
+ * way out is no start, whatever is shown for it), or null. On a page of its own and at the age the
+ * first session made its first round of steps: nothing changed by itself there, so what changes here
+ * is the feet's doing.
+ */
+async function standingMoves(browser, served, { layout, seats, alone, scratch }) {
+  const c = collector()
+  const { context, page, received, deliver } = await openHosted(browser, served, { viewport: { width: 1280, height: 720 }, layout, seats, add: c.add, addEcho: c.addEcho })
+  try {
+    if (!(await waitFor(() => received.includes('{"t":"ready"}'), 10000))) return null
+    const look = async () => {
+      const value = (await probeValue(page)).value
+      return { value, picture: value === undefined ? (await page.screenshot()).toString('base64') : null }
+    }
+    const own = layout.groups[seats[0]].cells
+    const names = BOTH_FEET.find(pair => pair.every(name => Object.hasOwn(own, name)))
+    const feet = names ? names.map(name => own[name]) : seats.flatMap(g => Object.values(layout.groups[g].cells)).slice(0, 2)
+    await sleep(500) // the first session began to watch the picture then: what settles before is not a change
+    const before = await look()
+    for (const cell of feet) await deliver({ t: 'edge', kind: 'down', cell, strength: 0.8, hostTimeUs: nowUs() })
+    await sleep(2000)
+    for (const cell of feet) await deliver({ t: 'edge', kind: 'up', cell, strength: 0, hostTimeUs: nowUs() })
+    await sleep(300) // a game that reports the tiles stood on sees them free only in a later frame
+    if (received.includes('{"t":"exit"}')) return 'leaves'
+    const after = await look()
+    const moved = after.picture !== null && before.picture !== null ? await scratch.evaluate(PIXEL_DIFF, [before.picture, after.picture]) > 0 : progressOf([before, after], alone).moved === true
+    return moved ? 'starts' : null
+  } catch {
+    return null // Chrome cannot always capture a page; the warning then says what the steps showed.
+  } finally {
+    await context.close().catch(() => {})
+  }
 }
 
 /** The game at one screen size in host mode: load, ready, a short settle, then how the canvas fits. */
@@ -258,8 +355,8 @@ async function screenSteps({ page, received, screen, outDir, readyMs, c }) {
 
 /**
  * The host-mode sessions (one per layout id) and the two screen-size passes (first layout), in
- * one browser. pad: the manifest's pad. keyboard: Map of layout id to { advanced, ids } from the
- * keyboard session (whether its probe changed; the finding ids it reported). Returns
+ * one browser. pad: the manifest's pad. keyboard: Map of layout id to keyboardSummary of that
+ * layout's keyboard session. Returns
  * { findings, notes, host, screens }: errors the keyboard session already reported fold into
  * its findings (same code and key); an error seen only at a screen size becomes W_VIEWPORT_ERROR.
  */
@@ -273,7 +370,7 @@ export async function devicePasses(served, { pad, layoutIds, outDir, keyboard = 
   try {
     browser = await launchBrowser(chromium)
   } catch (error) {
-    findings.push(makeFinding('E_BROWSER_MISSING', `cannot start Chrome (${browserLabel()}): ${error.message.split('\n')[0]}${startBlockedNote(error)}`, { key: 'browser' }))
+    findings.push(launchFinding(error))
     return { findings, notes, host, screens }
   }
   const held = await holdings(browser)
@@ -282,9 +379,10 @@ export async function devicePasses(served, { pad, layoutIds, outDir, keyboard = 
   for (const k of keyboard.values()) for (const id of k.ids ?? []) seen.add(id)
   try {
     const scratch = await (await browser.newContext()).newPage()
+    await scratch.evaluate(PIXELS)
     for (const id of layoutIds) {
       const { layout, seats } = bootConfig(pad, { layoutId: id })
-      const s = await hostSession(browser, served, { layout, seats, outDir, keyboardAdvanced: keyboard.get(id)?.advanced ?? null, scratch })
+      const s = await hostSession(browser, served, { layout, seats, outDir, keyboard: keyboard.get(id) ?? {}, scratch })
       for (const f of s.raw) {
         seen.add(idOf(f))
         findings.push(tagLayout([makeFinding(f.code, `host mode: ${f.message}`, { file: f.file, line: f.line, key: f.key ?? f.message })], id)[0])
@@ -309,7 +407,7 @@ export async function devicePasses(served, { pad, layoutIds, outDir, keyboard = 
       screens.push({ name: p.name, width: p.width, height: p.height, fit: p.fit, screenshot: p.screenshot })
     }
   } catch (error) {
-    findings.push(makeFinding('E_PLAYTEST_STOPPED', `host-mode pass stopped: ${error.message.split('\n')[0]}`, { key: 'host-stopped' }))
+    findings.push(stoppedFinding(browser, 'host-mode pass stopped', { error, key: 'host-stopped' }))
   } finally {
     clearTimeout(timer)
     await closeBrowser(browser, held)

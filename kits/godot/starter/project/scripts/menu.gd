@@ -2,7 +2,8 @@ class_name MatMenu
 extends RefCounted
 ## Menu control for a floor-mat game, with no nodes and no clock of its own: the game feeds in steps
 ## (feed) and elapsed time (tick), and each call returns the events it caused as Dictionaries.
-## The first seated player to step is the captain and the only one whose steps move the menu.
+## The captain is the one the host names (host_captain), else the first seated player to step, and the
+## only one whose steps move the menu.
 ## Every timing below is an untested starting point: nobody has stepped on a real mat with it.
 ## Same interface and the same event sequences as menu.js in the WebGL kits.
 
@@ -11,6 +12,7 @@ const DEFAULT_TIMINGS := {
 	"hold_leave_ms": 2000.0, # hold the leave cell this long to leave
 	"ready_wait_ms": 10000.0, # an all-ready page: after this the captain may start with those who ticked
 	"change_ignore_ms": 1500.0, # after a captain change, steps are ignored for this long
+	"page_ignore_ms": 1500.0, # and after set_page: feet still moving would step a results page away unread
 	"idle_ms": 20000.0, # captain quiet this long, and someone else steps: show the idle hint
 	"idle_hint_ms": 4000.0,
 }
@@ -28,6 +30,7 @@ const WORDS := {
 		"ready": "Everyone: step on one of your own cells when ready",
 		"force_start": "Captain: step again to start with those who are ready",
 		"idle": "Captain idle - change it by hand",
+		"idle_host": "Captain idle - pause to change the captain in the app",
 		"eq": "%s = %s",
 	},
 	"zh-TW": {
@@ -42,6 +45,7 @@ const WORDS := {
 		"ready": "大家準備好就踩自己的任一格",
 		"force_start": "隊長再踩一次，帶已準備好的人先開始",
 		"idle": "隊長沒動？可以用手換隊長",
+		"idle_host": "隊長沒動？暫停後在 App 換隊長",
 		"eq": "%s＝%s",
 	},
 	"zh-Hans": {
@@ -56,6 +60,7 @@ const WORDS := {
 		"ready": "大家准备好就踩自己的任意一格",
 		"force_start": "队长再踩一次，带已准备好的人先开始",
 		"idle": "队长没动？可以用手换队长",
+		"idle_host": "队长没动？暂停后在 App 换队长",
 		"eq": "%s＝%s",
 	},
 	"ja": {
@@ -68,8 +73,9 @@ const WORDS := {
 		"yours": "自分のマスを踏む",
 		"no_captain": "最初に踏んだ人がメニューを操作します",
 		"ready": "準備ができたら、自分のマスのどれかを踏んでください",
-		"force_start": "リーダー：もう一度踏むと、準備ができた人だけで始めます",
-		"idle": "リーダーが動かない？手で交代できます",
+		"force_start": "キャプテン：もう一度踏むと、準備ができた人だけで始めます",
+		"idle": "キャプテンが動かない？手で交代できます",
+		"idle_host": "キャプテンが動かない？一時停止してアプリでキャプテンを変更",
 		"eq": "%s＝%s",
 	},
 }
@@ -104,6 +110,8 @@ var lang := "en"
 ## show each seat as that file lays it out. Empty: the pictures of the presets.
 var setup: Array = []
 
+## The captain the host named, or -1.
+var _host := -1
 var _seats: Array
 var _options: Array = []
 var _timings: Dictionary
@@ -127,7 +135,8 @@ var _done := false
 
 ## seats: one Array of position names per player, in the order the layout declares them; an empty
 ## entry is a player who is not seated. options: option ids (Strings) in the order they are drawn.
-## captain_hint: a player index when the host says who it is, else -1 (first seated stepper).
+## captain_hint: a player index who leads from the start, else -1 (first seated stepper). The captain
+## a host names goes through host_captain.
 ## role_overrides: { "prev", "next", "confirm", "back", "leave" } -> position name, to override the defaults.
 func _init(seat_names: Array, option_ids: Array, start_mode := "choose", captain_hint := -1, role_overrides := {}, timing_overrides := {}, language := "en") -> void:
 	_seats = seat_names
@@ -352,15 +361,33 @@ func focus_on(id: String) -> void:
 		focus_index = i
 
 
-## The host or a hand picked a captain (-1 clears it). A change announces itself and ignores steps
-## for a moment.
+## A hand in the game picked a captain (a touch on a seat badge; -1 clears it). A change announces
+## itself and ignores steps for a moment. It does nothing while the host names one: that captain is
+## changed in the host, or the two would disagree.
 func set_captain(p: int) -> Array[Dictionary]:
+	if _host >= 0:
+		return []
+	return _lead(p)
+
+
+## The host named a captain (a player index), or nobody (-1): then the first to step leads. It holds
+## at once, on any page, in play and in a pause.
+func host_captain(p: int) -> Array[Dictionary]:
+	var named := p if seated().has(p) else -1
+	if named == _host:
+		return []
+	_host = named
+	return _lead(named)
+
+
+func _lead(p: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if p < 0:
 		captain = -1
 		scheme = ""
 		_roles = {}
 		_leave = ""
+		_changed_until = -1.0
 		_cancel_pending()
 		return out
 	if not seated().has(p) or p == captain:
@@ -375,7 +402,8 @@ func set_captain(p: int) -> Array[Dictionary]:
 	return out
 
 
-## Start another page (title, results, an all-ready page). The captain stays.
+## Start another page (title, results, an all-ready page). The captain stays; steps count again
+## after page_ignore_ms, a touch at once.
 func set_page(next_options: Array, next_mode := "choose", at := 0) -> void:
 	_options = next_options.duplicate()
 	mode = next_mode
@@ -384,6 +412,7 @@ func set_page(next_options: Array, next_mode := "choose", at := 0) -> void:
 	_done = false
 	_page_start = _clock
 	_last_captain_step = _clock
+	_ignore_until = _clock + float(_timings["page_ignore_ms"])
 	_cancel_pending()
 
 
@@ -413,8 +442,9 @@ func ticks() -> Array[int]:
 	return out
 
 
+## What the idle hint says: a captain the host named is changed in the host, which has the game paused then.
 func idle_text() -> String:
-	return str(WORDS[lang]["idle"])
+	return str(WORDS[lang]["idle" if _host < 0 else "idle_host"])
 
 
 ## The fixed hint bar as entries, written from the captain's own input scheme. Each entry is
@@ -634,10 +664,12 @@ func _assign(p: int) -> void:
 	_last_captain_step = _clock
 
 
+# What was under way ends with the page, and with a captain who no longer leads.
 func _cancel_pending() -> void:
 	_half = {}
 	_hold_key = ""
 	_hold_done = false
+	_idle_until = -1.0
 
 
 func _move(dir: int) -> Array[Dictionary]:

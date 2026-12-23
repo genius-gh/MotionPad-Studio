@@ -131,7 +131,7 @@
     "check": { "text": "Ask your agent to run the check and tell you the result." },
     "fix": { "text": "Ask your agent to fix the errors listed under Check results, then to check again." },
     "tags": { "text": "Ask your agent to choose the game's tags: at least one genre, up to eight in all. The list is fixed; the agent can show it with mpstudio tags." },
-    "listing": { "text": "Ask your agent to write listing.json with you: the title, summary and description in each of the game's languages, and the age rating if you choose one. It goes into the package when you export, so a publishing service can fill in its form from it; nothing is uploaded by Studio." },
+    "listing": { "text": "Ask your agent to write listing.json with you: the title, summary and description in the four languages of the catalogue, and the age rating if you choose one. It goes into the package when you export, so a publishing service can fill in its form from it; nothing is uploaded by Studio." },
     "preview": { "text": "Play the game on this computer with the keyboard. In your game folder, run (your agent can do it for you):" },
     "keygen": { "text": "To export you need an author key. The first export makes one for you, without a passphrase; you can also make it yourself in your game folder:" },
     "backup": { "text": "Back up your key now. If it is lost you cannot update games you have already shared. In a terminal of your own run (you choose the file name; backing up is for you, not your agent):" },
@@ -151,7 +151,7 @@
         { "type": "ul", "items": ["Node 24 or newer and Google Chrome are installed. Run mpstudio doctor in a terminal to see what is missing.", "You use a coding agent that can run commands, such as Claude Code or Codex, in an empty folder where the game should live.", "The agent knows Studio. With the Studio plugin installed it does; otherwise paste the text in the README of Studio, which points it at the right instructions."] },
         { "type": "h", "text": "What to say" },
         { "type": "p", "text": "Say what the game should feel like, in your own words. A short message is enough:" },
-        { "type": "code", "text": "Make me a floor-mat game with MotionPad Studio. One or two people,\nstepping on a 3 by 3 mat. They hit the glowing cell before it fades.\nMake a first version I can play quickly, then show me a screenshot." },
+        { "type": "code", "text": "Make me a mat game with MotionPad Studio. One or two people,\nstepping on a 3 by 3 mat. They hit the glowing cell before it fades.\nMake a first version I can play quickly, then show me a screenshot." },
         { "type": "h", "text": "What happens next" },
         { "type": "ol", "items": ["The agent asks at most three questions, for example how many people play at once and how long a round lasts.", "It creates the project, builds a first playable version and shows you a screenshot of it.", "You play it: in a terminal, in the game folder, run mpstudio preview . and open the address it prints. The keys Q W E, A S D and Z X C are the nine cells of the mat.", "You say what to change, such as faster, easier, bigger text, another sound. The agent changes it and shows you again."] },
         { "type": "h", "text": "When you are happy" },
@@ -218,7 +218,7 @@
       "summary": "Two ways to test away from the keyboard.",
       "blocks": [
         { "type": "p", "text": "A game that passes on your computer has not yet met a phone. Try it where it will be played." },
-        { "type": "ul", "items": ["Phone as the mat: run mpstudio preview . --sensor. A page opens with a code; a phone with a compatible floor-mat app scans it, and its steps drive the preview on your computer.", "Phone as the player: run mpstudio export . first, then mpstudio pair followed by the .mpsg file. A page opens with a one-time code and a QR code. A compatible floor-mat game app on the same network can download the package once."] },
+        { "type": "ul", "items": ["Phone as the mat: run mpstudio preview . --sensor. A page opens with a code; a phone with a compatible app scans it, and its steps drive the preview on your computer.", "Phone as the player: run mpstudio export . first, then mpstudio pair followed by the .mpsg file. A page opens with a one-time code and a QR code. A compatible app on the same network can download the package once."] },
         { "type": "p", "text": "Both use plain HTTP on your local network, so use them only on a network you trust. The codes expire after a few minutes, and the pairing stops after a few wrong tries. Your agent can start either one; you do the scanning." }
       ]
     },
@@ -243,6 +243,7 @@
     "godot-templates": "Only needed for Godot projects: in Godot choose Editor, Manage Export Templates and download the templates for your version.",
     "ffmpeg": "Optional: install ffmpeg if your game needs sound converted.",
     "on-path": "Optional: run npm link in the Studio folder so the short command mpstudio works anywhere.",
+    "mcp-server": "Optional: it lets an AI app use the tools of Studio directly. Run mpstudio init . --mcp in the game folder for Claude Code and Codex; for the Claude desktop app, mpstudio skill motionpad-game no-shell.md says how.",
     "author-key": "You need an author key only to export. The first export makes one without a passphrase; or run mpstudio keygen. If the page says other users can read the key file, restrict the file to your own account.",
     "author-key-backup": "Back up your key: run mpstudio key export followed by a file name in a terminal of your own (backing up is for you), and keep the backup and its passphrase apart.",
     "writable": "Run your commands in a folder you can write to."

@@ -7,7 +7,7 @@ import { normalizePad, padProblem } from './pad.js'
 import { devManifest, judgePadSetup, PAD_SETUP_NAME, PROJECT_FILE, readPadSetupSource, readProjectConfig, usesPadSetup } from './package.js'
 import { checkTarget, openProject, playtestProject } from './project-check.js'
 import { answerStorage } from './preview-saves.js'
-import { projectSource, SETUP_ROUTE, startGameServer } from './server.js'
+import { projectSource, SETUP_ROUTE, startGameServer, watchPage } from './server.js'
 
 /** Builds the project when it has a build step. Returns { config, build } (build is null without a game.json). */
 export async function buildIfProject(dir) {
@@ -79,14 +79,16 @@ export async function previewSetup(config) {
 
 /**
  * Serves the project's output folder on loopback. A project (not a bare folder) also gets
- * MotionPad.storage, kept under its game id in the state folder (stateFolder: MPSTUDIO_STATE_DIR or its default). Returns { served, config, addresses }.
+ * MotionPad.storage, kept under its game id in the state folder (stateFolder: MPSTUDIO_STATE_DIR or its default).
+ * page (a watchPage with eachLoad) tells how the game's page came up in the person's browser.
+ * Returns { served, config, addresses, page }.
  */
-export async function startPreview(dir, { port = 0, sensor = null, stateFolder, log = () => {} } = {}) {
+export async function startPreview(dir, { port = 0, sensor = null, stateFolder, page = watchPage({ eachLoad: true }), log = () => {} } = {}) {
   const config = await openProject(dir)
   // A bare folder has no game id of its own to keep data under.
   const storage = existsSync(join(dir, PROJECT_FILE)) ? (request) => answerStorage(config.id, request, { folder: stateFolder, projectDir: config.projectDir }) : null
   const setup = usesPadSetup(config) ? () => previewSetup(config) : null
-  const served = await startGameServer({ sensor, storage, setup, source: projectSource(config), manifest: () => devManifest(config), entry: config.entry, port, log })
+  const served = await startGameServer({ sensor, storage, setup, page, source: projectSource(config), manifest: () => devManifest(config), entry: config.entry, port, log })
   let setupLayouts = []
   if (setup) {
     const now = await setup()
@@ -95,5 +97,6 @@ export async function startPreview(dir, { port = 0, sensor = null, stateFolder, 
   }
   const addresses = previewAddresses(served.url, config.pad, setupLayouts)
   for (const a of addresses) if (a.setup) log(`set-up: ${a.setup}   (${a.layout}: the steps from ${PAD_SETUP_NAME} as a compatible app's lobby plays them, then the game)`)
-  return { served, config, addresses }
+  if (addresses.some(a => a.players > 1)) log('captain: add &captain=1 to an address to start with the player on seat 1 as the captain, as an app that names one does; keys 1 to 8 then change it, 0 names nobody')
+  return { served, config, addresses, page }
 }

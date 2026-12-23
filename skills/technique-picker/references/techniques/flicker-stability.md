@@ -4,7 +4,7 @@ Category: readability-from-distance. Source terms: Temporal stability / flicker,
 
 **What.** No flashing faster than three times per second, no strobing full-screen changes, no shimmer or crawling pixels on motion. A TV makes all of it obvious, and flashing can harm some viewers.
 
-**Add when** always check; mandatory for question 10 games. **Not as** an excuse for a lifeless screen: pulses slower than three per second are fine.
+**Add when** anything flashes or pulses (question 10). **Not as** an excuse for a lifeless screen: pulses slower than three per second are fine.
 
 **Starting points.** At most three bright/dark alternations per second anywhere on screen; no full-screen white flash. For pixel art, snap sprite positions to whole pixels at the logical size.
 

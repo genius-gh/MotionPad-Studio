@@ -11,7 +11,8 @@
 //                       resolved value, and is not kept after verify settles
 //   options.onChoice    scan kind only: ({ index, address }) => void|Promise. Without it a choice
 //                       resolves `done` with { outcome: 'answered', choice, address }
-//   options.timeoutMs   idle limit (default 10 minutes); reset by update() and by every answer
+//   options.timeoutMs   idle limit (default 10 minutes); reset by update(), by every answer and each time a browser
+//                       opens the page: the person may be trying another browser
 //   options.maxAttempts passphrase tries (default 3)
 //   options.continues   passphrase and confirm kinds: an accepted answer does not end the page. `done` resolves
 //                       with { outcome: 'answered' } and the page shows { kind: 'working' } until the caller
@@ -22,6 +23,7 @@
 //   options.openBrowser false to not open a browser; also not opened when MPSTUDIO_NO_OPEN is set
 //   options.env         environment for that check (default process.env)
 //   options.opener      replaces openInBrowser (tests)
+//   options.pageGraceMs how long a fetched page may ask for nothing before it counts as not started (tests)
 //
 // Models (everything the caller passes is shown as text, strings are cut to 1000 characters):
 //   { kind: 'scan', url, code?, addresses?: string[], status: 'waiting'|'connected'|'downloaded'|'expired' }
@@ -45,8 +47,9 @@
 //                                              served() -> { model } moves the page on to that key model. A sent
 //                                              response is not a saved file: the browser may still drop it
 //   { kind: 'working' }                             only after an accepted answer when options.continues is set
-//   { kind: 'done', file, sizeBytes?, canPair?: boolean, files?: [{ file, sizeBytes }], keyActions?: ('protect'|'backup')[] }
-//       the page writes the next steps in its own language; canPair adds the button that answers 'pair';
+//   { kind: 'done', file, sizeBytes?, canPair?: boolean, files?: [{ file, sizeBytes }], keyActions?: ('protect'|'backup')[], pairCommand?, backupCommand? }
+//       the page writes the next steps in its own language, with the commands given; backupCommand is given while
+//       no backup of the key is recorded; the state adds SERVICE as service; canPair adds the button that answers 'pair';
 //       files lists several written games; keyActions adds a button per key page the person may go on to
 //       (and a close button). A key action continues the page as options.continues does: done resolves
 //       { outcome: 'answered', action } and the caller moves on with next(); close ends the page showing
@@ -60,8 +63,9 @@
 // next(model, { verify?, submit? }) is for a continued page: it shows the model (any kind) and gives `done` a new promise.
 // settle(model) shows the model as the last thing the page says (done resolves { outcome: 'answered', final: true });
 // the listener closes as soon as the page has fetched that state, or after a few seconds. `closed` resolves
-// when the listener is gone. `opened` says whether a browser was started for the page;
-// `lastPoll` is when the page last asked for its state (an open tab asks about once a second).
+// when the listener is gone. `opened` says whether a browser was started for the page; `page` is its
+// watchPage (src/core/server.js): whether a browser fetched it and its script went on to ask for anything.
+// `lastPoll` is when the page last asked for its state (an open tab asks about once a second), null when it never did.
 // update(model) replaces the model of the same kind (e.g. scan status waiting -> connected ->
 // downloaded -> expired) and returns false once the page has finished.
 //
@@ -76,6 +80,7 @@ import { fileURLToPath } from 'node:url'
 import QRCode from 'qrcode'
 import { MAX_URL_LENGTH, SECURITY_HEADERS } from '../dashboard/server.js'
 import { StudioError } from '../core/findings.js'
+import { watchPage } from '../core/server.js'
 import { MAX_BATCH_GAMES } from '../core/export.js'
 import { openInBrowser } from './open.js'
 
@@ -93,6 +98,8 @@ const STATUSES = ['waiting', 'connected', 'downloaded', 'expired']
 const KINDS = ['scan', 'passphrase', 'done', 'working', 'confirm', 'key']
 const TASKS = ['protect', 'unprotect', 'backup', 'restore', 'replace']
 const STEPS = ['form', 'confirm', 'done', 'blocked']
+/** The publishing service the next steps name as one a game can go to. Nothing here contacts it: the page only links it. */
+export const SERVICE = Object.freeze({ name: 'MotionPad Plaza', url: 'https://motionpad-plaza.genius-gh.com/' })
 const DONE_KEY_ACTIONS = ['protect', 'backup']
 // What a key page may send, by task and step: p = a passphrase, f = a backup file's text, c = a typed confirmation, b = a tick.
 const FIELDS = {
@@ -211,7 +218,7 @@ function normalise(model) {
   if (model.kind === 'done') {
     const keyActions = DONE_KEY_ACTIONS.filter((a) => Array.isArray(model.keyActions) && model.keyActions.includes(a))
     const files = Array.isArray(model.files) ? model.files.slice(0, MAX_BATCH_GAMES).map((f) => ({ file: text(f?.file), sizeBytes: whole(f?.sizeBytes) })) : null
-    return { kind: 'done', file: text(model.file), sizeBytes: whole(model.sizeBytes), canPair: model.canPair === true, ...(files ? { files } : {}), ...(keyActions.length ? { keyActions } : {}) }
+    return { kind: 'done', file: text(model.file), sizeBytes: whole(model.sizeBytes), canPair: model.canPair === true, pairCommand: optional(model.pairCommand, 300), backupCommand: optional(model.backupCommand, 300), service: SERVICE, ...(files ? { files } : {}), ...(keyActions.length ? { keyActions } : {}) }
   }
   if (!STATUSES.includes(model.status)) throw new Error(`scan status must be one of ${STATUSES.join(', ')}`)
   const url = text(model.url, 2000)
@@ -225,8 +232,9 @@ function normalise(model) {
   }
 }
 
-export async function startHandoff({ model, verify, submit, onChoice, timeoutMs = IDLE_MS, maxAttempts = 3, openBrowser = true, continues = false, env = process.env, opener = openInBrowser } = {}) {
+export async function startHandoff({ model, verify, submit, onChoice, timeoutMs = IDLE_MS, maxAttempts = 3, openBrowser = true, continues = false, env = process.env, opener = openInBrowser, pageGraceMs } = {}) {
   refuseInCI(env)
+  const watch = watchPage({ graceMs: pageGraceMs })
   let current = normalise(model)
   if (current.kind === 'passphrase' && typeof verify !== 'function') throw new Error('a passphrase page needs a verify function')
   if (current.kind === 'key' && typeof submit !== 'function') throw new Error('a key page needs a submit function')
@@ -247,7 +255,7 @@ export async function startHandoff({ model, verify, submit, onChoice, timeoutMs 
   let graceTimer = null
   let closing = null
   let continued = false
-  let lastPoll = Date.now()
+  let lastPoll = null
   let resolveDone
   let done
   const newDone = () => { done = new Promise((r) => { resolveDone = r }) }
@@ -295,10 +303,14 @@ export async function startHandoff({ model, verify, submit, onChoice, timeoutMs 
         req.resume()
         const file = statics.get(path)
         if (!file) return fail(req, res, 404, 'not found')
+        if (path === '/') { if (watch.fetched(req)) touch() }
+        // The page's own first request is for its text; its script file is asked for by the browser.
+        else if (path.startsWith('/assets/lang/')) watch.asked()
         return reply(req, res, 200, file.type, file.body)
       }
       const given = req.headers[TOKEN_HEADER]
       if (typeof given !== 'string' || !same(given, token)) return refuse(401, 'a valid token is needed')
+      watch.asked()
       if (!post) {
         if (path !== '/api/state') return refuse(405, 'POST only')
         req.resume()
@@ -593,6 +605,7 @@ export async function startHandoff({ model, verify, submit, onChoice, timeoutMs 
     get done() { return done },
     closed,
     opened: opening?.opened === true,
+    page: watch,
     get lastPoll() { return lastPoll },
     next: (next, options = {}) => {
       if (outcome || !continued) return false

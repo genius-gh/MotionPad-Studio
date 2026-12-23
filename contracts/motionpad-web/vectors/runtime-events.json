@@ -1,5 +1,5 @@
 {
- "about": "Event vectors for runtime/motionpad.js under a fake clock. Each scenario starts the runtime at startMs in the given mode; a scenario with boot sets window.__mpBoot to it before the runtime runs (in keyboard mode a boot storage path turns storage on; the requests then go to that path, which these vectors do not cover). Steps: advance (ms), deliver (host message, object or raw string), key ([type, code, extra]), blur, call ([method, ...args]), storage ([op, ...args] with a label `as`: calls MotionPad.storage[op] and records how its promise settles; the runner lets pending promise callbacks run after every step), and expectations against what happened since the previous expectation of the same kind: expectEvents (events received by listeners on all six types), expectSent (messages the runtime sent to the host), expectHeld ([player, cell, held]), expectProps (a dotted name reads a nested member, e.g. storage.available), expectPlayers (the whole of MotionPad.players, each entry { player, group, cells }), expectSettled (storage calls settled since, in the order they settled: { as, ok: true, value } with value left out when it is undefined, or { as, ok: false, error: <the Error's name> }). A scenario ends with no settled call left unchecked.",
+ "about": "Event vectors for runtime/motionpad.js under a fake clock. Each scenario starts the runtime at startMs in the given mode; a scenario with boot sets window.__mpBoot to it before the runtime runs (in keyboard mode a boot storage path turns storage on; the requests then go to that path, which these vectors do not cover). Steps: advance (ms), deliver (host message, object or raw string), key ([type, code, extra]), blur, call ([method, ...args]), storage ([op, ...args] with a label `as`: calls MotionPad.storage[op] and records how its promise settles; the runner lets pending promise callbacks run after every step), and expectations against what happened since the previous expectation of the same kind: expectEvents (events received by listeners on all seven types), expectSent (messages the runtime sent to the host), expectHeld ([player, cell, held]), expectProps (a dotted name reads a nested member, e.g. storage.available), expectPlayers (the whole of MotionPad.players, each entry { player, group, cells }), expectSettled (storage calls settled since, in the order they settled: { as, ok: true, value } with value left out when it is undefined, or { as, ok: false, error: <the Error's name> }). A scenario ends with no settled call left unchecked.",
  "scenarios": [
   {
    "name": "android: startup sync burst keeps the shortest round trip; edges map to page time; invalid messages are dropped",
@@ -3272,6 +3272,1763 @@
     {
      "expectProps": {
       "language": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a host that never sends one leaves it null",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: __mpBoot.captain is there before the game's first line, without an event; a config with the same value fires none; a message changes it once, null clears it",
+   "mode": "ios",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ],
+    "captain": 1
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 0
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": null
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": null
+     }
+    },
+    {
+     "expectEvents": []
+    }
+   ]
+  },
+  {
+   "name": "captain: a first config that names another captain than __mpBoot did is a change: the game may have read the old one",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ],
+    "captain": 0
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: where __mpBoot named none, the first config brings the captain without an event; a later config that brings another fires one",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "captain": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 0
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "captain": null
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test"
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a player that is not an index into MotionPad.players, or no player at all, changes nothing",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 2
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": -1
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0.5
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": "1"
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": true
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": [
+       1
+      ]
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": {
+       "player": 1
+      }
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain"
+     }
+    },
+    {
+     "deliver": "{\"t\":\"captain\",\"player\":1e999}"
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a config with an invalid captain is read without it",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "demo",
+      "host": "test",
+      "captain": 2
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 0,
+      "source": "demo"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "captain": "1",
+      "language": "en"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "languagechange",
+       "language": "en"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 0,
+      "source": "mat",
+      "language": "en"
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: an __mpBoot.captain that is past the end of the players is ignored",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ],
+    "captain": 2
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": null,
+      "layout": "cross2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: an __mpBoot.captain that is not an integer is ignored",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ],
+    "captain": "1"
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": null,
+      "layout": "cross2"
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: one player has no captain, whatever the host sends",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0
+    ],
+    "captain": 0
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a message before the first config is a change, and that config with the same value is not",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ]
+   },
+   "steps": [
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a new list of players that names no captain keeps the old one only while the same seat of the same layout is still that player; one that names the same index fires none",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1,
+       3
+      ],
+      "captain": 2
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 2
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1,
+       3
+      ]
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 2
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       3
+      ]
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ]
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": null
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": null
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       3
+      ],
+      "captain": 1
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a config with new players, a captain and a language: the cells come up first, the captain is read against the new players, then its event, then the language",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 1,
+      "strength": 1,
+      "hostTimeUs": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "front",
+       "cell": 1,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "pairs4",
+       "groups": [
+        {
+         "cells": {
+          "left": 1,
+          "right": 2
+         }
+        },
+        {
+         "cells": {
+          "left": 3,
+          "right": 6
+         }
+        },
+        {
+         "cells": {
+          "left": 9,
+          "right": 8
+         }
+        },
+        {
+         "cells": {
+          "left": 7,
+          "right": 4
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "captain": 3,
+      "language": "ja"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "up",
+       "player": 0,
+       "key": "front",
+       "cell": 1,
+       "t": 1000,
+       "seq": 2
+      },
+      {
+       "type": "captainchange",
+       "player": 3
+      },
+      {
+       "type": "languagechange",
+       "language": "ja"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 3,
+      "layout": "pairs4"
+     }
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "x",
+       "groups": []
+      },
+      "seats": [
+       0
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "expectEvents": []
+    },
+    {
+     "expectProps": {
+      "captain": 3,
+      "layout": "pairs4"
+     }
+    }
+   ]
+  },
+  {
+   "name": "captain: a change while paused arrives at once, pause and resume leave the captain alone, and held cells stay held",
+   "mode": "android",
+   "startMs": 1000,
+   "steps": [
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "layout": {
+       "id": "cross2",
+       "groups": [
+        {
+         "cells": {
+          "front": 1,
+          "left": 7,
+          "right": 3,
+          "back": 9
+         }
+        },
+        {
+         "cells": {
+          "front": 2,
+          "left": 4,
+          "right": 6,
+          "back": 8
+         }
+        }
+       ]
+      },
+      "seats": [
+       0,
+       1
+      ],
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "pause"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "pause"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 0
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 1
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 1
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "resume"
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "resume"
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "edge",
+      "kind": "down",
+      "cell": 7,
+      "strength": 1,
+      "hostTimeUs": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "left",
+       "cell": 7,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 0
+      }
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       7,
+       true
+      ],
+      [
+       "left",
+       true,
+       0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "captain: in keyboard mode a preview delivers it through __mpDeliver",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0,
+     1
+    ],
+    "captain": 1
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "captain": 1
+     }
+    },
+    {
+     "deliver": {
+      "t": "captain",
+      "player": 0
+     }
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "captainchange",
+       "player": 0
+      }
+     ]
+    },
+    {
+     "expectProps": {
+      "captain": 0
      }
     }
    ]

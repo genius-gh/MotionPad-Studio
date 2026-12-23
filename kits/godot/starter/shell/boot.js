@@ -23,7 +23,7 @@
   // GDScript writes these values (MP.publish) and window.__probe() reports them to `check`. The
   // game calls MotionPad.ready() itself once its first screen is drawn; the loading cover goes
   // away when the first state other than "loading" arrives.
-  var state = { state: 'loading', score: 0 }
+  var state = { state: 'loading', score: 0, captain: -1 }
   var shown = 'loading'
   Object.defineProperty(state, 'state', {
     enumerable: true,
@@ -35,7 +35,7 @@
   })
   Object.defineProperty(window, '__gameState', { value: state })
   Object.defineProperty(window, '__probe', {
-    value: function () { return { state: state.state, score: state.score } },
+    value: function () { return { state: state.state, score: state.score, captain: state.captain < 0 ? null : state.captain } },
   })
 
   function fail(error) {

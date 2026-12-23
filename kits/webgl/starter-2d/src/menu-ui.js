@@ -39,7 +39,8 @@ const setHtml = (node, html) => { if (node.dataset.html !== html) { node.dataset
 
 /**
  * host: the #menu element. labels: option id -> text. Callbacks: onPick(id) for a touch on an
- * option, onCaptain(player) for a touch on a seat badge (a hand may change the captain).
+ * option, onCaptain(player) for a touch on a seat badge (a hand may change the captain when the host
+ * names none).
  */
 export function createMenuView(host, { onPick = () => {}, onCaptain = () => {} } = {}) {
   const heading = el('h1')
@@ -113,7 +114,7 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {} }
         const text = `${seat.number}${ticked ? ' ✓' : ''}`
         setHtml(badge, `${crowned ? CROWN : ''}${shapeSvg(seat)}<span>${text}</span>`)
       }
-      banner.textContent = menu.changed ? `Captain is now ${captainMarker.number}` : ''
+      banner.textContent = menu.changed && captainMarker ? `Captain is now ${captainMarker.number}` : ''
       hint.style.setProperty('--seat', colour)
       const line = hint.firstChild
       if (menu.idleHint) {

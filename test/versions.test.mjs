@@ -97,7 +97,7 @@ test('doctor says whether the project has this version\'s rules block, and how t
   assert.equal(itemOf(await doctor({ projectDir: dir }), 'project-rules').status, 'ok')
   const path = join(dir, 'AGENTS.md')
   const current = readFileSync(path, 'utf8')
-  writeFileSync(path, current.replace(/<!-- motionpad:begin \S+/, '<!-- motionpad:begin 0.0.1').replace('## MotionPad floor-mat game', '## Old rules'))
+  writeFileSync(path, current.replace(/<!-- motionpad:begin \S+/, '<!-- motionpad:begin 0.0.1').replace('## MotionPad mat game', '## Old rules'))
   const old = itemOf(await doctor({ projectDir: dir }), 'project-rules')
   assert.equal(old.status, 'warn')
   assert.match(old.message, /from Studio 0\.0\.1/)

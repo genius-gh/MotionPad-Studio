@@ -7,6 +7,14 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSt
 
 /** Seconds into a run after which the "any tile = push" line leaves the middle of the view; the cards keep the mapping. */
 export const CARD_HINT_S = 10
+/** The line and the tips wait this long for the countdown's last word (for the line, the delay of its animation in style.css). */
+export const CARD_HINT_FROM_S = 0.9
+
+/** Whether the rows of the tips are free: before a run they hold the ready page's words or the count. */
+export const tipFits = (st) => st.mode === 'play' && st.timeS >= CARD_HINT_FROM_S
+
+/** Whether the "any tile = push" line is on the screen; tipUp: a tip uses its rows. */
+export const cardHintShown = (st, tipUp) => tipFits(st) && st.timeS <= CARD_HINT_S && !tipUp
 
 /**
  * The string keys of the intro panel's two lines, or null when the panel shows none (the

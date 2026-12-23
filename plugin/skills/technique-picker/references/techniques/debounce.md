@@ -4,7 +4,7 @@ Category: step-response-and-forgiveness. Source terms: Debounce / throttle. Also
 
 **What.** One foot can produce a quick `down`, `up`, `down` as it settles. Merge the repeats into one step. Act on the first `down` at once; ignore the repeats.
 
-**Add when** always, at the input edge, once. The runtime already ignores a `down` for a cell that is held; this handles lift-and-replant bounces. **Not** as a delay: never wait to see whether more events follow.
+**Add by default**, at the input edge, once. The runtime already ignores a `down` for a cell that is held; this handles lift-and-replant bounces. **Not** as a delay: never wait to see whether more events follow.
 
 **Starting point.** 40 to 80 ms measured from the last accepted `down` on that cell. Tune on a real mat. In a menu, `MotionPad.setRoute("menu")` makes the runtime merge repeats within a longer interval for you.
 

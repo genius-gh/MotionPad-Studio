@@ -73,6 +73,7 @@ func to_select(s: LavaSession) -> void:
 func run() -> TestKit:
 	test_title_select_join()
 	test_captain()
+	test_host_captain()
 	test_final_seats()
 	test_runtime_identity()
 	test_group_look()
@@ -137,6 +138,83 @@ func test_title_select_join() -> void:
 	to_select(s4)
 	tap(s4, cell_of(0, C.Dir.DOWN))
 	t.check(s4.phase == S.Phase.TITLE, "back returns from the select to the title")
+
+
+## The captain the host names (MP.captain(), then MP.captain_changed) leads instead of the first to
+## step; -1 is nobody, which is also all a runtime without a captain ever gives.
+func test_host_captain() -> void:
+	var s := LavaSession.new(2, 20261210, true)
+	s.host_captain(1)
+	t.check(s.captain() == 1 and s.marker(), "the captain the host names leads before anyone steps")
+	to_select(s)
+	t.check(s.phase == S.Phase.SELECT and s.captain() == 1, "the other player's step leaves the title and does not take the crown")
+	tap(s, cell_of(0, C.Dir.RIGHT))
+	t.check(s.level_id == C.Level.NORMAL, "their steps do not move the choice")
+	s.set_captain(0)
+	t.check(s.captain() == 1, "a tap on a badge does not change the captain the host named")
+	# Play changes the captain while the game is paused.
+	s.host_pause()
+	s.take_events()
+	s.host_captain(0)
+	t.check(s.captain() == 0 and s.paused, "a change while paused holds at once and leaves the game paused")
+	t.check(has_event(s.take_events(), "captain"), "and is announced")
+	s.host_resume()
+	wait(s, 100)
+	tap(s, cell_of(0, C.Dir.LEFT))
+	t.check(s.level_id == C.Level.EASY, "after the resume the new captain runs the select")
+	tap(s, cell_of(0, C.Dir.UP))
+	wait(s, C.COUNTDOWN_TICKS + 30)
+	t.check(s.phase == S.Phase.PLAY, "the round runs")
+	var board := s.rules
+	var tick := s.rules.tick
+	s.host_captain(1)
+	t.check(s.captain() == 1 and s.phase == S.Phase.PLAY and s.rules == board and s.rules.tick == tick, "a change in the middle of the round holds at once and leaves the round as it is")
+	s.host_pause()
+	s.host_captain(0)
+	s.host_captain(1)
+	t.check(s.captain() == 1, "and so does one in the pause of a round")
+	s.host_resume()
+	t.check(run_to_results(s), "the round goes on to its results")
+	wait(s, 100)
+	tap(s, cell_of(0, C.Dir.RIGHT))
+	t.check(s.menu.focus() == "again", "on the results the former captain only waves")
+	tap(s, cell_of(1, C.Dir.RIGHT))
+	t.check(s.menu.focus() == "level", "and the new one moves the choice")
+	# Nobody named again: the game's own rules are back.
+	s.host_captain(-1)
+	t.check(s.captain() == -1, "the host names nobody: nobody leads")
+	tap(s, cell_of(0, C.Dir.LEFT))
+	t.check(s.captain() == 0, "then the first to step does")
+	s.set_captain(1)
+	t.check(s.captain() == 1, "and a tap on a badge changes it")
+	# When the captain stands still the bar says where they are changed.
+	var words: Dictionary = MatMenu.WORDS[LavaText.lang]
+	var quiet := LavaSession.new(2, 20261210, true)
+	quiet.host_captain(0)
+	to_select(quiet)
+	quiet.menu.tick(21000.0)
+	tap(quiet, cell_of(1, C.Dir.LEFT))
+	t.check(quiet.menu.idle_hint() and quiet.menu.idle_text() == words["idle_host"], "a captain the host named: the bar says to change them in the app")
+	quiet.menu.set_page(["a", "b"])
+	t.check(not quiet.menu.idle_hint(), "it goes with its page")
+	quiet.host_captain(-1)
+	t.check(quiet.menu.idle_text() == words["idle"], "nobody named: by hand")
+	# A host that names nobody, or a runtime without a captain, changes nothing.
+	var plain := LavaSession.new(2, 20261210, true)
+	plain.host_captain(-1)
+	wait(plain, C.TITLE_LOCK_TICKS + 1)
+	tap(plain, cell_of(1, C.Dir.LEFT))
+	t.check(plain.captain() == 1, "no captain from the host: the first to step leads")
+	plain.set_captain(0)
+	t.check(plain.captain() == 0, "no captain from the host: a tap on a badge changes it")
+	var lone := LavaSession.new(1, 20261210, true)
+	lone.host_captain(-1)
+	t.check(lone.captain() == 0, "no captain from the host: a lone player leads from the start")
+	# An index into the players, drawn with the number and shape of their group.
+	var crossed := LavaSession.new(2, 20261210, true, [1, 0] as Array[int])
+	crossed.host_captain(0)
+	var marker := crossed.menu.marker(crossed.captain())
+	t.check(marker["number"] == 2 and marker["shape"] == "square", "player 0 on the second group wears that group's number and shape")
 
 
 ## A host's check-in is final: with a lobby, the seated list is the only authority on who plays.

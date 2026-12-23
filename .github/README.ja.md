@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="media/opening-ja.png">
+<img src="media/opening-ja.gif" alt="MotionPad Studio：アイデアを伝えて、足で遊ぶゲームに。工具の壁に貼った八枚の紙が、レンチの一回しごとにフロアマットへ変わる" width="100%">
+</picture>
+
 <h1>MotionPad Studio</h1>
 
 <p><b>AI エージェントが、足で遊ぶフロアマットのウェブゲームを作り、試遊し、検査して、署名済みのゲームパッケージを渡してくれます。</b></p>
@@ -13,7 +18,7 @@
 
 <p><a href="../README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <b>日本語</b></p>
 
-<img src="media/hero.jpg" alt="六つの画面。サンプルゲームの画面と、スマートフォンでのスキャン用に Studio が開くページ。9 マスのリズムゲーム、ウォータースライダー、横スクロール、跳びマスゲーム、カートレース、そして QR コード" width="100%">
+<img src="media/hero.jpg" alt="五つのサンプルゲーム（ネオングリッド、ウォータースライダー、ランタン・トレイル、ラバ・ホップ、ペダル・パルズ）のカバー画像と、スマートフォンでのスキャン用に Studio が開く QR コードのページ" width="100%">
 
 </div>
 
@@ -28,7 +33,7 @@ Studio にはアカウントがなく、ツール自体は何も収集せず、�
 **1. インストールしてゲームを作り始める**
 
 ```text
-MotionPad Studio をインストールして、フロアマットのゲームを作り始めてください。
+MotionPad Studio をインストールして、マットで遊ぶゲームを作り始めてください。
 1. Node.js が 24 以上か確認してください。足りなければ更新の方法を教えてください。自分ではインストールしないでください。
 2. 先に私に確認してから、`npm install -g motionpad-studio` を実行してください。失敗したら止まって、どうするか私に聞いてください。代わりにこのフォルダーにインストールしたり、npx に切り替えたりしないでください。
 3. `mpstudio doctor`（Windows では `mpstudio.cmd doctor`）を実行し、このコンピューターに足りないものをわかりやすい言葉で教えてください。
@@ -40,10 +45,16 @@ MotionPad Studio をインストールして、フロアマットのゲームを
 **2. ゲームがすでにあるフォルダーで続ける**（Studio はインストール済み）
 
 ```text
-このフォルダーは MotionPad のフロアマットゲームです。`mpstudio init .` を実行してルールをつなぎ、`mpstudio skill motionpad-game` を読んで続けてください。
+このフォルダーは MotionPad のマットで遊ぶゲームです。`mpstudio init .` を実行してルールをつなぎ、`mpstudio skill motionpad-game` を読んで続けてください。
 ```
 
-**3. 仕上げてスマートフォンで遊ぶ**
+**3. すでにあるゲームを持ち込む**（Studio はインストール済み）
+
+```text
+<フォルダー> に、すでに作った Web ゲームがあります。元のファイルは変えず、コピーの上で作業してください。`mpstudio doctor` を実行し、`mpstudio skill adapt-game` を読んで従ってください。何かを変える前に、足りないものを教えて、どの動作を必ず残すか私に聞いてください。
+```
+
+**4. 仕上げてスマートフォンで遊ぶ**
 
 ```text
 ゲームをチェックし、通らなかった所を直して、署名付きのパッケージを書き出してください。パスフレーズや QR コードなど、私が必要な手順があれば、そのページを開いて何をすればよいか教えてください。終わったら、ファイルの場所と、スマートフォンに入れる方法を教えてください。
@@ -55,7 +66,7 @@ MotionPad Studio をインストールして、フロアマットのゲームを
 |---|---|
 | 「2 人用で、1 人が走って 1 人がジャンプ。three.js で。」 | `mat-game-design` がレイアウトと各プレイヤーの位置名を決め、`webgl-game` が `webgl-3d` テンプレートで作ります。もう一つの道は Godot 4（`godot-game`）です。 |
 | 「プレイヤーがマスをよく踏み外す。」 | `technique-picker` が一覧から許容や判定幅の拡大を提案し、選んだ内容を `DESIGN-CHOICES.md` に記録して、`playtest` をもう一度走らせます。 |
-| 「タイトル画面とレベル選択を足で選べるようにして。」 | 最初に踏んだ人（キャプテン）が操作するメニューで、手でのタッチにも対応します。メニューモジュールはテンプレートに入っています。 |
+| 「タイトル画面とレベル選択を足で選べるようにして。」 | キャプテン（アプリが指定した人、指定がなければ最初に踏んだ人）が操作するメニューで、手でのタッチにも対応します。メニューモジュールはテンプレートに入っています。 |
 | 「音楽を足して。」 | `game-audio` がマットの邪魔にならない音を用意し、`check --session-audio` がゲームの再生するすべての音を測定します。 |
 | 「できた？」 | `check` が静的スキャン、マットのレイアウトごとのヘッドレス試遊、音の測定を行い、エージェントは PASS か、各指摘と対処を引用して報告します。 |
 | 「書き出して。」 | `export` がビルド、検査、署名をして `<id>.mpsg` を作ります。`waiting-for-person` と表示されたら、エージェントがページの求める内容を伝えて待ちます。 |
@@ -100,6 +111,19 @@ codex plugin add motionpad-studio@motionpad-studio
 
 リリースごとに上げる版番号は一つ、`package.json` のもので、プラグインのマニフェストはそれを写します。Claude Code はこの番号が変わったときだけプラグインを更新します。`claude plugin marketplace update motionpad-studio` と `claude plugin update motionpad-studio@motionpad-studio` を実行するか、`/plugin` でこのマーケットプレイスの自動更新をオンにします（既定ではオフ）。Codex では `codex plugin marketplace upgrade motionpad-studio` を実行します。ツールは `npm install -g motionpad-studio@latest` で更新します（リリースのファイルからインストールした場合は、同じ `npm install -g` の行をもう一度実行します）。clone では `git pull` と `npm ci` です。ゲームのプロジェクトは `mpstudio upgrade <dir>` で更新します。まず計画を表示し、`--apply` を付けたときだけ書き込み、あなたが変えたファイルは上書きしません。`mpstudio doctor` はツール、スキル、プロジェクトのどれが遅れているかを示し、[CHANGELOG.md](../CHANGELOG.md) には各版の変更と古いプロジェクトですることがあります。
 
+## Claude または ChatGPT のデスクトップアプリで使う
+
+一度つなげば、アプリの AI が自分でビルド、チェック、プレビュー、エクスポートを行います。ツールはあなたのコンピューターで動き、コマンドの入力は要りません。どちらの方法も Windows と macOS で使えます。すべての手順、削除と更新、そして実際のアプリでどこまで確認できたかは [docs/mcp.md](../docs/mcp.md) にあります。Google Chrome が必要です。
+
+- **Claude**：[motionpad-studio.mcpb](https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.mcpb) をダウンロードしてダブルクリックし、ゲームを置くフォルダーを選びます。Node.js のインストールは不要です（3D のキットだけ必要）。次に Cowork か Code で同じフォルダーを選んでタスクを始めます。普通のチャットでは、すでにあるゲームのビルド、チェック、プレビュー、エクスポートはできますが、ゲームを書くことはできません。接続の確認：**+ > Connectors** に MotionPad Studio が出ます。削除：**Settings > Desktop app > Extensions** の **Uninstall**。更新：ファイルをもう一度ダウンロードし、同じ方法で入れます。
+- **ChatGPT**：Node.js 24 以降を入れ、`npm install -g motionpad-studio` を一度実行します。**Settings > MCP servers > Add server** で **STDIO** を選び、コマンドに `mpstudio-mcp`、引数に `--root` とゲームを置くフォルダーのフルパスを入れ、保存して **Restart** を押します。次にそのフォルダーをプロジェクトとして開きます。接続の確認：`/mcp` と入力すると一覧に出ます。削除：同じページで消します。更新：`npm install -g motionpad-studio@latest`。
+
+それから、こう伝えます：
+
+```text
+MotionPad Studio のツールを使ってください。まずスキル motionpad-game を読み、新しいフォルダーで私と一緒にマットで遊ぶゲームを作ってください：<あなたのアイデア>。ツールはこのコンピューターで動きます。コマンドやスクリプトの実行を私に頼まないでください。
+```
+
 ## 一つのフォルダー、複数のエージェント
 
 複数のエージェント（Claude Code、Codex、または同じエージェントの複数のセッション）が、同じフォルダーでそれぞれゲームを作れます。次のように準備します。
@@ -137,7 +161,7 @@ mpstudio pair my-game/my-game.mpsg     # スマートフォンで読む QR コ�
 
 | 手順 | 動くもの | 得られるもの |
 |---|---|---|
-| アイデア | `mat-game-design`、`technique-picker` | `CONCEPT.md`、`DESIGN-CHOICES.md`、レイアウト |
+| アイデア | `mat-game-design`、`technique-picker` | レイアウトと短い設計メモ：小さなゲームは一つ（`DESIGN-CHOICES.md`）、大きなゲームは二つ（`CONCEPT.md` も） |
 | 試作 | `create`、`build`、`preview` | キーボードで遊べるゲーム |
 | 試遊 | `playtest` | 選んだゲーム状態でのスクリーンショット |
 | 検査 | `check` | 静的スキャン、レイアウトごとのヘッドレス試遊、音の測定 |
@@ -169,14 +193,16 @@ mpstudio pair my-game/my-game.mpsg     # スマートフォンで読む QR コ�
 | `export` · `pair` | 署名済みパッケージ。スマートフォンへ一度だけ提供。人が必要なときはページが開きます。 |
 | `keygen` · `key` | 作者キー。`key backup`、`protect`、`unprotect`、`export`、`import` はターミナルでは直接尋ね、エージェントが実行するとページを開きます。 |
 | `dashboard` · `mcp` | 読み取り専用ページ。stdio の MCP サーバー。 |
+| `init` · `skill` | フォルダーをスキルにつなぐ（`--mcp` で MCP サーバーも）。スキルを表示する。 |
 
 すべてのオプション、終了コード、制限は [docs/commands.md](../docs/commands.md) にあります。
 
 ## AI エージェントと使う
 
-- **スキル**（`skills/`）：エージェントが `mpstudio skill <名前>` で読む平文のファイルで、入口は `motionpad-game` です。設計、各技術スタック、音、試遊と検査、書き出しを扱い、各手順でどのツールを使うかを示します。プラグインの有無にかかわらず使えます。
+- **スキル**（`skills/`）：エージェントが `mpstudio skill <名前>` で読む平文のファイルで、入口は `motionpad-game` です。設計、すでにあるゲームの持ち込み、画面の見た目、各技術スタック、音、試遊と検査、書き出しを扱い、各手順でどのツールを使うかを示します。プラグインの有無にかかわらず使えます。
 - **MCP**（`src/mcp/`）：同じツールを stdio で提供し、`export`、`pair`、`dashboard`、`keygen`、`key_show`、`init`、`skill` を含みます。`mpstudio init --mcp` でゲームのフォルダーに追加できます。人が必要なツールは `waiting-for-person` と答え、あなたが終わったと言ったら、エージェントが `handoff_status` を呼びます。[docs/mcp.md](../docs/mcp.md) を参照してください。
-- **プラグイン**（`plugin/`）：両方をまとめて Claude Code と Codex 向けに提供し、clone から読み込みます。
+- **あなたのコンピューターでコマンドを実行できない AI**（チャット、またはシェルが別の場所にあるデスクトップアプリ）は、あなたのコンピューターで動く MCP サーバーを通して作業できます。[その AI 向けのページ](../skills/motionpad-game/references/no-shell.md)に、Claude デスクトップアプリへの一度だけの接続方法と、サーバーを使えないときにダブルクリックで動く三つのスクリプトがあります。このページを AI に渡してください。
+- **プラグイン**（`plugin/`）：両方をまとめて Claude Code と Codex 向けに提供します。「インストール」にあるそれぞれ 2 行のコマンドで入れるか、clone から読み込みます。
 
 プロジェクトは信頼された入力です。ビルドするとそのスクリプトが実行されます。自分で書いていない、読んでいないプロジェクトにエージェントを向けないでください。
 
@@ -224,4 +250,4 @@ mpstudio pair my-game/my-game.mpsg     # スマートフォンで読む QR コ�
 
 ## ライセンス
 
-MotionPad Studio は Apache License 2.0 のオープンソースで、商用利用できます。フロアマットのセンシングと伝送の技術は含まれず、その技術についての権利も許諾しません。その技術は Genius Holdings Co., Ltd. Taiwan Branch の特許で保護されています。フロアマット、そのファームウェア、MotionPad アプリはそれぞれの規約に従い、リバースエンジニアリングは認められていません。ライセンスは「MotionPad」という名称の使用を許諾しませんが、あなたの作品が MotionPad と互換であると表示することはできます。[LICENSE](../LICENSE)、[NOTICE](../NOTICE)、[THIRD_PARTY.md](../THIRD_PARTY.md) を参照してください。
+MotionPad Studio は Apache License 2.0 のオープンソースで、商用利用できます。マットのセンシングと伝送の技術は含まれず、その技術についての権利も許諾しません。その技術は Genius Holdings Co., Ltd. Taiwan Branch の特許で保護されています。マット、そのファームウェア、MotionPad アプリはそれぞれの規約に従い、リバースエンジニアリングは認められていません。ライセンスは「MotionPad」という名称の使用を許諾しませんが、あなたの作品が MotionPad と互換であると表示することはできます。[LICENSE](../LICENSE)、[NOTICE](../NOTICE)、[THIRD_PARTY.md](../THIRD_PARTY.md) を参照してください。

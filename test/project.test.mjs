@@ -147,6 +147,15 @@ test('the whole-session sound run: a tone in code passes, one above the ceiling 
   assert.deepEqual(without.errors, [], 'the plain check does not run the session measurement')
 })
 
+test('a scripted sound session past 90 s fails the check, though all it kept is within the limit', { skip }, async () => {
+  const dir = await newGame(tone(440))
+  await buildProject(await readProjectConfig(dir))
+  const r = await checkTarget(dir, { sessionAudio: true, sessionShots: [{ cell: 1 }, { wait: 60000 }, { wait: 50000 }] })
+  assert.deepEqual(r.findings.filter(f => f.severity === 'error').map(f => f.code), ['E_SESSION_AUDIO_MEASURE'])
+  assert.match(r.errors[0], /longer than the 90 s that are measured/)
+  assert.ok(r.report.session.length === 1 && r.report.session[0].ok, JSON.stringify(r.report.session))
+})
+
 const DIAG2 = COMPAT_GAME.pad.layouts[1]
 // Steps for diag2 only: two crosses, both turned 45°.
 const DIAG2_SETUP = { version: 1, layouts: { diag2: { steps: [{

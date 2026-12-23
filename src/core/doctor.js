@@ -3,6 +3,8 @@
 // is reported as found by looking at the file (a regular, executable file), and its version is
 // not probed. The author key file is only stat-ed (existence and mode); its content is not read
 // and neither it nor its place is reported. Backup status comes from the public sidecar alone.
+// The settings files in which an agent keeps its MCP servers are read for one question, whether one of
+// them starts Studio's server; nothing else in them is looked at or repeated.
 // Versions are compared locally: the tool's own, the one the skills state, and the one a project's
 // game.json records; nothing asks the network for a newer release.
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
@@ -211,6 +213,55 @@ function checkOnPath(env, cwd) {
     : item('on-path', 'warn', 'mpstudio is not on the PATH, so the short command will not be found', `Install it with \`npm install -g ${NPM_PACKAGE}\`. In a clone of the Studio repository: run \`npm link\` there, or call it as \`node <Studio folder>/src/cli/mpstudio.mjs\`.`)
 }
 
+const MAX_SETTINGS_BYTES = 16 * 1024 * 1024
+// Studio's server as an entry starts it: the mpstudio-mcp command, its file, or `mpstudio mcp`.
+const startsServer = (words) => words.some(w => /(^|[\\/])mpstudio-mcp(\.cmd)?$|[\\/]src[\\/]mcp[\\/]bin\.mjs$/.test(w)) || (words.some(w => /(^|[\\/])mpstudio(\.cmd|\.mjs)?$/.test(w)) && words.includes('mcp'))
+const wordsOf = (entry) => [entry?.command, ...(Array.isArray(entry?.args) ? entry.args : [])].filter(w => typeof w === 'string')
+
+function readSettings(path) {
+  try {
+    const st = statSync(path)
+    return st.isFile() && st.size <= MAX_SETTINGS_BYTES ? readFileSync(path, 'utf8') : ''
+  } catch {
+    return ''
+  }
+}
+
+function jsonConnects(path, folders = []) {
+  let config
+  try { config = JSON.parse(readSettings(path)) } catch { return false }
+  const lists = [config?.mcpServers, ...folders.map(f => config?.projects?.[f]?.mcpServers)]
+  return lists.some(list => list !== null && typeof list === 'object' && Object.values(list).some(entry => startsServer(wordsOf(entry))))
+}
+
+// Enough TOML for this: the quoted words of the lines of every [mcp_servers...] table.
+function tomlConnects(path) {
+  return readSettings(path).split(/^\s*\[/m).filter(t => /^\s*mcp_servers\b/.test(t))
+    .some(t => startsServer(t.split(/\r?\n/).slice(1).filter(l => !/^\s*#/.test(l)).flatMap(l => [...l.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map(m => (m[2] ?? m[1]).replaceAll('\\\\', '\\')))))
+}
+
+function desktopSettings(env) {
+  const folder = process.platform === 'darwin' ? join(homedir(), 'Library', 'Application Support', 'Claude')
+    : process.platform === 'win32' ? join(env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'Claude')
+      : join(env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'Claude')
+  return join(folder, 'claude_desktop_config.json')
+}
+
+function checkMcp(env, folder, connected) {
+  if (connected) return item('mcp-server', 'ok', 'this answer came through Studio\'s MCP server, so an agent is connected to it')
+  // Claude Code writes a project's folder with forward slashes on Windows too.
+  const names = [...new Set([folder, realOr(folder)].flatMap(f => [f, f.replaceAll('\\', '/')]))]
+  const found = [
+    [jsonConnects(join(folder, '.mcp.json')), 'this folder\'s .mcp.json'],
+    [tomlConnects(join(folder, '.codex', 'config.toml')), 'this folder\'s .codex/config.toml'],
+    [jsonConnects(join(env.CLAUDE_CONFIG_DIR ?? homedir(), '.claude.json'), names), 'Claude Code\'s settings'],
+    [tomlConnects(join(env.CODEX_HOME ?? join(homedir(), '.codex'), 'config.toml')), 'Codex\'s settings'],
+    [jsonConnects(desktopSettings(env)), 'the Claude desktop app\'s settings'],
+  ].filter(([yes]) => yes).map(([, where]) => where)
+  if (found.length) return item('mcp-server', 'ok', `an entry that starts Studio's MCP server is in ${found.join(' and ')} (found, not started)`)
+  return item('mcp-server', 'warn', 'nothing doctor can see gives an agent Studio\'s tools (its MCP server): no entry in this folder, nor in this user\'s settings of Claude Code, Codex or the Claude desktop app. A plugin or another app is not visible from here', 'An agent that runs commands on this computer does the same work with the mpstudio commands. One that cannot needs the server: `mpstudio init . --mcp` in the game folder for Claude Code and Codex; for the Claude desktop app see `mpstudio skill motionpad-game no-shell.md`.')
+}
+
 async function checkKey(keyFolder) {
   const dir = keyDir(keyFolder)
   const file = join(dir, KEY_FILE)
@@ -220,7 +271,7 @@ async function checkKey(keyFolder) {
   try {
     st = lstatSync(file)
   } catch {
-    return [item('author-key', 'warn', 'no author key yet', 'Only needed for export: `mpstudio export` creates one without a passphrase, or run `mpstudio keygen`; tell the person to back it up afterwards with `mpstudio key export <file>` in a terminal.'), item('author-key-backup', 'ok', 'no key to back up'), ...tempItem]
+    return [item('author-key', 'warn', 'no author key yet', 'Only needed for export: `mpstudio export` creates one without a passphrase, or run `mpstudio keygen`; tell the person to back it up afterwards: `mpstudio key backup` (or the key_backup tool) opens a page for it.'), item('author-key-backup', 'ok', 'no key to back up'), ...tempItem]
   }
   const mode = !st.isFile()
     ? item('author-key', 'warn', 'something is at the author key place but it is not a regular file', 'Ask the person to look at the key folder; `mpstudio key show` says more.')
@@ -233,7 +284,7 @@ async function checkKey(keyFolder) {
   const b = !rec.fingerprint ? item('author-key-backup', 'ok', 'backup status: unknown (no valid status record next to the key)')
     : rec.backupKnown === false ? item('author-key-backup', 'ok', 'backup status: unknown (the status record was not taken from the key by this version of Studio; it is trusted again after the next export or signing)')
     : rec.backup ? item('author-key-backup', 'ok', 'a backup of this key was written and verified at the time the record says (Studio cannot tell whether that file still exists)')
-      : item('author-key-backup', 'warn', 'the status record shows no backup of this key; a lost key cannot be replaced', 'Ask the person to back up the key with `mpstudio key export <file>` in a terminal.')
+      : item('author-key-backup', 'warn', 'the status record shows no backup of this key; a lost key cannot be replaced', 'Ask the person to back up the key: `mpstudio key backup` (or the key_backup tool) opens a page for it.')
   return [mode, b, ...tempItem]
 }
 
@@ -249,11 +300,11 @@ async function checkWritable(cwd) {
 /**
  * Runs every probe. Options are for tests: env, cwd, keyFolder. skillsVersion (the version the
  * entry skill states) and projectDir add a comparison of the skills and of the project's kit
- * record with this tool's version. Returns
+ * record with this tool's version. overMcp: the server itself asks. Returns
  * { schemaVersion, ok, command, items: [{ id, status: ok|warn|fail, message, next? }], checker }.
  */
-export async function runDoctor({ env = process.env, cwd = process.cwd(), keyFolder, skillsVersion, projectDir } = {}) {
-  const items = [item('studio-version', 'ok', `mpstudio ${VERSION}`), ...checkSkills(skillsVersion), ...checkProject(projectDir), checkNode(), checkBrowser(env), ...checkGodot(env, cwd), checkFfmpeg(env, cwd), checkOnPath(env, cwd), ...(await checkKey(keyFolder)), await checkWritable(cwd)]
+export async function runDoctor({ env = process.env, cwd = process.cwd(), keyFolder, skillsVersion, projectDir, overMcp = false } = {}) {
+  const items = [item('studio-version', 'ok', `mpstudio ${VERSION}`), ...checkSkills(skillsVersion), ...checkProject(projectDir), checkNode(), checkBrowser(env), ...checkGodot(env, cwd), checkFfmpeg(env, cwd), checkOnPath(env, cwd), checkMcp(env, resolve(projectDir ?? cwd), overMcp), ...(await checkKey(keyFolder)), await checkWritable(cwd)]
   return { schemaVersion: SCHEMA_VERSION, ok: !items.some(i => i.status === 'fail'), command: 'doctor', items, checker: checkerInfo() }
 }
 

@@ -2,6 +2,74 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version says what a project made with an earlier version should do. The version is the one in `package.json`; the plugin manifests and the entry skill carry the same number, and `mpstudio doctor` compares them with a project's.
 
+## [0.3.0] - 2026-12-24
+
+### What an older project should do
+
+- **The captain the app names.** `mpstudio upgrade` offers the kits' changed menu files: `src/menu.js`, `src/menu-ui.js` and `src/main.js` in the WebGL kits (and `test/menu.test.mjs` in `webgl-3d`); `menu.gd`, `motionpad.gd`, `board.gd`, their tests and `shell/boot.js` in the Godot kit. If you wrote your own `main.js` or `board.gd` it stays yours as a conflict and the new menu module is still written; then follow `MotionPad.captain` yourself with `followHostCaptain` and `menu.hostCaptain` (Godot: `MP.captain()`, `MP.captain_changed` and `_menu.host_captain()`), a few lines the plan's diff shows. Without them the game works as before: the first player to step leads.
+- **After a page change the kits' menu ignores steps for 1.5 s** (`pageIgnoreMs`; a touch still works). A shots file that steps right after a page change has to wait 1.6 s; `createMenu({ timings: { pageIgnoreMs: 0 } })` gives the old behaviour.
+- A `"minRuntime"` above `1.3` in `game.json` is refused by `check` and `export`: remove it and look for the member instead (`'captain' in MotionPad`).
+- Sound that could not be measured now fails `check --session-audio` and `export` (`E_SESSION_AUDIO_MEASURE`): sound from an iframe, a game that leaves or reloads its page, and a session with sound longer than 90 s.
+- **A game whose sound is louder than a speaker can play is now refused** by `check --session-audio` and `export`, when its audio context runs at 48000. The browser cuts off what goes past full scale (1), and the cut makes high-frequency sound; earlier versions did not look for it. Such a game fails with `E_SESSION_AUDIO` although every sound file passes: turn the whole mix down, with a lower master gain or a compressor before the speaker. The same goes for sound sent through a MediaStream to an `<audio>` or `<video>` element; turn it down before the stream, the element's `volume` comes too late. Known gap: sound from two audio contexts, or from a context and an `<audio>` element, is judged one by one and not as their sum.
+- **Make every audio context with `sampleRate: 48000`**, an `OfflineAudioContext` too. Any other rate is measured the old way, which can refuse clean sound, above all on a busy computer; the message then names the rate. A game that renders sound offline at 48000 and also plays at another rate fails with `E_SESSION_AUDIO_MEASURE`, unless that sound is refused anyway.
+- A shots file with `layout`, `players`, `language` or `screen` at its top level, which 0.2.0 ignored, is refused with `E_SHOTS_FILE`: put them in an `open` step.
+- **For a program that reads the answers of the MCP server** (an AI needs nothing): `create`, `build`, `playtest`, `check`, `export` and `export_many` may answer `state: "working"` with a `run` to call the same tool with again; `playtest` has everything in its text and no `structuredContent` when it carries a picture; the `next` of `export_many` is an object like the one of `export`, not a sentence. `--json` on the command line keeps its fields.
+- `listing.json`: nothing to do. A new draft, with its empty places and `note`, is read by Studio 0.3.0 or newer only.
+- A finished `CONCEPT.md` and `DESIGN-CHOICES.md` stay valid, and the ten questions keep their numbers.
+
+### Added
+
+- **Runtime 1.4.0**: `MotionPad.captain` and `captainchange`, the player the app names as captain. The kits and the four examples for several players follow it from the start and at once when it changes, also while the game is paused and in a round. While the app names one, a tap on a seat badge does not change it. An app that names nobody, or whose runtime is older, leaves the game as it was.
+- `mpstudio preview`: `&captain=<seat number>` in a page address names a captain as an app does; the keys 1 to 8 then change it and 0 names nobody.
+- `playtest` tells what each step did: what was done, what the game's `window.__probe()` returned before and after it, and whether that moved the game on. `--json` carries it as `steps` and `probe`; the values are the game's own, cut to 160 characters a step.
+- `playtest` writes `overview.jpg`, the session's screenshots in one labelled picture, and the MCP tool sends that picture with its answer.
+- A `--shots` file can step on several tiles at once, each for its own time (`cells`), leave feet down across steps (`down`, `up`), name a tile by its player (`{ "player": 0, "key": "left" }`), load the page again keeping its saves (`reload`), and open the game in a language, a screen size and with a number of players (`open`).
+- `check` and `playtest` warn, and never fail, when the game may be impossible to play: `W_HOST_CENTRE_ONLY` (only the centre tile, which has no sensor, takes the game on), `W_PAGE_BLANK` and `W_STEPS_CHANGE_NOTHING`.
+- `check` and `export` advise about the cover: `W_NO_COVER`, `W_COVER_RATIO` (more than 2% of it falls outside 16:9) and `W_COVER_LARGE` (over 300 KB).
+- Two skills: `game-look`, making a game look better without changing how it plays, and `adapt-game`, bringing a finished web or Godot game to the mat.
+- `technique-picker` looks at the whole game before the single step: how it goes (rounds, chapters or no end), why people go on, what the feet do and when they rest, whether players walk apart, and whether a player can fail, with no default answer. A new category, `whole-journey`, has 12 techniques for games that go on past one sitting. `kinds.md` has one line for each of the 27 Genre tags, with what to think through first on a mat.
+- `technique-picker`: three techniques for playing together (`interdependent-work`, `scale-to-players`, `empty-seat-helper`) and one for standing on one foot (`one-foot-safety`).
+- `mat-game-design`: four more ways to play, everyone on the whole mat, one person learning or collecting, no winning or losing, a story or long text. `motionpad-game`: a person with no idea yet is offered three directions that differ, and can skip it.
+- A quiet way to play without jumping or fast stepping, voice-over, following the app's language and where to save, and what the example games taught about drawing in Godot.
+- The export skill and `docs/commands.md` give the command that checks a package against a new creator's limits on MotionPad Plaza. READMEs: a prompt for a person who already has a game.
+- `mpstudio playtest <dir> --play` (MCP: `playtest` with `play: true`) lets simulated players play the built game: one that never steps, one that steps anywhere, one that mashes, and, when `window.__probe()` also reports `next` (the steps that would help now) and `shown` (the steps the screen asks for now), a typical one, a sharp one and one that steps only while the screen asks for it. The answer is a small table and one film strip of the first round under each: the longest time without a new score or state, the states, the game's own numbers, and in a line each what stands in the way of comparing them (another course, another round, a round that did not end in the time given, a picture that was never drawn). It is optional, it judges nothing, `check` and `export` have no part in it, and it says every time that these are not people. `--who`, `--layout`, `--players`, `--seconds` and `--seed` choose who plays, where, how long and with which choices. The label of a picture and the lines about it say only what the game reported at every reading from before the picture until after it; what is still not certain is left out and marked `(unsure)`.
+- A page Studio opens (done page, key pages, scan pages, dashboard) says in plain words what to do when its script does not start in that browser, in English and Traditional Chinese (the dashboard in English). The terminal says it too, and `export --json` and MCP have it as `pageState`; `preview` says when the game's page did not load the runtime or did not call `MotionPad.ready()`.
+- An export ends with what is left to do, in the terminal, in `--json`, over MCP and on the done page: back up the author key (until a backup is recorded), try the file on a phone, publish it (MotionPad Plaza is named, with its address). `next.backup` and `next.backupCommand` are new; the `next` of `export_many` is now an object like the one of `export`, not a sentence.
+- New page for an AI that cannot run commands on the person's computer: `mpstudio skill motionpad-game no-shell.md`. It says how to connect Studio's MCP server to the Claude desktop app by hand, and has three tested scripts for Windows for when no server is possible. `docs/mcp.md` has the entries for Windows and macOS.
+- `doctor` says whether it sees an entry that starts Studio's MCP server (`mcp-server`).
+- **The Claude desktop app installs Studio with a double click** (`motionpad-studio.mcpb` on the release page, Windows and macOS): choose the folder for your games, and Claude builds, checks, previews and exports by itself. Nothing else to install but Google Chrome. `docs/mcp.md` also has the entry for the ChatGPT desktop app. Neither has been confirmed in the real app yet; the page says so until it has.
+- Over MCP, `projectDir` may be the bare name of a game in the folder the server was started for.
+- Over MCP, `create` with the 3D kit says so before it makes anything when there is no npm.
+- When the sound session heard nothing although the game can play sound, `check --session-audio` still passes and says so: `NOTHING WAS HEARD`, with a file of steps that plays to a moment with sound. `--json` and MCP have it as `sessionSound`, `export` as a notice.
+
+### Changed
+
+- The MCP answer of `playtest` has no `structuredContent` when it carries a picture (some hosts give their model only that, without the picture and the text); everything is in its text, and `playtest --json` has the data.
+- The sound of an audio context at 48000 is recorded on the browser's audio thread. A busy computer no longer makes a clean game fail, and on Windows a game with sound, such as one made from the 3D kit, passes. The check now also hears sound sent to a MediaStream, sound that plays while the page stalls (up to 8 s; after a longer stall it fails with `E_SESSION_AUDIO_MEASURE`), sound right before a context closes, and short sounds rendered offline. Samples that are not numbers (NaN or Infinity) fail it.
+- Kits: the menu speaks only a language `game.json` declares, and the Japanese word for the captain is キャプテン.
+- `create` prints its next steps one command to a line and in the order that ends in a first `check` that passes.
+- The draft `mpstudio listing` makes has a place for Traditional Chinese, Simplified Chinese, English and Japanese, whatever languages the game is in. A language with no text is left out of the package (`W_LISTING_NOT_WRITTEN`), the title is no longer copied into every language, and texts in those four never give `W_LISTING_LANG_NOT_DECLARED`.
+- `upgrade` holds the kit's `main.js` while the project's `menu.js` is the author's older one, and `board.gd` while `menu.gd` or `motionpad.gd` is, because they now call what those files gained. Your own `main.js` or `board.gd` holds nothing.
+- Skills: techniques every game gets went from seven to three (`instant-feedback`, `event-ordering`, `real-playtest`); a small game has one design note of at most ten lines. "Do not add" became "usually harmful", with the reason and how to do it well when it is the point of the game. The skills no longer say how long a round or a game should be: what they limit is stepping without a break. Menus and the captain are defaults for a game with menus and several players.
+- A file the game asks for and does not have is named, with where to put it; a game with no way to play sound gets one note; a wrong shots file gets `E_SHOTS_FILE` and a correct file to copy.
+- The examples: `lantern-trail` comes back when a phone took its picture away, draws each frame once, and brings a hero who falls into a gap back clear of its edge; `water-slide` keeps its tips off the countdown; `pedal-pals` sends the page far fewer sound messages; `lava-hop` loads a little less.
+
+### Fixed
+
+- `check` without `--session-audio` no longer says that it listened to the whole session: it did not.
+- The kits' menu stopped with an error when the captain was cleared within a moment of a change.
+- `check` and `export` refuse a title or a listing text with half a character in it (an unpaired surrogate, `E_TITLE_TEXT`, `E_LISTING_TEXT`).
+- `plugin/README.md`: the install and update lines were run in Claude Code and Codex, and what was wrong is corrected.
+- The skills said that `MotionPad.language` was not in the runtime yet, and that shared centre cells are in everyone's reach: the centre has no sensor.
+- The kits' and examples' `motionpad.gd` called `MotionPad.language` proposed.
+- When a message from the headless browser arrives broken, `check`, `playtest`, `export` and the MCP server no longer end with a `SyntaxError`: that one session is reported as `E_PLAYTEST_STOPPED` with what to do, and everything else goes on.
+- The kits' hint that the captain is idle goes with its page, and when the app takes its captain back.
+- `lantern-trail`: the picture comes back however often a phone takes it away, and no lines show between the pieces of the ground.
+- The done page of an export no longer closes after 10 seconds when it never started: its address works for 2 minutes after each time it is opened, and the command ends with the commands that do the same without the page.
+- **Long steps over MCP no longer run into a host's time limit.** `create`, `build`, `playtest`, `check`, `export` and `export_many` answer within about 45 seconds; when the work is not done they answer `state: "working"` with a `run` id and what they are doing, and the same tool called with that `run` waits for the end. Asking for the same thing twice does not start it twice.
+- The MCP server needs no `node` command on the PATH and finds npm and Godot in their usual places on macOS when the app was opened from the Dock. When a host closes it, the npm, Godot and Chrome it had started end with it (a host that kills it outright leaves npm or Godot to finish the one thing they were doing, and on Windows two idle helper processes of Chrome can stay).
+- `mpstudio preview --stop` no longer ends in a crash on Windows when the project folder has a name in Chinese or other letters than ASCII.
+
 ## [0.2.0] - 2026-12-20
 
 ### What an older project should do

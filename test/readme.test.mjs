@@ -17,7 +17,7 @@ function sections(file) {
 function targets(file) {
   const text = read(file)
   const found = [...text.matchAll(/\]\(([^)\s]+)[^)]*\)/g)].map((m) => m[1])
-  found.push(...[...text.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]))
+  found.push(...[...text.matchAll(/(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1]))
   return [...new Set(found
     .filter((t) => !/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(t))
     .map((t) => t.split('#')[0])
@@ -31,11 +31,29 @@ test('the four READMEs have the same number of sections', () => {
   assert.deepEqual(counts, counts.map(() => counts[0]), FILES.map((f, i) => `${f}: ${counts[i]}`).join(', '))
 })
 
+test('the command table names the same commands in the four READMEs', () => {
+  const commands = (file) => [...read(file).matchAll(/^\| (`\w+`(?: · `\w+`)*) \|/gm)].map((m) => m[1])
+  const [english, ...others] = FILES.map(commands)
+  assert.ok(english.length > 5, `${english.length} rows`)
+  for (const [i, list] of others.entries()) assert.deepEqual(list, english, FILES[i + 1])
+})
+
 // The current language is bold in the switcher and not a link, so the README files themselves are left out here and checked below.
 const withoutSwitcher = (list) => list.filter((t) => !FILES.includes(t))
 
+// The opening animation carries words, so each README shows the one in its own language.
+const LANG = { 'README.md': 'en', '.github/README.zh-Hant.md': 'zh-Hant', '.github/README.zh-Hans.md': 'zh-Hans', '.github/README.ja.md': 'ja' }
+const sameOpening = (t) => t.replace(/opening-(en|zh-Hant|zh-Hans|ja)\./, 'opening-*.')
+
+test('each README opens with the animation in its own language, and a still for people who turned motion off', () => {
+  for (const file of FILES) {
+    const opening = targets(file).filter((t) => t.includes('/opening-'))
+    assert.deepEqual(opening, ['gif', 'png'].map((ext) => `.github/media/opening-${LANG[file]}.${ext}`), file)
+  }
+})
+
 test('the four READMEs link to the same files', () => {
-  const [english, ...others] = FILES.map((f) => withoutSwitcher(targets(f)))
+  const [english, ...others] = FILES.map((f) => withoutSwitcher(targets(f)).map(sameOpening))
   for (const [i, list] of others.entries()) assert.deepEqual(list, english, FILES[i + 1])
 })
 

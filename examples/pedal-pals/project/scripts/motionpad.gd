@@ -11,6 +11,8 @@ signal host_paused
 signal host_resumed
 ## The host's display language changed (MotionPad's languagechange); tag is BCP 47.
 signal language_changed(tag: String)
+## The host named another captain (MotionPad's captainchange): a player index, or -1 for nobody.
+signal captain_changed(player: int)
 
 const KEYS: Array[Key] = [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C]
 
@@ -56,12 +58,21 @@ func _ready() -> void:
 	_listen("pause", _on_pause)
 	_listen("resume", _on_resume)
 	_listen("languagechange", _on_languagechange)
+	if _has_captain():
+		_listen("captainchange", _on_captainchange)
 
 
 func _listen(type: String, method: Callable) -> void:
 	var callback := JavaScriptBridge.create_callback(method)
 	_callbacks.append(callback)
 	_mp.on(type, callback)
+
+
+## True when the runtime has MotionPad.captain. An older one throws for its event's name, and in
+## GDScript a member it lacks reads as null, the same as a captain nobody named, so the page's own
+## Reflect.has is asked.
+func _has_captain() -> bool:
+	return bool(JavaScriptBridge.get_interface("Reflect").has(_mp, "captain"))
 
 
 # JavaScript calls arrive with one Array holding the event object.
@@ -85,6 +96,10 @@ func _on_resume(_args: Array) -> void:
 # read MotionPad.language; the runtime then fires this event with that first value too.
 func _on_languagechange(args: Array) -> void:
 	_queue.append({ "type": "language", "tag": str(args[0].language) })
+
+
+func _on_captainchange(args: Array) -> void:
+	_queue.append({ "type": "captain", "player": -1 if args[0].player == null else int(args[0].player) })
 
 
 # player is -1 for a cell nobody owns; int(null) is an error, so test for null first.
@@ -118,6 +133,8 @@ func _process(_delta: float) -> void:
 				host_resumed.emit()
 			"language":
 				language_changed.emit(e["tag"])
+			"captain":
+				captain_changed.emit(e["player"])
 
 
 func _poll_keyboard() -> void:
@@ -150,8 +167,8 @@ func player_count() -> int:
 	return 1
 
 
-## The host's display language as a BCP 47 tag (MotionPad.language, proposed and not yet sent by
-## every host), else the browser's or system's locale (OS.get_locale(), for example "zh_TW").
+## The host's display language as a BCP 47 tag (MotionPad.language; null from a host that sends
+## none), else the browser's or system's locale (OS.get_locale(), for example "zh_TW").
 ## Off the web `-- --lang=<tag>` stands in for the host.
 func language() -> String:
 	if _mp != null:
@@ -204,6 +221,16 @@ func groups_by_player() -> Array[int]:
 	for p in player_count():
 		out.append(p)
 	return out
+
+
+## The captain the host names, as a player index, or -1: it names nobody, or its runtime is older than
+## the captain. The first player to step leads then. captain_changed says when it changes.
+func captain() -> int:
+	if _mp != null:
+		var player: Variant = _mp.captain
+		if player != null:
+			return int(player)
+	return -1
 
 
 ## Tell the player app whether the game is in a menu ("menu") or in play ("game"): in a menu it

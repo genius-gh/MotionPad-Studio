@@ -37,7 +37,9 @@ The package has a hard rule about sound, and `check` enforces it.
 
 - No sound-only information: every cue also has a visual.
 - Keep volume moderate. Loud effects on a TV plus eight players is a wall of sound. Cap simultaneous sounds (`mpstudio skill technique-picker techniques/voice-limit.md`).
+- Sounds that play at once must stay under full scale (1) together. A speaker cannot play more: the browser cuts the rest off, the cut makes high-frequency sound, and `check --session-audio` refuses the game although every file passes. Send all sound through one master gain and turn that down, or put a compressor after it.
 - Small pitch variation only (`sound-variation`): raising pitch moves content upward.
+- Voices: format, loading and lowering the music under them are in `references/processing.md`, "Voice-over".
 - Music is one file per scene, loaded before it starts. Start audio after the first screen is shown.
 - Respect `pause`: stop or duck music on pause, resume on resume.
 
@@ -53,7 +55,7 @@ The package has a hard rule about sound, and `check` enforces it.
 | high-frequency content N dB vs baseline | lower the low-pass cutoff or pick a duller sound; repeat until `check` passes |
 | high-frequency content over the absolute threshold | the file is nearly silent in the main body; normalise it, or trim it |
 | cannot decode | wrong container or codec; convert to `.m4a` (AAC) or `.wav` (PCM) |
-| session sound N | a sound made at run time; replace it with a file, or filter it |
+| session sound N | a sound made at run time: replace it with a file, or filter it. If every sound passes by itself, the mix is too loud: turn the master gain down |
 | `.wav` larger than a few hundred kilobytes (warning) | convert that file to `.m4a` |
 
 ## What not to do
@@ -61,8 +63,6 @@ The package has a hard rule about sound, and `check` enforces it.
 - Do not edit `check` thresholds or skip the measurement.
 - Do not hide a failing file by renaming it or moving it outside the package; the file is still part of the game.
 - Do not add sound for the purpose of "testing the mat".
-
-Related: `playtest-and-check`, `export-game`.
 
 ## Not in this skill
 

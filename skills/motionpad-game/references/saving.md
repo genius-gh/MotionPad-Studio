@@ -1,10 +1,10 @@
 # Saving progress
 
-A game may keep a little between runs: it makes the second visit better and costs the player nothing. There is no cloud save. A save lives on one device only, and the host may clear it (the player can, and so can the app). Treat it as a nicety, never as something the game needs to work.
+A game may keep a little between runs: it makes the second visit better and costs the player nothing. There is no cloud save. A save lives on one device only, and the host may clear it (the player can, and so can the app). Treat it as a nicety, never as something the game needs to work: a long game keeps the player's place, and still lets them in by its chapter list when the save is gone (`mpstudio skill technique-picker techniques/welcome-back.md`).
 
 ## What to keep
 
-- Keep: the best score, settings (sound on or off, chosen difficulty), unlocked levels, the last name or colour a player picked. Small, plain data: a few hundred bytes is typical.
+- Keep: the best score, settings (sound on or off, chosen difficulty), unlocked levels, the place in a story (chapter, part, items, choices), the last name or colour a player picked. Small, plain data: a few hundred bytes is typical.
 - Do not keep: anything the game cannot start without, large data (replays, screenshots, whole level maps), anything about the player beyond what the game shows, and anything to be sent somewhere (a game has no network).
 
 ## Where to keep it
@@ -23,7 +23,7 @@ A game may keep a little between runs: it makes the second visit better and cost
 | `keys()` | an array of the keys |
 | `clear()` | resolves; removes every key of this game |
 
-Values are anything `JSON.stringify` can write. Keys match `^[A-Za-z0-9_.-]{1,64}$`. Limits: 64 KiB per value, 1 MiB and 256 keys per game. A rejection is an `Error` whose `name` says why: `Unavailable` (no host storage, use the fallback), `InvalidKey`, `InvalidValue`, `QuotaExceeded`, `Failed`. Keep one key per game ("progress") holding one small record, rather than many keys.
+Values are anything `JSON.stringify` can write. Keys match `^[A-Za-z0-9_.-]{1,64}$`. Limits: 64 KiB per value, 1 MiB and 256 keys per game. A rejection is an `Error` whose `name` says why: `Unavailable` (no host storage, use the fallback), `InvalidKey`, `InvalidValue`, `QuotaExceeded`, `Failed`. Keep all progress in one small record under one key ("progress"), so a save is the old one or the new one and never half of each. Settings may have a key of their own, so that starting over does not reset them.
 
 ## In the preview
 
@@ -37,7 +37,7 @@ Values are anything `JSON.stringify` can write. Keys match `^[A-Za-z0-9_.-]{1,64
 
 - Put a `version` number in the saved record. Reading is defensive: a missing record, text that does not parse, a field of the wrong type, an older version, all give the defaults (or a migration of the old fields). A newer version keeps what this version understands. Clamp numbers to a sensible range.
 - Never block the game on a save. Start with the defaults, load in the background, and update the menu when the record arrives. Do not wait for a write to finish before the next screen. A failed save is not an error for the player: use the fallback or drop it quietly.
-- Save at natural moments, such as the end of a round or when a setting changes, and only when something changed. Not every frame, not on every step.
+- Save at natural moments, such as the end of a round or a part of the story, or when a setting changes, and only when something changed. Not every frame, not on every step.
 - Test the reading code with damaged input (rule tests, `mpstudio skill technique-picker scripted-events.md`).
 - Do not put personal data in a save. Names and anything like them do not belong there.
 

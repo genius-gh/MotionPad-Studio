@@ -74,6 +74,32 @@ async function* walk(url, sub = '') {
   }
 }
 
+const plainWord = /^[\w@%+=:,./\\-]+$/
+
+/** A folder as one word of the shell the person types it into: sh, or PowerShell on Windows. */
+function shellWord(path, platform) {
+  if (plainWord.test(path) && (platform === 'win32' || !path.includes('\\'))) return path
+  return platform === 'win32' ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`
+}
+
+/**
+ * What to do after `create`, one command to a step (Windows PowerShell 5.1 refuses `&&`), in the
+ * order that ends in a first check that passes. `installed` false: the kit's libraries are not in
+ * node_modules yet. On Windows the names end in .cmd: PowerShell picks the .ps1 shims first, and
+ * Windows' default script policy refuses to run them.
+ */
+export function nextSteps({ dir, kit, installed = true, platform = process.platform }) {
+  const name = (tool) => (platform === 'win32' ? `${tool}.cmd` : tool)
+  const cmd = name('mpstudio')
+  return [
+    `cd ${shellWord(dir, platform)}`,
+    ...(installed ? [] : [`${name('npm')} install   (the kit's libraries; the build needs them)`]),
+    `choose a Genre: \`${cmd} tags --group kind\` lists the ids; put one or two in "tags" in game.json, for example "tags": ["arcade"] (check and export refuse a game without one)`,
+    `${cmd} check .   (builds the game first; it ends with PASS${kit === 'godot' ? `; needs Godot, and \`${cmd} doctor\` says what is missing` : ''})`,
+    `${cmd} preview .   (play it with the keyboard; Ctrl+C stops it)`,
+  ]
+}
+
 /**
  * Returns { dir, id, files, init }. Refuses a folder that already has anything in it. game.json gets a
  * `studio` record: the Studio version, the kit, and for every other kit file the fingerprints of

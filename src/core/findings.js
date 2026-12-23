@@ -7,6 +7,12 @@ import { safeLine } from './terminal.js'
 // code and one sentence telling an agent what to do. The text a person reads is built from these
 // objects. skills/playtest-and-check/references/finding-codes.md lists every code.
 
+const SHOTS_STEPS = '{ "steps": [ { "open": { "language": "en", "screen": "1024x768" } }, { "shot": "title" }, { "cell": 2, "holdMs": 120 }, { "waitFor": { "state": "play" }, "timeoutMs": 8000 }, { "cells": [4, { "cell": 6, "holdMs": 600 }] }, { "down": [1, 3] }, { "wait": 500 }, { "shot": "both-feet" }, { "up": [1, 3] }'
+// Every kind of step, in a file the shots reader accepts and any layout can play.
+export const SHOTS_EXAMPLE = `${SHOTS_STEPS}, { "reload": true }, { "shot": "again" } ] }`
+/** The same for a sound session, which listens to one page. */
+export const SOUND_SHOTS_EXAMPLE = `${SHOTS_STEPS} ] }`
+
 // [code, category, summary, next]. The severity is the letter before the underscore: E or W.
 const CATALOGUE = [
   // files
@@ -52,14 +58,18 @@ const CATALOGUE = [
   ['E_READY_TIMEOUT', 'runtime', 'MotionPad.ready() was not called within 10 s of load', 'Call MotionPad.ready() once the first screen can be shown, and look for an earlier error in this list.'],
   ['E_PROBE_THREW', 'runtime', 'window.__probe() threw', 'Make __probe return a plain object such as { state, score } without touching undefined values.'],
   ['E_SHOTS_STEP', 'runtime', 'A shots step waited for a state the game never reached', 'Compare the step with what window.__probe() returns in a playtest, and fix the step or the game state it waits for.'],
+  ['E_SHOTS_FILE', 'runtime', 'The shots file is not one Studio reads (the message names the step)', `Write it like this one, which is correct: ${SHOTS_EXAMPLE} Each step is one of those kinds; a tile is a cell or { "player": 0, "key": "left" }, and the names and values in waitFor are the ones the game's own window.__probe() returns.`],
   ['E_PLAYTEST_TIMEOUT', 'runtime', 'The session took longer than its time limit', 'Look for an endless loop, a huge load or a stuck loading screen; run `playtest` again alone.'],
   ['E_PLAYTEST_STOPPED', 'runtime', 'The browser session stopped early', 'Run `playtest` again alone; if it repeats, look for a crash in the game start-up.'],
   ['E_BROWSER_MISSING', 'runtime', 'No browser could be started', 'Install Google Chrome, or set MPSTUDIO_BROWSER to the path of a Chrome or Chromium executable; `mpstudio doctor` shows what was found. If the message names EPERM or EACCES, the environment (often an agent sandbox) does not allow starting programs.'],
+  ['W_PAGE_BLANK', 'runtime', 'Every picture taken while the game ran is one flat colour: the game started and drew nothing', 'Look at the screenshots, then at the code that draws the first screen (a canvas of no size, a scene never rendered, text in the background\'s colour). If a screen of one colour is the design, ignore this.'],
+  ['W_STEPS_CHANGE_NOTHING', 'runtime', 'No step on any tile changed what the game reports, with the keyboard or in host mode: it may not react to steps, or never leave its first screen', 'Play it with `mpstudio preview` and make sure steps from MotionPad.on(\'down\') reach the game and take it out of its first screen, and that __probe reports what they change, such as { state, score }. If a game that does not answer steps is the design, or it starts only after a long intro or by standing on tiles longer than the two seconds tried here, ignore this.'],
   ['W_UNPARSEABLE_SOURCE', 'runtime', 'A source file the scanner could not parse', 'Check the file for syntax errors; every URL in it is listed unfiltered.'],
   // host mode and screen sizes
   ['E_HOST_READY_TIMEOUT', 'host', 'In host mode (the way a compatible app runs the game) MotionPad.ready() was not called within 10 s of load', 'Call MotionPad.ready() whatever the device: do not wait for a tap, a key or a desktop-only API, and look for a host-mode error in this list.'],
   ['W_HOST_WAITS_FOR_TAP', 'host', 'In host mode the steps did not advance the game, and it listens for pointer, touch or click input', 'A compatible app passes no touches to the game: start and advance every screen with MotionPad steps, and keep any tap handling optional.'],
   ['W_HOST_NO_PROGRESS', 'host', 'In host mode the steps did not advance the game, though they did with the keyboard', 'Read steps only through MotionPad.on(\'down\') and MotionPad.isHeld, never through keyboard events, and do not need cell 5 (it has no sensor).'],
+  ['W_HOST_CENTRE_ONLY', 'host', 'In host mode steps on the eight outer tiles left the game in its first state, and a step on the centre tile (cell 5) took it on', 'The real mat has no sensor in the centre, so nobody could get past this screen: let any of the cells 1 to 4 and 6 to 9 do what cell 5 does. If the game is meant to stay on its first screen this long and cell 5 is only a shortcut for testing, ignore this.'],
   ['W_HOST_PAUSE_IGNORED', 'host', 'The picture kept changing after the host sent "pause"', 'On MotionPad.on(\'pause\') stop the game clock, the world and the music until \'resume\'; a small blinking label is fine.'],
   ['W_VIEWPORT_FIT', 'host', 'At a phone or tablet screen size the canvas does not fill the screen, or the page scrolls', 'Size the canvas to the window (100vw x 100vh, resized on the resize event), keep the layout inside it at 20:9 and 4:3, and hide overflow.'],
   ['W_VIEWPORT_ERROR', 'host', 'An error or a missing ready() seen only at a phone or tablet screen size', 'Read the message and fix the cause; make the layout code handle narrow (4:3) and wide (20:9) screens.'],
@@ -69,8 +79,8 @@ const CATALOGUE = [
   // sound
   ['E_AUDIO_RULE', 'sound', 'A sound file over the high-frequency limit', 'Process the file as the game-audio skill describes, then check again.'],
   ['E_AUDIO_DECODE', 'sound', 'A sound file the browser cannot decode', 'Convert it to m4a or wav.'],
-  ['E_SESSION_AUDIO', 'sound', 'Sound played during the live session is over the limit', 'Find which sound the game plays at that moment (see the game-audio skill) and process or lower it.'],
-  ['E_SESSION_AUDIO_MEASURE', 'sound', 'The live session sound could not be measured', 'Run the check again; if it repeats, play the sound through plain Web Audio nodes.'],
+  ['E_SESSION_AUDIO', 'sound', 'Sound played during the live session is over the limit', 'Find which sound the game plays at that moment (see the game-audio skill) and process or lower it. If each sound passes by itself, they are louder together than a speaker can play: turn the whole mix down, with a lower master gain or a compressor.'],
+  ['E_SESSION_AUDIO_MEASURE', 'sound', 'The live session sound could not be measured, or not all of it: sound from an iframe, a page that loaded again or went to another page, more than 90 s of sound, a page that stalled while its sound went on, for longer than the 8 s that can be made up for, sound rendered offline at 48000 beside a context at another sampleRate, or samples that are not numbers (the message says which)', 'Change what the message names. For a page that stalled: load in smaller steps, or start the sound when loading is done. For samples that are not numbers: look for a division by 0 or a filter that runs away in the code that makes the sound. For anything else run the check again.'],
   // game.json
   ['E_PAD', 'pad', 'The "pad" field in game.json is not valid', 'Fix "pad" as skills/mat-game-design/references/layouts.md describes.'],
   ['E_PLAYERS_LIST', 'pad', 'The top-level "players" list in game.json is not valid', 'Keep "players" to [1], [2] or [1, 2] and declare the real range in "pad.players".'],
@@ -80,8 +90,12 @@ const CATALOGUE = [
   ['W_PAD_SETUP_MISSING', 'pad', 'A custom mat layout that pad-setup.json gives no steps for, so a compatible app lays the mats out for it on its own', 'Add the layout to pad-setup.json next to game.json (one to three steps that show how to put its pieces together) and name the file in game.json with "padSetup": "pad-setup.json", as skills/mat-game-design/references/layouts.md describes. Without it the game still exports and plays, and any version of the app shows it.'],
   ['E_COVER_MISSING', 'metadata', 'The declared cover is not in the output folder', 'Put the cover image in the output folder (for a build, in the static folder) or remove "cover" from game.json.'],
   ['E_COVER_TYPE', 'metadata', 'The cover is not a png, jpg or webp image', 'Convert the cover to webp or png.'],
+  ['W_NO_COVER', 'metadata', 'The game names no cover, so a catalogue has no picture for it', 'Make a 16:9 picture (1920x1080 WebP suggested, under 300 KB), put it in the output folder (for a build, in the static folder) and name it in "cover" in game.json; `mpstudio skill export-game cover.md` has directions to offer the person. The game exports without one.'],
+  ['W_COVER_RATIO', 'metadata', 'The cover is not close to 16:9, the shape every cover is cut to, or its size cannot be read', 'Make the cover 16:9 (1920x1080 suggested) with nothing important at the edges; the message says how much of the picture is cut off now. The game exports as it is.'],
+  ['W_COVER_LARGE', 'metadata', 'The cover is larger than 300 KB', 'Save it as WebP at 1920x1080 with a lower quality until it is under 300 KB (about 150 KB is usual) and look at it again. The game exports as it is.'],
   ['E_VERSION_FORMAT', 'metadata', 'The version does not look like 1.2.3 or 1.2.3-beta.1', 'Set "version" in game.json to dotted numbers, optionally followed by - and a pre-release tag.'],
   ['E_TITLE_LENGTH', 'metadata', 'The title is empty or too long', 'Give the game a title of 1 to 200 characters.'],
+  ['E_TITLE_TEXT', 'metadata', 'The title has half a character in it (an unpaired surrogate, which only a \\u escape can write)', 'Write the character itself in game.json, in UTF-8; written as escapes, an emoji needs both halves, for example "\\ud83d\\ude00".'],
   ['E_TAGS_FORMAT', 'metadata', 'The "tags" field in game.json is not a list', 'Write "tags" as a list of up to 8 ids from `mpstudio tags`, with at least one from "Genre", for example ["arcade", "coop", "jump"].'],
   ['E_TAG_UNKNOWN', 'metadata', 'A tag that is not in the fixed tag list', 'Pick ids from `mpstudio tags`; tags cannot be invented.'],
   ['E_TAG_RETIRED', 'metadata', 'A tag from tag list version 2 that version 3 no longer has', 'Run `mpstudio upgrade .` in the project folder to see the plan (the tags it rewrites by the version 2 to 3 table, and any kit files), then `mpstudio upgrade --apply .`, which prints what it replaced and dropped. Check that the result still describes the game.'],
@@ -97,15 +111,16 @@ const CATALOGUE = [
   ['E_LISTING_JSON', 'metadata', 'listing.json is not strict JSON in UTF-8', 'Write listing.json as plain JSON in UTF-8 without a BOM, with no repeated key; `mpstudio listing` makes a valid one when there is none.'],
   ['E_LISTING_FORMAT', 'metadata', 'listing.json does not have the listing shape', 'Start it with "format": "motionpad-listing" and "formatVersion": 1, and put the texts in "texts": { "<language tag>": { "title": "...", "summary": "...", "description": "...", "updateNotes": "..." } } (docs/tags-and-listing.md).'],
   ['E_LISTING_VERSION', 'metadata', 'listing.json has a formatVersion this Studio does not read', 'Use "formatVersion": 1, or update Studio.'],
-  ['E_LISTING_UNKNOWN_KEY', 'metadata', 'A field listing.json does not have', 'Remove it. Only format, formatVersion, texts and rating are read, and in each language title, summary, description and updateNotes; tags, languages and players stay in game.json.'],
+  ['E_LISTING_UNKNOWN_KEY', 'metadata', 'A field listing.json does not have', 'Remove it. Only format, formatVersion, texts, rating and "note" (a reminder for the writer, not packed) are read, and in each language title, summary, description and updateNotes; tags, languages and players stay in game.json.'],
   ['E_LISTING_LANGUAGE', 'metadata', 'A key of "texts" in listing.json is not a language tag, or a language is there twice', 'Use BCP 47 tags as in "languages", for example "zh-Hant" or "en", each once.'],
-  ['E_LISTING_TEXT', 'metadata', 'A listing text is missing, empty or not text (every language needs a title)', 'Give each language a "title", and remove a field rather than leaving it empty.'],
+  ['E_LISTING_TEXT', 'metadata', 'A listing text is missing or not text, or empty in a package (every language with a text needs a title)', 'Give every language that has a text a "title". In the project\'s listing.json a text still to be written stays "" and is not packed; in a package it must not be there.'],
   ['E_LISTING_TEXT_LENGTH', 'metadata', 'A listing text is too long (title 40 and summary 80 columns, Chinese, Japanese and Korean characters counting 2; description 2000 and updateNotes 500 characters)', 'Shorten it; the limits are the ones a publishing service applies to the same fields.'],
   ['E_LISTING_RATING', 'metadata', 'The "rating" in listing.json is not "all", "7+" or "12+"', 'Set "rating" to the youngest age the game suits ("all", "7+" or "12+"), or remove it and choose on the publishing form; the tool does not decide it.'],
-  ['W_LISTING_MISSING', 'metadata', 'The project has no listing.json, so the package carries no listing texts', 'Run `mpstudio listing` to make listing.json, then write the title, summary and description in each language the game declares.'],
+  ['W_LISTING_MISSING', 'metadata', 'The project has no listing.json, so the package carries no listing texts', 'Run `mpstudio listing` to make listing.json, then write the title, summary and description in the four languages of the catalogue, each for the people who read it.'],
   ['W_LISTING_NO_ZH_HANT', 'metadata', 'listing.json has no Traditional Chinese ("zh-Hant") texts', 'Add "zh-Hant" texts with at least a title: a publishing service may require a Traditional Chinese title.'],
   ['W_LISTING_NO_EN', 'metadata', 'listing.json has no English texts', 'English is recommended, so more players can read the listing: add "en" texts. A listing in one language is still accepted.'],
-  ['W_LISTING_LANG_NOT_DECLARED', 'metadata', 'listing.json has texts in a language the game does not declare in "languages" (zh-Hant and English never count: the listing is asked for them whatever the game\'s languages)', 'Add the language to "languages" in game.json if the game\'s text is in it; otherwise say in the listing which languages the game is in.'],
+  ['W_LISTING_NOT_WRITTEN', 'metadata', 'listing.json has a place for a language with no text in it yet, so the package does not carry that language', 'Write its texts for the people who read that language, or remove its entry from listing.json. Do not copy another language into it: Simplified Chinese (zh-Hans) is not a copy of Traditional Chinese (zh-Hant).'],
+  ['W_LISTING_LANG_NOT_DECLARED', 'metadata', 'listing.json has texts in a language the game does not declare in "languages" (the four of the catalogue, zh-Hant, zh-Hans, English and ja, never count: the listing has a place for them whatever the game\'s languages)', 'Add the language to "languages" in game.json if the game\'s text is in it; otherwise say in the listing which languages the game is in.'],
   ['W_NO_LICENSES', 'metadata', 'Third-party assets or libraries but no licenses/third_party.txt', 'Add licenses/third_party.txt to the static folder listing each font, image, sound and library with its licence.'],
   // packages
   ['E_PACKAGE_REJECTED', 'package', 'A .mpsg file the import rules refuse', 'Export the package again from its project (`mpstudio export`).'],
@@ -373,7 +388,7 @@ const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : undefined)
  * property) never reaches an agent through here.
  */
 export function publicFinding(f, roots) {
-  // The game's own probe values are its text, not the checker's: they stay in the local report.
+  // The game's own probe values are its text, not the checker's: a finding never speaks them.
   const message = f.code === 'E_SHOTS_STEP' ? String(f.message).replace(/ \(last: .*\)$/s, '') : f.code === 'E_PROBE_THREW' ? 'window.__probe() threw' : String(f.message)
   const out = {
     code: capped(f.code, 64, roots),
@@ -405,8 +420,8 @@ function publicData(value, roots, depth = 0) {
 // The data each command may add to its result; anything else a caller passes is dropped.
 const EXTRA_KEYS = Object.freeze({
   build: ['built', 'files', 'fileCount'],
-  playtest: ['shots'],
-  check: ['sizes', 'limits'],
+  playtest: ['steps', 'probe', 'shots', 'overview'],
+  check: ['sizes', 'limits', 'sessionSound'],
   verify: ['package', 'reason'],
   review: ['review'],
   'perf-report': ['perf'],
@@ -421,7 +436,8 @@ export function errorResult(error, { command, roots = [], target } = {}) {
 /**
  * The one result shape of `--json` and of the MCP tools, for success and for failure alike
  * (errorResult is the failure of a thrown error). Nothing in it is an absolute path: files are
- * project-relative, project text is sanitised, and the game's own probe samples are left out.
+ * project-relative and project text is sanitised. The game's own probe values are in no finding or
+ * note; a playtest carries them as `steps` and `probe`, cut short (evidence.js).
  * `extra` adds plain data (counts, sizes) the command wants to carry.
  */
 export function machineResult(command, { findings, checker, projectDir, outDir, notes = [], screenshot, reportFile, extra = {} }) {

@@ -8,6 +8,7 @@ import { link, lstat, open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { authorKeyInfo, keyDir, KEY_FILE, loadAuthorKey, noteAuthorKey } from './authorkey.js'
 import { buildProject } from './build.js'
+import { sessionSound } from './check.js'
 import { buildPackage, collectPackage, PAD_SETUP_NAME, PROJECT_FILE, readProjectConfig } from './package.js'
 import { fingerprint, originKey, rawPublicKey } from './keys.js'
 import { candidateDigest, readHistory, recordExport } from './history.js'
@@ -15,6 +16,7 @@ import { isDefaultKeyFolder } from './key-folder.js'
 import { readCapped } from './confine.js'
 import { withLock } from './lockfile.js'
 import { checkTarget, minPlayFindings } from './project-check.js'
+import { coverAdvice } from './cover.js'
 import { readPackage } from './zip-read.js'
 import { StudioError } from './findings.js'
 import { fingerprintText, plain, wrapped } from './terminal.js'
@@ -196,9 +198,12 @@ export async function prepareExport({ projectDir, keyFolder, stateFolder, out, o
   const digest = candidate ? candidateDigest(candidate.manifest, candidate.data) : null
   await hooks.beforeCheck?.()
   const result = await checkTarget(projectDir, { sessionAudio: true, candidate, config })
-  for (const e of result.errors) log(`error: ${plain(e, 2000)}`)
-  if (result.errors.length) return { ok: false, reason: 'the check failed; nothing was written', errors: result.errors.map(e => plain(e, 2000)) }
+  // Each error as one line with its code and what to do: whoever exports sees no other output of the check.
+  const errors = result.findings.filter(f => f.severity === 'error').map(f => plain(`${f.code}: ${f.message} (next: ${f.next})`, 2000))
+  for (const e of errors) log(`error: ${e}`)
+  if (errors.length) return { ok: false, reason: 'the check failed; nothing was written', errors }
   if (!candidate) throw candidateError
+  if (result.report.sessionHeard === false) notices.push(`warning: ${sessionSound(result.report).say}`)
 
   log('3/5 manifest and zip')
   const unchanged = async () => {
@@ -208,6 +213,7 @@ export async function prepareExport({ projectDir, keyFolder, stateFolder, out, o
   if (!(await unchanged().catch(() => false))) return { ok: false, reason: CHANGED }
   const { manifest, data } = candidate
   for (const f of minPlayFindings(manifest.minPlay, manifest.padSetup !== undefined ? `it carries ${PAD_SETUP_NAME}` : undefined)) notices.push(`warning: ${f.message}`)
+  for (const f of coverAdvice(manifest.cover, data)) notices.push(`warning: ${f.message}`)
   const total = manifest.files.reduce((s, f) => s + f.size, 0)
   const tags = Array.isArray(manifest.tags) && manifest.tags.length ? manifest.tags.map(t => plain(t, 40)).join(', ') : 'none'
   const last = (await readHistory(config.id, { folder: stateFolder, keyFolder: folder, projectDir: config.projectDir })).at(-1)

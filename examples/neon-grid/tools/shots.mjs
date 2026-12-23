@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { devManifest, readProjectConfig } from '../../../src/core/package.js'
 import { folderSource, startGameServer } from '../../../src/core/server.js'
-import { generateChart, tempoMap } from '../src/logic.js'
+import { RESULTS_LOCK_MS, generateChart, tempoMap } from '../src/logic.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
@@ -108,7 +108,7 @@ try {
   } else {
     await at(pick(40), 'play-fast')
     await waitState('results', 40000)
-    await page.waitForTimeout(2200)
+    await page.waitForTimeout(RESULTS_LOCK_MS + 700)
     await page.screenshot({ path: join(out, `results-${tag}.png`) })
     await page.keyboard.down('KeyQ')
     await page.waitForTimeout(1000)

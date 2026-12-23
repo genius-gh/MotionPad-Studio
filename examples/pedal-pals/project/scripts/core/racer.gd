@@ -10,6 +10,7 @@ var held: Array[bool] = [false, false]
 var last_foot := -1
 var last_down_ms := -1.0e9
 var last_gap := -1.0
+var idle_t := 0.0 ## seconds of the race since the last stroke; stands still before GO
 var groove := 0
 var power := 0.0
 var s := 0.0

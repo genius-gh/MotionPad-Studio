@@ -3,7 +3,7 @@
 // number is tuned. The pilots cooperate: each seat only pushes when its own direction helps, which
 // is what the team has to agree on.
 import { pushVector } from './pad-map.js'
-import { freeLane, starPull } from './planner.js'
+import { steering } from './planner.js'
 
 // cadence: gap between one player's pushes in ms. Humans step at most about 3 times a second.
 const SKILLS = {
@@ -56,21 +56,7 @@ export function createAutopilot({ skill = 'good', seed = 1 } = {}) {
     }
     if (mode !== 'play') return out
 
-    const course = state.course
-    const ahead = state.s + state.v * cfg.reaction
-    let want = freeLane(course, ahead, state.x + state.vx * 0.4, 24)
-    if (want === null) want = 0
-    if (typeof state.wantX === 'number') want = state.wantX
-    if (cfg.stars) {
-      const pull = starPull(course, state.s, state.collected)
-      if (pull !== null) {
-        const aimed = freeLane(course, ahead, pull, 24)
-        if (aimed !== null && Math.abs(aimed - pull) < 0.6) want = aimed
-      }
-    }
-    const err = want - (state.x + state.vx * 0.7)
-    const target = Math.max(-3.2, Math.min(3.2, err * 1.6))
-    const gain = target - state.vx
+    const gain = steering(state.course, state, { reaction: cfg.reaction, stars: cfg.stars, wantX: state.wantX })
     seats.forEach((seat, i) => {
       if (t < (next[i] ?? 0)) return
       const side = pushVector(seat.deg).x

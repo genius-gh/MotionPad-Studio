@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import net from 'node:net'
 import { after, test } from 'node:test'
-import { startHandoff } from '../src/handoff/server.js'
+import { SERVICE, startHandoff } from '../src/handoff/server.js'
 import { openInBrowser } from '../src/handoff/open.js'
 import { answer, chrome, request } from './helpers.mjs'
 
@@ -208,7 +208,7 @@ test('done page: the pair button answers pair, and only when the model offers it
   const without = await start({ model: { kind: 'done', file: 'game.mpsg', sizeBytes: 10 } })
   assert.equal((await answer(without, { action: 'pair' })).status, 400)
   const withButton = await start({ model: { kind: 'done', file: 'game.mpsg', sizeBytes: 10, canPair: true } })
-  assert.deepEqual(await state(withButton), { kind: 'done', file: 'game.mpsg', sizeBytes: 10, canPair: true, outcome: null, reason: null, final: false })
+  assert.deepEqual(await state(withButton), { kind: 'done', file: 'game.mpsg', sizeBytes: 10, canPair: true, pairCommand: null, backupCommand: null, service: SERVICE, outcome: null, reason: null, final: false })
   await answer(withButton, { action: 'pair' })
   assert.deepEqual(await withButton.done, { outcome: 'answered', action: 'pair' })
 })

@@ -4,7 +4,7 @@ Category: teaching-in-seconds. Source terms: Signifiers, Affordance.
 
 **What.** Cells that respond right now glow or pulse; cells that do not are dim. One consistent colour means "step here".
 
-**Add when** always, on mat-shaped games and in menus. **Not as** colour alone (`silhouette-colours`).
+**Add when** the cells are drawn on the screen and only some of them answer now, in play or in a menu. **Not as** colour alone (`silhouette-colours`).
 
 **Starting point.** A slow pulse (about one per second) on live cells; a clearly dimmer, desaturated look on the rest. Do not flash faster than three times per second (`flicker-stability`).
 

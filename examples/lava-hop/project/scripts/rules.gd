@@ -190,6 +190,32 @@ func nearest_safe(x: int, y: int) -> int:
 	return best
 
 
+## The hop that would help a hopper now, as a Dir, or -1: off a slab that cracks, or nearer to a gem,
+## and only onto a slab that stays.
+func helpful_dir(p: Hopper) -> int:
+	var flee := p.mode == LavaConfig.Mode.ALIVE and state[p.cell(n)] == LavaConfig.Slab.CRACK
+	var best := -1
+	var best_d := 1 << 30 if flee else _gem_distance(p.x, p.y)
+	for dir in 4:
+		var x: int = p.x + LavaConfig.DX[dir]
+		var y: int = p.y + LavaConfig.DY[dir]
+		if x < 0 or y < 0 or x >= n or y >= n or not is_safe(y * n + x):
+			continue
+		var d := _gem_distance(x, y)
+		if d < best_d:
+			best_d = d
+			best = dir
+	return best
+
+
+## Hops to the nearest gem over a board without holes; more than any board has when there is none.
+func _gem_distance(x: int, y: int) -> int:
+	var d := 99
+	for g in gems:
+		d = mini(d, absi(g.cell % n - x) + absi(g.cell / n - y))
+	return d
+
+
 func score_of(seat: int) -> int:
 	var p := hopper(seat)
 	if p == null:

@@ -127,7 +127,7 @@ const WORDS := {
 		"podium": "表彰台",
 		"race_again": "もう一度レース",
 		"pick_again": "ほかのコースを選ぶ",
-		"captain_now": "リーダーが%d番に交代",
+		"captain_now": "キャプテンが%d番に交代",
 		"absent": "不参加",
 		"left": "左",
 		"right": "右",

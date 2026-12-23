@@ -8,6 +8,7 @@ import { createServer } from 'node:http'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runDoctor } from '../core/doctor.js'
+import { watchPage } from '../core/server.js'
 import { fixRoot } from './safe-read.js'
 import { takeSnapshot } from './snapshot.js'
 
@@ -57,10 +58,11 @@ const digest = (s) => createHash('sha256').update(s).digest()
 
 /**
  * Starts the dashboard. Returns { port, origin, token, url (with the token in the fragment),
- * address, close, reload }. The token is returned to the caller only; the server never prints,
- * logs or stores it anywhere else.
+ * address, close, reload, page }. The token is returned to the caller only; the server never prints,
+ * logs or stores it anywhere else. page is the page's watchPage (src/core/server.js).
  */
-export async function startDashboard({ projectDir, keyFolder, doctor, doctorOptions, reloadGapMs = RELOAD_GAP_MS } = {}) {
+export async function startDashboard({ projectDir, keyFolder, doctor, doctorOptions, reloadGapMs = RELOAD_GAP_MS, pageGraceMs } = {}) {
+  const watch = watchPage({ graceMs: pageGraceMs })
   const probes = doctor ?? await runDoctor({ keyFolder, ...doctorOptions })
   const statics = loadStatic()
   const token = randomBytes(32).toString('base64url')
@@ -123,6 +125,8 @@ export async function startDashboard({ projectDir, keyFolder, doctor, doctorOpti
       if (!isData) {
         const file = statics.get(path)
         if (!file) return fail(req, res, 404, 'not found')
+        if (isPage) watch.fetched(req)
+        else if (path.startsWith('/assets/lang/')) watch.asked()
         return reply(req, res, 200, file.type, file.body)
       }
       if (!authorised(req)) return fail(req, res, 401, 'a valid token is needed')
@@ -160,6 +164,7 @@ export async function startDashboard({ projectDir, keyFolder, doctor, doctorOpti
     token,
     url: `${origin}/#t=${token}`,
     reload,
+    page: watch,
     close: () => new Promise((ok) => { server.close(() => ok()); server.closeAllConnections() }),
   }
 }

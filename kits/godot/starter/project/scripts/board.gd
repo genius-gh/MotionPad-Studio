@@ -1,9 +1,9 @@
 extends Node2D
 ## The picture: a 3x3 board, the target cell lit, and the title and results menus. It owns a Rules
-## and a MatMenu and draws what they say. Title and results are menus: the captain (the first player
-## to step) runs them with their feet, anyone can also touch an option. Play is not a menu: every
-## player's steps count there. Replace the drawing, keep the habits: input only through MP, state
-## mirrored with MP.publish, MP.ready_to_play() once the first frame exists.
+## and a MatMenu and draws what they say. Title and results are menus: the captain (the one the app
+## names, else the first player to step) runs them with their feet, anyone can also touch an option.
+## Play is not a menu: every player's steps count there. Replace the drawing, keep the habits: input
+## only through MP, state mirrored with MP.publish, MP.ready_to_play() once the first frame exists.
 
 const SIZE := 200.0
 const GAP := 24.0
@@ -14,6 +14,9 @@ const PAGES := {
 	"title": { "options": ["normal", "short"], "subtitle": "Step to pick a round", "labels": { "normal": "Normal round, 30 s", "short": "Short round, 15 s" } },
 	"results": { "options": ["again", "title"], "subtitle": "", "labels": { "again": "Play again", "title": "Back to the title" } },
 }
+## The same list as "languages" in game.json, which the web build cannot read. The menu speaks one of
+## these, so it never differs from the text above it: write PAGES in a language before you add it.
+const LANGUAGES := ["en"]
 const INK := Color("#0b0d14")
 const OPTION_W := 1000.0
 const OPTION_H := 120.0
@@ -32,11 +35,14 @@ var _announced := false
 var _box := StyleBoxFlat.new()
 
 
-## The menu language from the host or the locale. The default font has no Chinese or Japanese
-## glyphs and the web build has no system fonts, so a language the font cannot draw stays English
-## until the game bundles a font that has it.
+## The menu language: the host's or the locale's when LANGUAGES has it, else the first of LANGUAGES.
+## The default font has no Chinese or Japanese glyphs and the web build has no system fonts, so a
+## language the font cannot draw stays English until the game bundles a font that has it.
 func _menu_lang() -> String:
 	var picked := MatMenu.pick_lang(MP.language())
+	var declared := LANGUAGES.map(func(tag: String) -> String: return MatMenu.pick_lang(tag))
+	if not declared.has(picked):
+		picked = declared[0]
 	var sample: String = MatMenu.WORDS[picked]["ready"]
 	for i in sample.length():
 		if not ThemeDB.fallback_font.has_char(sample.unicode_at(i)):
@@ -48,12 +54,14 @@ func _ready() -> void:
 	_menu = MatMenu.new(MatMenu.preset_seats(MP.layout_id(), MP.seated_players(), MP.groups_by_player()), PAGES["title"]["options"])
 	_menu.groups = MP.groups_by_player()
 	_menu.lang = _menu_lang()
+	_menu.host_captain(MP.captain())
 	MP.set_route("menu")
 	Save.changed.connect(queue_redraw)
 	MP.stepped.connect(_on_stepped)
 	MP.released.connect(_on_released)
 	MP.host_paused.connect(_on_paused)
 	MP.host_resumed.connect(_on_resumed)
+	MP.captain_changed.connect(_on_captain_changed)
 
 
 func _show(next: String) -> void:
@@ -120,6 +128,13 @@ func _on_resumed() -> void:
 	get_tree().paused = false
 
 
+# The app changes the captain while the game is paused, when _process does not redraw or publish.
+func _on_captain_changed(player: int) -> void:
+	_act(_menu.host_captain(player))
+	_publish()
+	queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _page == "play" or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -142,13 +157,17 @@ func _process(delta: float) -> void:
 	elif _rules.mode == "over":
 		Save.round_finished(_rules.score)
 		_show("results")
-	MP.publish({ "state": _page, "score": _rules.score })
+	_publish()
 	queue_redraw()
 	if not _announced:
 		_announced = true
 		# Wait for the first draw before telling the host the game is ready.
 		await RenderingServer.frame_post_draw
 		MP.ready_to_play()
+
+
+func _publish() -> void:
+	MP.publish({ "state": _page, "score": _rules.score, "captain": _menu.captain })
 
 
 func _option_rect(i: int) -> Rect2:
@@ -207,7 +226,7 @@ func _draw_menu() -> void:
 	if _menu.show_marker() or _menu.mode == "ready":
 		for p in _menu.seated():
 			_draw_badge(p)
-	if _menu.changed():
+	if _menu.changed() and _menu.captain >= 0:
 		draw_string(font, Vector2(0.0, 700.0), "Captain is now %d" % _menu.marker(_menu.captain)["number"], HORIZONTAL_ALIGNMENT_CENTER, 1920.0, 44, Color("#ffd23f"))
 	draw_rect(Rect2(0.0, 990.0, 1920.0, 90.0), Color("#05070d"))
 	draw_rect(Rect2(0.0, 990.0, 1920.0, 4.0), Color("#3a4668"))

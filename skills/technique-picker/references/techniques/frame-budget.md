@@ -4,7 +4,7 @@ Category: performance-on-phones. Source terms: Frame budget, Frame pacing, Perce
 
 **What.** Choose 30 or 60 frames per second for the target phone and TV, and stay under the budget: 33.3 ms per frame at 30, 16.7 ms at 60. Judge by the slowest 1 percent of frames, not the average: one long frame can swallow a step visually.
 
-**Add when** always, measured on the real phone, not the laptop. **Not as** a guess: report only what you measure.
+**Add when** the game runs on a phone and draws more than a few things a frame, or is mirrored to a TV; measured on the real phone, not the laptop. **Not as** a guess: report only what you measure.
 
 **Starting points.** Fail a scripted run of a minute with every player stepping if more than 1 percent of frames exceed the budget. Measure after the game has warmed up (`avoid-hitches`). A phone mirrored to a TV for ten minutes heats and slows: also run a long test.
 

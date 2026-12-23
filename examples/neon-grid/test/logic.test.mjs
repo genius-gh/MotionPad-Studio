@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  APPROACH_MS, ExitHold, GOOD_MS, HOME_CELL, LATE_DELIVERY_MS, MISS_AFTER_MS, PERFECT_MS, Scorer, TIGHT_GAP_MS,
-  coachLines, generateChart, isDoublePair, isQuickMove, judge, multiplier, nextRank, rank, tempoMap, timingSide,
+  APPROACH_MS, COACH_MS, ExitHold, GOOD_MS, HOME_CELL, LATE_DELIVERY_MS, MISS_AFTER_MS, PERFECT_MS, RESULTS_LOCK_MS, RING_TAIL_MS,
+  Scorer, TIGHT_GAP_MS,
+  coachLines, eachRing, generateChart, isDoublePair, isQuickMove, judge, multiplier, nextRank, rank, tempoMap, timingSide,
 } from '../src/logic.js'
+import { nextSteps, shownSteps } from '../src/steps.js'
 
 test('the chart is the same every run and differs for another seed', () => {
   assert.deepEqual(generateChart(), generateChart())
@@ -227,6 +229,16 @@ test('exit hold arms only on a fresh press after the lockout', () => {
   assert.equal(x.progress, 1)
 })
 
+test('results: no step, hold or touch counts before the score and the coach line have been up for a second', () => {
+  assert.equal(RESULTS_LOCK_MS, 3000)
+  assert.ok(RESULTS_LOCK_MS - COACH_MS >= 1000, `the coach line comes up at ${COACH_MS} ms`)
+  const x = new ExitHold(1, RESULTS_LOCK_MS, 2000)
+  x.down(1, 2999)
+  assert.equal(x.update(2000), false, 'a foot put down too early leaves nothing')
+  x.down(1, 3000)
+  assert.equal(x.update(2000), true)
+})
+
 test('exit hold: lifting the foot or a pause starts it over', () => {
   const x = new ExitHold(1, 1500, 2000)
   x.down(1, 1600)
@@ -239,4 +251,96 @@ test('exit hold: lifting the foot or a pause starts it over', () => {
   x.reset()
   assert.equal(x.update(1000), false)
   assert.equal(x.progress, 0)
+})
+
+// What window.__probe() tells simulated players: `next` by the rules, `shown` from the screen.
+const ANY = [{ player: 0 }]
+/** The screen as main.js hands it over; a state's own hints are off unless the test turns them on. */
+const screenOf = (state, over = {}) => ({
+  state, paused: false, loaded: true, loadFailed: false, startRequested: false, howtoOpen: false,
+  startHint: false, goHint: false, replayHint: false, scorer: new Scorer(generateChart()), songMs: 0, drawnMs: over.songMs ?? 0, ...over,
+})
+const listsOf = (screen) => [nextSteps(screen), shownSteps(screen)]
+
+test('steps: the title asks once it is loaded, and an earlier step is remembered, so it helps', () => {
+  const loading = screenOf('title', { loaded: false })
+  assert.deepEqual(listsOf(loading), [ANY, []])
+  assert.deepEqual(listsOf({ ...loading, startRequested: true }), [[], []], 'the one step is already remembered')
+  assert.deepEqual(listsOf({ ...loading, loadFailed: true }), [[], []], 'nothing starts a game that did not load')
+  assert.deepEqual(listsOf(screenOf('title', { startHint: true })), [ANY, ANY])
+})
+
+test('steps: the how-to takes a start, and says so, only after its demo', () => {
+  assert.deepEqual(listsOf(screenOf('howto')), [[], []])
+  assert.deepEqual(listsOf(screenOf('howto', { howtoOpen: true, goHint: true })), [ANY, ANY])
+})
+
+test('steps: in the count-in and in play every closing ring is named with its moment, a double as two', () => {
+  const chart = generateChart()
+  const first = chart[0]
+  assert.deepEqual(listsOf(screenOf('countdown', { songMs: first.ms - APPROACH_MS - 1 })), [[], []])
+  assert.deepEqual(listsOf(screenOf('countdown', { songMs: first.ms - APPROACH_MS })), [[{ cell: first.cell, inMs: APPROACH_MS }], [{ cell: first.cell, inMs: APPROACH_MS }]])
+  const pair = chart.filter(n => n.double).slice(0, 2)
+  const scorer = new Scorer(chart)
+  for (const n of chart) if (n.ms < pair[0].ms) scorer.state[n.id] = 1
+  scorer.advance()
+  const due = shownSteps(screenOf('play', { scorer, songMs: pair[0].ms - 100 })).filter(s => s.inMs === 100)
+  assert.deepEqual(due, pair.map(n => ({ cell: n.cell, inMs: 100 })))
+})
+
+test('steps: a late step counts for a while, and a ring is shown until its trail has faded', () => {
+  const chart = generateChart()
+  const at = (late) => screenOf('play', { scorer: new Scorer(chart.slice(0, 1)), songMs: chart[0].ms + late })
+  const due = (inMs) => [{ cell: chart[0].cell, inMs }]
+  assert.deepEqual(listsOf(at(0)), [due(0), due(0)])
+  assert.deepEqual(listsOf(at(GOOD_MS)), [due(-GOOD_MS), due(-GOOD_MS)])
+  assert.deepEqual(listsOf(at(GOOD_MS + 1)), [[], due(-GOOD_MS - 1)], 'too late by the rules, and the trail is still there')
+  assert.deepEqual(listsOf(at(RING_TAIL_MS + 1)), [[], []])
+})
+
+test('steps: a judged note is in neither list, and its ring is not drawn', () => {
+  const chart = generateChart()
+  const scorer = new Scorer(chart.slice(0, 1))
+  scorer.onDown(chart[0].cell, chart[0].ms - 40)
+  assert.deepEqual(listsOf(screenOf('play', { scorer, songMs: chart[0].ms - 30 })), [[], []])
+  eachRing(scorer, chart[0].ms - 30, () => assert.fail('no ring'))
+})
+
+test('steps: 3-2-1 after a pause shows the rings that stand still, due when the song is back there', () => {
+  const chart = generateChart()
+  const drawnMs = chart[0].ms - 500
+  assert.deepEqual(shownSteps(screenOf('play', { drawnMs, songMs: drawnMs - 3000 }))[0], { cell: chart[0].cell, inMs: 3500 })
+  assert.deepEqual(nextSteps(screenOf('play', { drawnMs, songMs: drawnMs - 3000 })), [], 'no step helps for another second and more')
+})
+
+test('steps: paused, no screen asks for anything', () => {
+  for (const state of ['boot', 'title', 'howto', 'countdown', 'play', 'results']) {
+    const screen = screenOf(state, { paused: true, howtoOpen: true, startHint: true, goHint: true, replayHint: true, songMs: generateChart()[0].ms - 200 })
+    assert.deepEqual(listsOf(screen), [[], []], state)
+  }
+})
+
+test('steps: the results ask for another round once a step counts, and no step helps the round that is over', () => {
+  assert.deepEqual(listsOf(screenOf('results')), [[], []])
+  assert.deepEqual(listsOf(screenOf('results', { replayHint: true })), [[], ANY])
+})
+
+test('steps: the lists alone bring a player through the whole song, on real tiles of the one player', async () => {
+  const chart = generateChart()
+  const tool = await import('../../../src/core/play-steps.js').catch(() => null)
+  const seats = [Object.fromEntries([1, 2, 3, 4, 6, 7, 8, 9].map(c => [String(c), c]))]
+  for (const list of [nextSteps, shownSteps]) {
+    const scorer = new Scorer(chart)
+    for (let songMs = 0; !scorer.done; songMs += 8) {
+      scorer.update(songMs)
+      const steps = list(screenOf('play', { scorer, songMs }))
+      assert.ok(steps.length <= 16)
+      if (tool) assert.deepEqual(tool.readSteps(steps, seats).problems, [])
+      for (const step of steps) {
+        assert.ok(step.cell >= 1 && step.cell <= 9 && step.cell !== HOME_CELL)
+        if (step.inMs <= 8) scorer.onDown(step.cell, songMs + step.inMs)
+      }
+    }
+    assert.equal(scorer.counts.perfect, chart.length, list.name)
+  }
 })

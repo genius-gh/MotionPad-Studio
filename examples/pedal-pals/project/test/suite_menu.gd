@@ -47,6 +47,7 @@ func run(h: RefCounted) -> void:
 	_select_screen(h)
 	_podium_screen(h)
 	_hands(h)
+	_host_captain(h)
 	_texts(h)
 	_groups(h)
 	_fuzz(h)
@@ -257,6 +258,74 @@ func _hands(h: RefCounted) -> void:
 	var solo := Flow.new(1, 9)
 	_down(solo, 0, "left")
 	h.check(solo.menu.captain == 0 and not solo.menu.show_marker(), "one player leads without a crown")
+
+
+## The captain the host names (MP.captain(), then MP.captain_changed) leads instead of the first to
+## step; -1 is nobody, which is also all a runtime without a captain ever gives.
+func _host_captain(h: RefCounted) -> void:
+	var flow := Flow.new(3, 9, [0, 1, 2] as Array[int], [3, 1, 0] as Array[int])
+	flow.host_captain(0)
+	h.check(flow.menu.captain == 0 and flow.menu.show_marker(), "the captain the host names leads before anyone steps")
+	h.check(flow.captain_number() == 4 and flow.menu.marker(0)["shape"] == "diamond", "drawn with the number and shape of their group")
+	for seat in [2, 1, 0]:
+		_down(flow, seat, "left")
+	h.check(flow.state == Flow.S.SELECT and flow.menu.captain == 0, "the first to step does not take the crown")
+	_step(flow, Flow.SELECT_GRACE + 0.1)
+	flow.set_captain(1)
+	h.check(flow.menu.captain == 0, "a touch on a badge does not change the captain the host named")
+	# While the host has the game paused nothing calls step(): the change has to hold without it.
+	flow.host_captain(2)
+	h.check(flow.menu.captain == 2 and flow.captain_number() == 1, "a change holds at once, without a step of the game")
+	_step(flow, 1.6)
+	_chord(flow, 0)
+	h.check(flow.state == Flow.S.SELECT, "the former captain no longer confirms")
+	_chord(flow, 2)
+	h.check(flow.state == Flow.S.GRID, "the new one does")
+	flow.sim.go()
+	flow._goto(Flow.S.RACE)
+	_down(flow, 1, "left")
+	_step(flow, 1.0)
+	var race := flow.sim
+	var time := race.time
+	flow.host_captain(1)
+	h.check(flow.menu.captain == 1 and flow.state == Flow.S.RACE and flow.sim == race and race.time == time, "a change in the middle of the race holds at once and leaves the race as it is")
+	flow.last_track = 0
+	flow._enter_podium()
+	_step(flow, Flow.PODIUM_PROMPT + 0.1)
+	_down(flow, 2, "right")
+	_step(flow, 0.15)
+	h.check(flow.menu.focus() == "again", "on the podium the former captain only waves")
+	_down(flow, 1, "right")
+	_step(flow, 0.15)
+	h.check(flow.menu.focus() == "pick", "and the new one moves the choice")
+	flow.host_captain(-1)
+	h.check(flow.menu.captain == -1, "the host names nobody: nobody leads")
+	_down(flow, 2, "left")
+	h.check(flow.menu.captain == 2, "then the first to step does")
+	flow.set_captain(0)
+	h.check(flow.menu.captain == 0, "and a touch on a badge changes it")
+
+	var quiet := Flow.new(2, 9)
+	quiet.host_captain(0)
+	for seat in [0, 1]:
+		_down(quiet, seat, "left")
+	_step(quiet, Flow.SELECT_GRACE + 0.1)
+	quiet.menu.tick(21000.0)
+	_down(quiet, 1, "left")
+	h.check(quiet.hint_line() == "Captain idle - pause to change the captain in the app", "a captain the host named stands still: the bar says to change them in the app")
+	quiet.host_captain(-1)
+	h.check(quiet.menu.idle_text() == "Captain idle - change it by hand", "nobody named: by hand")
+
+	var plain := Flow.new(2, 9)
+	plain.host_captain(-1)
+	_down(plain, 1, "left")
+	h.check(plain.menu.captain == 1, "no captain from the host: the first to step leads")
+	plain.set_captain(0)
+	h.check(plain.menu.captain == 0, "no captain from the host: a touch on a badge changes it")
+	var lone := Flow.new(1, 9)
+	var leads := lone.menu.captain
+	lone.host_captain(-1)
+	h.check(lone.menu.captain == leads, "no captain from the host: nothing changes for a lone player")
 
 
 func _texts(h: RefCounted) -> void:

@@ -87,6 +87,9 @@ export function standable(def, x, hw = 26) {
   return !gapAt(def, x - hw) || !gapAt(def, x + hw)
 }
 
+/** True when no gap is within `room` px on either side: a place to come back to. */
+export const clearOfGaps = (def, x, room) => !def.gaps.some((g) => g.x0 <= x + room && g.x1 >= x - room)
+
 export function nextGap(def, x, dir, reach) {
   let best = null
   for (const g of def.gaps) {

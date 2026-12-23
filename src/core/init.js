@@ -18,14 +18,16 @@ const BEGIN = /<!-- motionpad:begin\b([^>]*)-->/g
 const END = /<!-- motionpad:end\s*-->/g
 
 const RULES = [
-  '## MotionPad floor-mat game',
+  '## MotionPad mat game',
   '',
   'This folder holds a floor-mat game made with MotionPad Studio. Read a skill with the command, never by path: `mpstudio skill <name>` (`mpstudio skill` lists them; in Windows PowerShell type `mpstudio.cmd`).',
   '',
   '| When | Read first |',
   '|---|---|',
   '| Making a new game, continuing one, or unsure what is next | `motionpad-game` |',
+  '| This folder holds a game that was not made with Studio | `adapt-game` |',
   '| Designing play, players, the mat layout | `mat-game-design` |',
+  '| The person says it is ugly, or wants a certain feeling | `game-look` |',
   '| `check` or `playtest` fails | `playtest-and-check` |',
   '| Sound is refused | `game-audio` |',
   '| Exporting, signing, getting the game onto a phone | `export-game` |',
@@ -257,7 +259,7 @@ export function initLines(result) {
     return lines
   }
   if (result.remove) return [...lines, 'next: nothing; the folder no longer has Studio\'s rules or MCP entries']
-  if (result.mcp) lines.push('mcp: the server starts in your agent\'s next session in this folder. Claude Code asks the person to approve a project\'s server first; Codex reads .codex/config.toml only in a project it trusts. Without it the mpstudio commands do the same work.')
+  if (result.mcp) lines.push('mcp: the server starts in your agent\'s next session in this folder. Claude Code asks the person to approve a project\'s server first; Codex reads .codex/config.toml only in a project it trusts. The chat of the Claude desktop app reads neither file: `mpstudio skill motionpad-game no-shell.md`. Without it the mpstudio commands do the same work.')
   lines.push('next: run `mpstudio skill motionpad-game` and follow it')
   return lines
 }

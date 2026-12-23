@@ -10,12 +10,12 @@ import { buildProject, stopEsbuild } from '../core/build.js'
 import { cleanProject } from '../core/clean.js'
 import { clearSaves } from '../core/preview-saves.js'
 import { forgetPreview, notePreview, stopPreview } from '../core/preview-stop.js'
-import { createProject, KITS } from '../core/create.js'
+import { createProject, KITS, nextSteps } from '../core/create.js'
 import { exportGame } from '../core/export.js'
 import { plain, safeLine } from '../core/terminal.js'
 import { mpstudioCommand } from '../core/hint.js'
 import { refusalReason } from '../core/interactive.js'
-import { dashboardFlow, DONE_PAGE_MS, EXIT_CODES, exportFlow, exportManyFlow, keyCreatedNotice, keyReplacedNotice, pairFlow, sensorFlow, waitingLine } from '../handoff/flows.js'
+import { dashboardFlow, EXIT_CODES, exportFlow, exportManyFlow, keyCreatedNotice, keyReplacedNotice, nextLines, PAGE_NOT_STARTED, pairFlow, sensorFlow, waitingLine } from '../handoff/flows.js'
 import { keyPageFlow, keyResultLines } from '../handoff/key-flows.js'
 import { openInBrowser } from '../handoff/open.js'
 import { refuseInCI } from '../handoff/server.js'
@@ -24,12 +24,15 @@ import { fingerprint, rawPublicKey } from '../core/keys.js'
 import { CREATED_NON_DEFAULT, isDefaultKeyFolder } from '../core/key-folder.js'
 import { VERSION, PAD_SETUP_NAME, PROJECT_FILE, readProjectConfig } from '../core/package.js'
 import { minPlayFindings, projectStatus } from '../core/project-check.js'
+import { overviewText, playtestExtra } from '../core/evidence.js'
+import { pictureLines, playProject, playResult } from '../core/play-project.js'
 import { readShots } from '../core/shots.js'
+import { gamePageNote, watchPage } from '../core/server.js'
 import { limitsLine, resolveLimits } from '../core/spec.js'
-import { buildAndCheck, buildAndPlaytest, installKitLibraries, startPreview } from '../core/workflow.js'
+import { buildAndCheck, buildAndPlaytest, buildIfProject, installKitLibraries, startPreview } from '../core/workflow.js'
 import { readPackage } from '../core/zip-read.js'
 import { checkerInfo } from '../core/check.js'
-import { errorResult, explainError, findingLines, machineResult, makeFinding, packageRejectedFinding, rejectedNext, relativeInProject, SCHEMA_VERSION, StudioError } from '../core/findings.js'
+import { errorResult, explainError, findingLines, machineResult, makeFinding, packageRejectedFinding, rejectedNext, SCHEMA_VERSION, StudioError } from '../core/findings.js'
 import { doctorLines, NPM_PACKAGE, runDoctor } from '../core/doctor.js'
 import { historyLines, historyReport } from '../core/history.js'
 import { listingLines, listingReport } from '../core/listing.js'
@@ -50,6 +53,8 @@ usage:
   mpstudio preview <projectDir> [--port <n>] [--no-build] [--open] [--sensor [--host <address>]]
   mpstudio preview <projectDir> --stop                                (stops a preview of that project running elsewhere, such as in an agent's background shell)
   mpstudio playtest <projectDir> [--out <dir>] [--shots <file.json>] [--layout <id>]
+  mpstudio playtest <projectDir> --play [--who idle,random,masher,typical,sharp,follower] [--players <n>] [--seconds <n>] [--seed <n>] [--layout <id>] [--out <dir>]
+    (simulated players on the game: what happens to it under each, as a small table and a film strip. Evidence, never a pass or a fail)
   mpstudio check <projectDir|file.mpsg> [--out <dir>] [--session-audio [--shots <file.json>]] [--limits <file.json>] [--limit <name>=<n>]
   mpstudio status <projectDir>
   mpstudio review <file> [--json]                                      (reads a review report file inside the current folder; read-only, offline)
@@ -93,6 +98,11 @@ const OPTIONS = {
   kit: { type: 'string' },
   shots: { type: 'string' },
   layout: { type: 'string' },
+  play: { type: 'boolean' },
+  who: { type: 'string' },
+  players: { type: 'string' },
+  seconds: { type: 'string' },
+  seed: { type: 'string' },
   limits: { type: 'string' },
   limit: { type: 'string', multiple: true },
   id: { type: 'string' },
@@ -138,9 +148,13 @@ function waitMs(values) {
   return Number(values.wait) * 1000
 }
 
+// Said once when a browser fetched a page of this command and nothing on it ran.
+const tellBlank = (page, print) => page?.onChange((state) => { if (state === 'no-script') print(PAGE_NOT_STARTED) })
+
 // The single line a reader of this command's output needs before it blocks. In --json mode stdout
 // is one JSON document, so the line goes to stderr.
-function announce({ what, url, opened }) {
+function announce({ what, url, opened, page }) {
+  tellBlank(page, exportLog({ json: JSON_MODE }))
   const line = `${safeLine(waitingLine({ what, url, opened }))}\n`
   return new Promise((ok) => (JSON_MODE ? process.stderr : process.stdout).write(line, ok))
 }
@@ -188,17 +202,16 @@ async function cmdCreate(dir, values) {
   const made = await createProject({ dir, kit: values.kit, id: values.id, title: values.title, mcp: values.mcp === true })
   say(`created ${made.id} in ${made.dir} (${made.files.length} files)`)
   // A kit that lists libraries in its package.json (three.js) needs them in node_modules before `build`.
-  if (made.files.includes('package.json') && !values['no-install']) {
+  let installed = !made.files.includes('package.json')
+  if (!installed && !values['no-install']) {
     say('installing the kit\'s libraries with npm (pass --no-install to skip)')
-    if (await installKitLibraries(made.dir, { inherit: true }) !== 0) say('npm install failed: run it in the project folder before `mpstudio build`')
+    installed = await installKitLibraries(made.dir, { inherit: true }) === 0
+    if (!installed) say('npm install failed: run it again as below')
   }
   for (const line of initLines(made.init).filter(l => !l.startsWith('next:'))) say(`init: ${line}`)
-  const cmd = process.platform === 'win32' ? 'mpstudio.cmd' : 'mpstudio'
-  // Windows PowerShell 5.1, where a person types mpstudio.cmd, refuses `&&`.
-  const then = process.platform === 'win32' ? ', then ' : ' && '
-  say(`next: cd ${dir}${then}${cmd} preview .   (or: ${cmd} build .${then}${cmd} check .)`)
+  for (const step of nextSteps({ dir, kit: values.kit, installed })) say(`next: ${step}`)
   say('agents: the rules block in AGENTS.md (and CLAUDE.md, which imports it) tells yours to start with `mpstudio skill motionpad-game`')
-  if (mpstudioCommand() !== cmd) say(`mpstudio is not on your PATH: install it with \`npm install -g ${NPM_PACKAGE}\` (\`npx -y -p ${NPM_PACKAGE}\` runs a single command once)`)
+  if (mpstudioCommand().startsWith('node ')) say(`mpstudio is not on your PATH: install it with \`npm install -g ${NPM_PACKAGE}\` (\`npx -y -p ${NPM_PACKAGE}\` runs a single command once)`)
   return 0
 }
 
@@ -242,7 +255,14 @@ async function cmdPreview(dir, values) {
     say('sensor: a scan page is open for the person; the phone does the rest (plain HTTP, for a network you trust)')
     say(`sensor: one phone, the code is valid for ${SENSOR_TTL_MS / 60000} minutes; run preview again for a new one`)
   }
-  const { config: opened, addresses } = await startPreview(dir, { sensor, port: values.port ? Number(values.port) : 0, log: (line) => say(line) })
+  // A page that is reloaded again and again without coming up is said once, until it does.
+  let told = null
+  const page = watchPage({ eachLoad: true, onChange: (state) => {
+    if (state === 'ready') told = null
+    const note = gamePageNote(state)
+    if (note && told !== state) { told = state; say(note) }
+  } })
+  const { config: opened, addresses } = await startPreview(dir, { sensor, page, port: values.port ? Number(values.port) : 0, log: (line) => say(line) })
   say(`serving ${plain(opened.distDir, Infinity)}`)
   if (addresses.length === 1 && addresses[0].players === 1) say(`open ${addresses[0].url}`)
   else for (const a of addresses) say(`open ${a.url}   (${a.layout}: up to ${a.players} players; players=<n> for fewer)`)
@@ -274,16 +294,17 @@ async function printCheck({ findings, report, outDir }, limitsGiven) {
   say(`report: ${join(outDir, 'report.json')}`)
   say(errors.length ? `FAIL (${errors.length} error(s))` : 'PASS')
   say()
-  for (const line of summaryLines({ findings, screenshot: report.screenshot, sizes: report.sizes, sessionMs: report.sessionMs, sessionScripted: report.sessionScripted, reportPath: join(outDir, 'report.json') })) say(line)
+  for (const line of summaryLines({ findings, screenshot: report.screenshot, sizes: report.sizes, sessionMs: report.sessionMs, sessionScripted: report.sessionScripted, sessionHeard: report.sessionHeard, reportPath: join(outDir, 'report.json') })) say(line)
 }
 
 async function cmdCheck(target, values) {
   const limits = await readLimits(values)
-  const result = await buildAndCheck(target, { outDir: values.out ? resolve(values.out) : undefined, sessionAudio: values['session-audio'], sessionShots: values['session-audio'] && values.shots ? await readShots(resolve(values.shots)) : undefined, limits })
+  const result = await buildAndCheck(target, { outDir: values.out ? resolve(values.out) : undefined, sessionAudio: values['session-audio'], sessionShots: values['session-audio'] && values.shots ? await readShots(resolve(values.shots), { onePage: true }) : undefined, limits })
   const failed = result.findings.some(f => f.severity === 'error')
   if (values.json) {
     const { report } = result
-    emit(machineResult('check', { findings: result.findings, checker: result.checker, projectDir: resolve(target), outDir: result.outDir, notes: report?.notes ?? [], screenshot: report?.screenshot, reportFile: report ? join(result.outDir, 'report.json') : null, extra: report ? { sizes: report.sizes, limits: report.limits } : {} }))
+    const { sessionSound } = await import('../core/check.js')
+    emit(machineResult('check', { findings: result.findings, checker: result.checker, projectDir: resolve(target), outDir: result.outDir, notes: report?.notes ?? [], screenshot: report?.screenshot, reportFile: report ? join(result.outDir, 'report.json') : null, extra: report ? { sizes: report.sizes, limits: report.limits, sessionSound: sessionSound(report) } : {} }))
     return failed ? 1 : 0
   }
   if (result.rejected) {
@@ -312,23 +333,48 @@ async function cmdPerfReport(file, values) {
   return 0
 }
 
+// The flags of `playtest --play`, as playProject takes them.
+function playArgs(values) {
+  const number = (name) => {
+    if (values[name] === undefined) return undefined
+    if (!/^\d{1,10}$/.test(values[name])) throw new StudioError(`--${name} expects a whole number`, 'E_ARGS')
+    return Number(values[name])
+  }
+  return { who: values.who?.split(',').map(name => name.trim()), layoutId: values.layout, players: number('players'), seconds: number('seconds'), seed: number('seed'), outDir: values.out ? resolve(values.out) : undefined }
+}
+
+async function cmdPlay(dir, values) {
+  if (values.shots) throw new StudioError('--play and --shots are two ways to play: give one of them', 'E_ARGS')
+  const asked = playArgs(values)
+  await buildIfProject(dir)
+  const r = await playProject(dir, { ...asked, onStart: ({ who, seconds, seed }) => { if (!values.json) say(`${who.join(', ')} play for ${seconds} s (seed ${seed})`) } })
+  if (values.json) emit(playResult(r))
+  else {
+    for (const line of [...r.lines, ...pictureLines(r)]) say(line)
+    for (const f of r.findings) for (const line of findingLines(f)) say(line)
+  }
+  return r.findings.length ? 1 : 0
+}
+
 async function cmdPlaytest(dir, values) {
+  if (values.play) return cmdPlay(dir, values)
+  const stray = ['who', 'players', 'seconds', 'seed'].find(name => values[name] !== undefined)
+  if (stray) throw new StudioError(`--${stray} belongs to \`playtest --play\``, 'E_ARGS')
   const shots = values.shots ? await readShots(resolve(values.shots)) : undefined
   const r = await buildAndPlaytest(dir, { outDir: values.out ? resolve(values.out) : undefined, shots, layoutId: values.layout })
   if (values.json) {
-    emit(machineResult('playtest', { findings: r.findings, checker: r.checker, projectDir: resolve(dir), outDir: r.outDir, notes: r.notes, screenshot: r.screenshot, extra: { shots: (r.shots ?? []).map(f => relativeShot(f, dir)).filter(Boolean) } }))
+    emit(machineResult('playtest', { findings: r.findings, checker: r.checker, projectDir: resolve(dir), outDir: r.outDir, notes: r.notes, screenshot: r.screenshot, extra: playtestExtra(r, resolve(dir)) }))
     return r.errors.length ? 1 : 0
   }
   for (const n of r.notes) say(`note: ${n}`)
-  for (const p of r.probes) if (p.value) say(`probe ${plain(p.at, 40)} (the game's own value, shortened): ${plain(JSON.stringify(p.value), 160)}`)
+  for (const line of r.evidence?.lines ?? []) say(line)
   for (const f of r.findings) for (const line of findingLines(f)) say(line)
   for (const f of r.shots ?? []) say(`shot: ${f}`)
   say(`screenshot: ${r.screenshot ?? '(none)'}`)
+  if (r.overview) say(`overview: ${r.overview.file} (${overviewText(r.overview)} in one)`)
   say(r.errors.length ? `FAIL (${r.errors.length} error(s))` : 'PASS')
   return r.errors.length ? 1 : 0
 }
-
-const relativeShot = (file, dir) => relativeInProject(file, resolve(dir))
 
 async function cmdDoctor(dir, values) {
   // The project comparison runs for the folder given, or for the current folder when it is a project.
@@ -379,6 +425,7 @@ async function cmdDashboard(dir, values) {
   say(`  ${dashboard.url}`)
   say(`dashboard: listening on ${dashboard.address} only. It shows your project and tutorials and changes nothing; it does not show the game (run mpstudio preview for that).`)
   say('dashboard: Ctrl+C stops it and the code stops working.')
+  tellBlank(dashboard.page, say)
   const stop = () => dashboard.close().then(() => process.exit(0))
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
@@ -466,6 +513,8 @@ async function cmdExport(dirs, values) {
   })
   const { after, ...shown } = r
   if (values.json) {
+    // A done page that was opened for this export needs a moment before anything can be said about it.
+    if (after && shown.pageState === undefined) shown.pageState = await after.page.settled(DONE_PAGE_START_MS)
     emit(r.ok ? { schemaVersion: 1, ...shown } : { schemaVersion: 1, command: 'export', ...shown })
     await followDone(after, exportLog(values))
     return r.ok ? 0 : exitFor(r.reason)
@@ -483,6 +532,7 @@ async function cmdExport(dirs, values) {
     say(`fingerprint: ${r.fingerprint}`)
     say(`origin key: ${r.details.originKey}`)
     say(`check: PASS (${plain(r.details.reportPath, Infinity)})`)
+    for (const line of nextLines(r.next)) say(`next: ${plain(line, Infinity)}`)
     return 0
   }
   say(`exported: ${r.file}`)
@@ -490,18 +540,23 @@ async function cmdExport(dirs, values) {
   say(`sha256: ${r.sha256}`)
   say(`fingerprint: ${r.fingerprint}`)
   for (const n of r.notices) say(`notice: ${n}`)
-  say(`next: ${r.next.upload}`)
-  say(`next: ${r.next.pair}`)
+  for (const line of nextLines(r.next)) say(`next: ${line}`)
   await followDone(after, say)
   return 0
 }
 
+const DONE_PAGE_START_MS = 8000
+const span = (ms) => (ms % 60000 === 0 ? `${ms / 60000} minute(s)` : `${Math.round(ms / 1000)} seconds`)
+
 // The export is finished and reported; the done page may still offer the key pages for a while.
 async function followDone(after, print) {
   if (!after) return
-  print(`the done page offers the person the key pages; it stays open while their tab is open, for up to ${DONE_PAGE_MS / 60000} minutes, or until they close it or finish a key page there`)
+  print(`the done page offers the person the key pages for up to ${span(after.limitMs)}, or until they close it or finish a key page there. If it stays blank, its address works for ${span(after.limitMs)} after each time it is opened, in another browser too`)
+  if (after.page.state === 'no-script') print(PAGE_NOT_STARTED)
+  tellBlank(after.page, print)
   const k = await after.done.catch(() => null)
   if (k) for (const line of keyResultLines(k)) print(line)
+  else if (after.page.state !== 'running') print(`the done page ended without having started in a browser. The export is complete, and what the page offered works without it: ${after.without}`)
 }
 
 async function cmdExportMany(dirs, values) {
@@ -552,6 +607,7 @@ async function cmdExportMany(dirs, values) {
     for (const n of g.notices) say(`  notice: ${plain(n, 1000)}`)
   }
   for (const n of r.notices) say(`notice: ${n}`)
+  if (r.next) for (const line of nextLines(r.next)) say(`next: ${plain(line, Infinity)}`)
   if (!r.ok) say(`export stopped: ${r.message}`)
   return r.ok ? 0 : exitFor(r.reason)
 }
@@ -638,7 +694,7 @@ async function cmdKeygen(values) {
   for (const w of warnings ?? []) say(`warning: ${w}`)
   if (interactive) say(`key file: ${file}`)
   say(passphrase ? 'The key is protected by your passphrase; if you forget it the key cannot be opened.' : interactive ? 'The key has no passphrase; add one any time with: mpstudio key protect' : 'The key has no passphrase; mpstudio key protect opens a page where the person adds one')
-  say(replaced ? keyReplacedNotice(fingerprint(rawPublicKey(key)), { terminal: interactive }) : keyCreatedNotice(fingerprint(rawPublicKey(key)), { passphrase: Boolean(passphrase), terminal: interactive }))
+  say(replaced ? keyReplacedNotice(fingerprint(rawPublicKey(key)), { terminal: interactive }) : keyCreatedNotice(fingerprint(rawPublicKey(key)), { passphrase: Boolean(passphrase), terminal: interactive, folder }))
   if (!interactive && !isDefaultKeyFolder(folder)) say(CREATED_NON_DEFAULT)
   return 0
 }

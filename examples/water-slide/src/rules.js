@@ -22,6 +22,7 @@ export const TUNING = Object.freeze({
   syncBonus: 1.3,
   minPower: 0.45, // mashing never gives less than this share of a stroke
   fullStrokeGapS: 0.49, // the gap between one player's steps that gives a full stroke
+  weakStroke: 0.7, // a stroke under this share is weak: enough of them bring the tip to slow down
   teamScale: [1, 1.5, 1.35, 1.15, 1],
   // water and ring
   dragForward: 0.9,
@@ -181,11 +182,15 @@ export function createRules({ seats = [], courses = COURSES, options = {} } = {}
     let power = clamp((gap - 0.09) / (TUNING.fullStrokeGapS - 0.09), TUNING.minPower, 1)
     const base = power
     power *= 0.6 + 0.4 * clamp(strength ?? 1, 0, 1)
+    const weak = base < TUNING.weakStroke
     recent = recent.filter(r => t - r.t <= TUNING.syncWindowMs)
-    const partner = recent.some(r => r.seat !== seat)
-    if (partner) power *= TUNING.syncBonus
-    recent.push({ seat, t })
-    if (partner && t - lastSyncT > 300) {
+    const partners = recent.filter(r => r.seat !== seat)
+    if (partners.length) power *= TUNING.syncBonus
+    // Feet that run on the spot always land close to somebody else's: that is no agreement to count.
+    const real = base > TUNING.minPower
+    const synced = real && partners.some(r => r.real)
+    recent.push({ seat, t, real })
+    if (synced && t - lastSyncT > 300) {
       lastSyncT = t
       if (st.mode === 'play') st.syncs++
       emit({ type: 'sync', seat, player: seatList[seat].player, group: seatList[seat].group })
@@ -210,7 +215,7 @@ export function createRules({ seats = [], courses = COURSES, options = {} } = {}
     // A push from one side turns the ring away from that side; pushes from both sides cancel.
     st.yawRate -= Math.sign(dir.x) * Math.min(1, Math.abs(dir.x) / 0.6) * TUNING.spinImpulse * k * 0.8
     st.v = clamp(st.v, st.mode === 'play' ? TUNING.minSpeed : 0, TUNING.maxSpeed)
-    emit({ type: 'push', seat, player: seatList[seat].player, group: seatList[seat].group, deg: st.seats[seat].deg, power: k, sync: partner, weak: base < 0.7 })
+    emit({ type: 'push', seat, player: seatList[seat].player, group: seatList[seat].group, deg: st.seats[seat].deg, power: k, sync: synced, weak })
   }
 
   function physics(mode) {

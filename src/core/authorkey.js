@@ -642,9 +642,9 @@ export function describeAuthorKey(info) {
     info.fingerprint ? `author key: present, fingerprint ${info.fingerprint}` : 'author key: present (its fingerprint is unknown until it next signs, with mpstudio export)',
     info.protected === null ? 'passphrase: not read here (mpstudio key show, in a terminal, reads it)' : `passphrase: ${info.protected ? 'protected' : 'not protected (add one with: mpstudio key protect)'}`,
   ]
-  if (info.backupKnown === false) lines.push('backed up: unknown (the status record next to the key was not taken from the key by this version of Studio; it is trusted again after the next export or signing)', 'If you have no backup, make one now with: mpstudio key export <file>')
+  if (info.backupKnown === false) lines.push('backed up: unknown (the status record next to the key was not taken from the key by this version of Studio; it is trusted again after the next export or signing)', 'If you have no backup, make one now with: mpstudio key backup (it opens a page)')
   else if (info.backup) lines.push(`backed up: yes (${info.backup.at}; a backup was written and verified then, Studio cannot tell whether the file still exists)`)
-  else lines.push('backed up: never', 'If the key is lost you cannot update games you have already shared. Back it up now with: mpstudio key export <file>')
+  else lines.push('backed up: never', 'If the key is lost you cannot update games you have already shared. Back it up now with: mpstudio key backup (it opens a page)')
   lines.push(info.permissions === 'ok' ? 'file permissions: owner only' : `file permissions: ${info.permissions}`)
   if (info.leftoverTemps > 0) lines.push(`warning: ${info.leftoverTemps} leftover temporary file(s) in the key folder (names ending in .tmp, from an interrupted or partly failed key write); they can hold a copy of the key, so delete them`)
   return lines

@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createAuthorKey } from '../src/core/authorkey.js'
+import { defaultKeyFolder } from '../src/core/key-folder.js'
+import { leftToDo } from '../src/handoff/flows.js'
 import { unattendedPrompts } from '../src/handoff/prompts.js'
-import { answer, request } from './helpers.mjs'
+import { answer, MP, request } from './helpers.mjs'
 
 const state = async (h) => JSON.parse((await request(h, { path: '/api/state', token: true })).text)
 
@@ -36,11 +38,12 @@ test('confirm: the first call is yes, every later call (the key changed after th
   assert.equal(prompts.notices.length, 2)
 })
 
-test('confirmNoBackup is yes and leaves a notice', async () => {
+test('confirmNoBackup is yes and leaves the reminder to the list of what is left to do', async () => {
   const { prompts } = make({ verify: async () => true })
   assert.equal(await prompts.confirmNoBackup(['this author key has never been backed up.', 'Make one with: mpstudio key export <file>']), true)
-  assert.equal(prompts.notices.length, 2)
-  assert.match(prompts.notices[0], /never been backed up/)
+  assert.deepEqual(prompts.notices, [])
+  const { backup } = leftToDo({ info: { backup: null }, folder: defaultKeyFolder(), files: ['g.mpsg'] })
+  assert.match(backup, new RegExp(`no backup of it is recorded.*\`${MP} key backup\``))
 })
 
 test('askPassphrase shows the remembered summary, tells the caller where to go and returns what was typed', async () => {

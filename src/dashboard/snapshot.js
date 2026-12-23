@@ -9,7 +9,7 @@ import { plain } from '../core/export.js'
 import { CODES, sanitizeText } from '../core/findings.js'
 import { historyReport } from '../core/history.js'
 import { LISTING_NAME } from '../core/listing.js'
-import { LISTING_MAX_BYTES, listingFindings } from '../core/listing-rules.js'
+import { LISTING_MAX_BYTES, listingFindings, packedListing } from '../core/listing-rules.js'
 import { parseStrictJson } from '../core/json-strict.js'
 import { judgePadSetup, listFiles, PAD_SETUP_NAME, parseProjectConfig, PROJECT_FILE, usesPadSetup } from '../core/package.js'
 import { normalizePad, padProblem, PRESETS, SENSING_CELLS } from '../core/pad.js'
@@ -176,14 +176,14 @@ async function setupInfo(root, budget, config) {
   return { state: 'ok', layouts }
 }
 
-/** listing.json as counts and language tags only; null when the project has none that can be read. */
+/** listing.json as counts and the tags of the languages that have a text; null when the project has none that can be read. */
 async function listingInfo(root, budget, languages) {
   const file = await readBounded(root, join(root.real, LISTING_NAME), LIMITS.listingBytes, budget)
   if (!file.data) return null
-  const findings = listingFindings(file.data, { languages })
+  const findings = listingFindings(file.data, { languages, project: true })
   let tags = []
   try {
-    const texts = parseStrictJson(file.data, 8)?.texts
+    const texts = parseStrictJson(packedListing(file.data), 8)?.texts
     if (texts !== null && typeof texts === 'object' && !Array.isArray(texts)) tags = Object.keys(texts).slice(0, 32).map(t => plain(t, 40))
   } catch { /* counted in the findings */ }
   return { languages: tags, errors: findings.filter(f => f.severity === 'error').length, warnings: findings.filter(f => f.severity === 'warning').length }

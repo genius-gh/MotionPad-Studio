@@ -6,7 +6,7 @@ Category: many-players-on-one-mat. Mat technique M11. Source term: Fitts's law.
 
 **Add when** you design sequences of required cells, or shared and crowded layouts. **Not when** only one cell is ever used at a time.
 
-**Starting points (estimates).** Travel time between two cells: about 350 ms for a neighbour, plus about 200 ms per extra cell of distance (a corner to the opposite corner is two cells). Leave at least that much between consecutive targets for one player, and more for children. The centre is everyone's reach in shared layouts; avoid making it the busiest cell.
+**Starting points (estimates).** Travel time between two cells: about 350 ms for a neighbour, plus about 200 ms per extra cell of distance (a corner to the opposite corner is two cells). Leave at least that much between consecutive targets for one player, and more for children.
 
 ```js
 // src/mat-edge-safety.js

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { b64url, fingerprint, generateKey, originKey, publicKeyFromRaw, rawPublicKey, sigHeader, signManifest, verifyManifestSig } from '../src/core/keys.js'
 import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
-import { CODES, RUNTIME_VERSION } from '../src/core/spec.js'
+import { CODES, HOSTS_HAVE_RUNTIME, RUNTIME_VERSION } from '../src/core/spec.js'
 import { readPackage } from '../src/core/zip-read.js'
 import { fixtureFiles, makeFixtures } from './make-fixtures.mjs'
 import { rawZip } from './rawzip.mjs'
@@ -224,6 +224,30 @@ test('languages: export copies game.json "languages" into the manifest and refus
   for (const bad of ['en', ['en', 'En'], []]) {
     write({ languages: bad })
     await assert.rejects(collectPackage(await readProjectConfig(dir)), /cannot export: game\.json: languages/, JSON.stringify(bad))
+  }
+})
+
+test('export refuses a "minRuntime" newer than the runtime every app already out has, says why and what to do instead, and still takes the others', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mpstudio-minruntime-'))
+  mkdirSync(join(dir, 'dist'))
+  writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>t</title>')
+  const write = (extra) => writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'runtime', title: 'R', version: '1.0.0', entry: 'index.html', tags: ['arcade'], ...extra }))
+  const collected = async () => (await collectPackage(await readProjectConfig(dir))).manifest.minRuntime
+  assert.equal(HOSTS_HAVE_RUNTIME, '1.3')
+  for (const fine of [undefined, '1.0', '1.3']) {
+    write({ minRuntime: fine })
+    assert.equal(await collected(), fine)
+  }
+  for (const newer of ['1.4', '1.10', '2.0', '1.4.0', 1.4]) {
+    write({ minRuntime: newer })
+    await assert.rejects(collected(), (error) => {
+      assert.match(error.message, /^cannot export: game\.json: "minRuntime" .* newer than 1\.3.*refuse the whole game.*Leave it out and look for the newer member in the game instead$/)
+      return true
+    }, JSON.stringify(newer))
+  }
+  for (const unreadable of ['1', '1.3.0', 'new', 1, null, []]) {
+    write({ minRuntime: unreadable })
+    await assert.rejects(collected(), /^Error: cannot export: game\.json: "minRuntime" must be .*"1\.3"/, JSON.stringify(unreadable))
   }
 })
 

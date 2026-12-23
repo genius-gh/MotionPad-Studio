@@ -1,10 +1,11 @@
 // 霓虹九宮格: flow, clock and input. Screens: boot → title → howto → countdown → play → results.
 import { Sound } from './audio.js'
 import {
-  APPROACH_MS, BEATS_PER_BAR, ExitHold, HOME_CELL, TARGET_CELLS, COUNT_IN, OUTRO_BARS, SECTIONS, Scorer, beatSeconds,
-  cellCol, cellRow, coachLines, countInCalls, generateChart, multiplier, rank, tempoMap, timingSide,
+  APPROACH_MS, BEATS_PER_BAR, COACH_MS, ExitHold, HOME_CELL, RESULTS_LOCK_MS, RING_TAIL_MS, TARGET_CELLS, COUNT_IN, OUTRO_BARS, SECTIONS,
+  Scorer, beatSeconds, cellCol, cellRow, coachLines, countInCalls, eachRing, generateChart, multiplier, rank, tempoMap, timingSide,
 } from './logic.js'
 import { COLORS, Stage } from './scene.js'
+import { nextSteps, shownSteps } from './steps.js'
 import { HTML_KEYS, STRINGS, chooseLanguage, coachText } from './strings.js'
 
 const MP = window.MotionPad
@@ -16,14 +17,11 @@ const CHART = generateChart()
 const PLAY_START_MS = MAP.playStart * 1000
 const PLAY_END_MS = MAP.playEnd * 1000
 const RESULTS_AFTER_MS = PLAY_END_MS + 700
-const RESULTS_LOCK_MS = 1500
 const EXIT_HOLD_MS = 2000
 const RESUME_COUNT_MS = 3000
 const STAGE_FILES = ['assets/track.m4a', 'assets/hit-perfect.wav', 'assets/hit-good.wav', 'assets/miss.wav', 'assets/tap.wav', 'assets/count.wav', 'assets/go.wav', 'assets/results.wav']
 const BOOT_FILES = ['assets/title.wav', 'assets/select.wav']
 const COUNT_CALLS = countInCalls()
-// Ring trails stay drawn this long after the target while they fade out.
-const RING_TAIL_MS = 200
 const MISS_STREAK_HINT = 3
 
 // Demo choreography: { cells, at } steps repeating every `period` ms; the demo foot lifts off
@@ -41,7 +39,6 @@ const COUNT_FROM_MS = 650
 const COUNT_UP_MS = 900
 const COUNT_STEPS = 30
 const REVEAL_MS = 1450
-const COACH_MS = 1900
 
 // Every beat of the song in ms, for the pulse on the floor and the tiles.
 const BEATS = []
@@ -106,7 +103,17 @@ let T = STRINGS[lang]
 // Count-up text for the results, built once per results screen so the frames only pick from it.
 const countText = { score: [], combo: [], acc: [], p: [], g: [], m: [] }
 
-window.__probe = () => ({ state, score: scorer.score, combo: scorer.combo, paused, lang })
+window.__probe = () => {
+  const songMs = MP.now() - songOrigin
+  const screen = {
+    state, paused, loaded, loadFailed, startRequested, howtoOpen: screenMs >= HOWTO_MIN_MS, scorer, songMs,
+    drawnMs: resumeUntil ? pausedSongMs : songMs,
+    startHint: el.title.classList.contains('loaded'),
+    goHint: el.howto.classList.contains('ready'),
+    replayHint: !el.results.classList.contains('locked'),
+  }
+  return { state, score: scorer.score, combo: scorer.combo, paused, lang, next: nextSteps(screen), shown: shownSteps(screen) }
+}
 
 // --- language ------------------------------------------------------------------------------------
 
@@ -227,6 +234,11 @@ function toResults() {
   exitHold.reset()
   exitSent = false
   holdShown = -1
+}
+
+/** The tiles and the buttons say what a step does from the moment it does it. */
+function openResults() {
+  el.results.classList.remove('locked')
   for (const c of TARGET_CELLS) stage.setMood(c, c === 1 ? COLORS.leave : COLORS.replay, c === 1 ? 0.9 : 0.4)
   stage.setLabel(1, 1)
 }
@@ -580,6 +592,8 @@ function demo(d, judged) {
   }
 }
 
+const drawRing = (note, ahead) => stage.setRing(note.cell, ahead / APPROACH_MS, -ahead / 1000)
+
 function playFrame(now) {
   if (resumeUntil) {
     const left = resumeUntil - now
@@ -631,13 +645,7 @@ function playFrame(now) {
   }
 
   if (!resumeUntil) scorer.update(songMs, onMiss)
-  for (let i = scorer.first; i < CHART.length; i++) {
-    const n = CHART[i]
-    const ahead = n.ms - songMs
-    if (ahead > APPROACH_MS) break
-    if (scorer.state[i] !== 0 || ahead < -RING_TAIL_MS) continue
-    stage.setRing(n.cell, ahead / APPROACH_MS, -ahead / 1000)
-  }
+  eachRing(scorer, songMs, drawRing)
   updateHud(songMs)
   if (songMs >= RESULTS_AFTER_MS && scorer.done) toResults()
 }
@@ -656,7 +664,7 @@ function resultsFrame(dtMs) {
     coached = true
     el.results.classList.add('coached')
   }
-  if (screenMs >= RESULTS_LOCK_MS && el.results.classList.contains('locked')) el.results.classList.remove('locked')
+  if (screenMs >= RESULTS_LOCK_MS && el.results.classList.contains('locked')) openResults()
   if (!exitSent && exitHold.update(dtMs)) {
     exitSent = true
     MP.exit()

@@ -27,9 +27,11 @@ export function runCase(createMenu, c) {
     if (op === 'down' || op === 'up') take(m.feed({ type: op, player: a, key: b }))
     else if (op === 'tick') take(m.tick(a))
     else if (op === 'pointer') take(m.pointer(a))
-    else if (op === 'captain') take(m.setCaptain(a < 0 ? null : a))
+    else if (op === 'captain') take(m.setCaptain(a < 0 ? null : a)) // a hand in the game
+    else if (op === 'host') take(m.hostCaptain(a < 0 ? null : a))
     else if (op === 'page') m.setPage({ options: a, mode: b })
     else if (op === 'snap') log.push(snapshot(m))
+    else if (op === 'idle') log.push(`idle ${m.idleText}`)
     else throw new Error(`unknown step ${op}`)
   }
   return log

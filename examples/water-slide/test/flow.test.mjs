@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { COURSES } from '../src/courses.js'
 import { createAutopilot, menuMove, rng } from '../src/autopilot.js'
-import { COURSE_IDS } from '../src/flow.js'
-import { introKeys } from '../src/hud.js'
-import { POSITION_CELLS } from '../src/pad-map.js'
+import { COURSE_IDS, followHostCaptain } from '../src/flow.js'
+import { introKeys, tipFits } from '../src/hud.js'
+import { POSITION_CELLS, seatsFor } from '../src/pad-map.js'
 import { TUNING } from '../src/rules.js'
 import { createSession } from './session.mjs'
 
@@ -143,6 +143,148 @@ test('a captain who leaves hands the lead to the next player to step', () => {
   s.step(2, 'left')
   assert.equal(s.flow.menu.captain, 2)
 })
+
+// The captain the host names.
+/** The part of window.MotionPad the captain needs, the way a host with a captain behaves. */
+function fakeHost(captain) {
+  const listeners = []
+  return {
+    captain,
+    on(type, fn) { assert.equal(type, 'captainchange'); listeners.push(fn) },
+    name(player) { this.captain = player; for (const fn of listeners) fn({ type: 'captainchange', player }) },
+  }
+}
+/** A runtime from before the captain: no such member, and it throws for an event name it does not know. */
+const oldHost = () => ({ on(type) { throw new TypeError(`unknown event ${type}`) } })
+const leader = (s) => { const { captain, showMarker } = s.flow.menu; return [captain, showMarker] }
+
+test('the captain the host names leads from the start: their steps run the menu, the first to step does not', () => {
+  const s = createSession('cross2', { count: 2 })
+  followHostCaptain(fakeHost(1), s.flow)
+  assert.deepEqual(leader(s), [1, true])
+  titleReady(s)
+  assert.deepEqual(s.step(0, 'right').map(e => e.type), ['wave'])
+  s.step(1, 'right')
+  assert.equal(s.flow.menu.focus, 'course1')
+})
+
+test('player 0 can be the captain the host names', () => {
+  const s = createSession('pairs4', { count: 3 })
+  followHostCaptain(fakeHost(0), s.flow)
+  titleReady(s)
+  s.step(2, 'left')
+  assert.deepEqual(leader(s), [0, true])
+})
+
+test('the host\'s captain is a player index; the number and shape drawn are those of their group', () => {
+  const s = createSession('pairs4', { players: [3, 1] })
+  followHostCaptain(fakeHost(0), s.flow)
+  const { number, shape } = s.flow.menu.marker(s.flow.menu.captain)
+  assert.deepEqual([number, shape], [4, 'diamond'])
+})
+
+test('the host changes the captain while the game is paused, on a menu: it holds at once', () => {
+  const s = createSession('cross2', { count: 2 })
+  const host = fakeHost(0)
+  followHostCaptain(host, s.flow)
+  titleReady(s)
+  s.rules.pause()
+  host.name(1)
+  assert.deepEqual(leader(s), [1, true])
+  s.rules.resume()
+  s.adv(1600)
+  s.step(1, 'right')
+  assert.equal(s.flow.menu.focus, 'course1')
+})
+
+test('the host changes the captain in the middle of a run, playing or paused: the run goes on, the results are the new captain\'s', () => {
+  const s = createSession('pairs4', { count: 3 })
+  const host = fakeHost(0)
+  followHostCaptain(host, s.flow)
+  titleReady(s)
+  s.flow.pointer('course0')
+  s.flow.pointer('start')
+  s.adv(5000)
+  assert.equal(s.st.mode, 'play')
+  host.name(2)
+  assert.deepEqual(leader(s), [2, true])
+  s.rules.pause()
+  host.name(1)
+  assert.deepEqual(leader(s), [1, true])
+  s.rules.resume()
+  s.adv(100)
+  assert.equal(s.st.mode, 'play')
+  assert.equal(s.st.seats.length, 3)
+  s.st.mode = 'results'
+  s.st.modeT = 0
+  s.adv(3000)
+  assert.deepEqual(s.step(0, 'left').map(e => e.type), ['wave'])
+  s.step(1, 'right')
+  s.adv(150)
+  assert.equal(s.flow.menu.focus, 'next')
+})
+
+test('while the host names the captain a touch on a badge changes nothing; once it names nobody it does again', () => {
+  const s = createSession('cross2', { count: 2 })
+  const host = fakeHost(0)
+  followHostCaptain(host, s.flow)
+  titleReady(s)
+  assert.deepEqual(s.flow.setCaptain(1), [])
+  assert.deepEqual(leader(s), [0, true])
+  host.name(null)
+  assert.deepEqual(leader(s), [null, false])
+  s.step(1, 'front')
+  assert.deepEqual(leader(s), [1, true], 'nobody named: the first to step leads')
+  s.flow.setCaptain(0)
+  assert.deepEqual(leader(s), [0, true])
+})
+
+test('when the captain stands still the bar says where they are changed: in the app while the host names them, else by hand', () => {
+  const s = createSession('cross2', { count: 2 })
+  const host = fakeHost(0)
+  followHostCaptain(host, s.flow)
+  titleReady(s)
+  for (let i = 0; i < 24; i++) { s.adv(1000); s.step(1, 'right') }
+  assert.equal(s.flow.menu.idleHint, true)
+  assert.match(s.flow.menu.idleText, /in the app/)
+  host.name(null)
+  assert.match(s.flow.menu.idleText, /by hand/)
+})
+
+test('a captain the host named who leaves loses the lead; the one it names next has it', () => {
+  const s = createSession('pairs4', { count: 3 })
+  const host = fakeHost(2)
+  followHostCaptain(host, s.flow)
+  s.flow.setPlayers(seatsFor('pairs4', 2))
+  assert.equal(s.flow.menu.captain, null)
+  host.name(1)
+  assert.deepEqual(leader(s), [1, true])
+})
+
+test('the host names the captain among players the game has not taken in yet: it holds once it has', () => {
+  const s = createSession('pairs4', { count: 2 })
+  const host = fakeHost(0)
+  followHostCaptain(host, s.flow)
+  host.name(2)
+  s.flow.setPlayers(seatsFor('pairs4', 3))
+  assert.deepEqual(leader(s), [2, true])
+})
+
+for (const [what, host] of [['a runtime without the captain', oldHost()], ['a host that names nobody', fakeHost(null)]]) {
+  test(`${what}: the first to step leads, a badge changes it, a lone player leads from the start`, () => {
+    const s = createSession('cross2', { count: 2 })
+    followHostCaptain(host, s.flow)
+    titleReady(s)
+    assert.deepEqual(leader(s), [null, false])
+    s.step(1, 'front')
+    assert.deepEqual(leader(s), [1, true])
+    s.flow.setCaptain(0)
+    assert.deepEqual(leader(s), [0, true])
+    const lone = createSession('cross2', { count: 1 })
+    followHostCaptain(host, lone.flow)
+    assert.deepEqual(leader(lone), [0, false])
+  })
+}
 
 // The ready page.
 function toReady(layout, options) {
@@ -428,4 +570,16 @@ test('seats 3,1 on pairs4: the dense players keep their groups for number, colou
   assert.deepEqual([0, 1].map(p => s.flow.menu.marker(p).number), [4, 2])
   assert.deepEqual([0, 1].map(p => s.flow.menu.marker(p).shape), ['diamond', 'square'])
   assert.ok(s.st.seats[1].deg > 0 && s.st.seats[0].deg < 0, 'group 1 is left of group 3')
+})
+
+test('no tip lies over the ready page, the countdown or its last word: a tip waits for the run', () => {
+  const s = titleReady(createSession('pairs4', { count: 4 }))
+  s.flow.pointer('course0')
+  assert.equal(tipFits(s.st), false, 'the ready page has its own words there')
+  s.flow.pointer('start')
+  while (s.st.mode === 'countdown') { assert.equal(tipFits(s.st), false, 'only the number shows'); s.adv(100) }
+  assert.equal(s.st.mode, 'play')
+  assert.equal(tipFits(s.st), false, 'the last word is still fading')
+  s.adv(1000)
+  assert.equal(tipFits(s.st), true)
 })

@@ -2,10 +2,11 @@
 // their own module; this file feeds mat events in, runs the frame loop and connects the parts.
 import { Sound, MUSIC_FILE, SOUND_FILES } from './audio.js'
 import { COURSES } from './courses.js'
-import { createFlow } from './flow.js'
-import { createHud } from './hud.js'
+import { createFlow, followHostCaptain } from './flow.js'
+import { createHud, tipFits } from './hud.js'
 import { createMenuView } from './menu-ui.js'
 import { createRules } from './rules.js'
+import { nextSteps, shownSteps } from './steps.js'
 import { HTML_LANG, createText, fontOf, pickLanguage } from './strings.js'
 import { createView } from './view.js'
 
@@ -53,6 +54,7 @@ const menuView = createMenuView(document.getElementById('menu'), {
   onCaptain: (player) => flow.setCaptain(player),
 })
 hud.onCaptain((player) => flow.setCaptain(player))
+followHostCaptain(MP, flow)
 const menuLabels = () => {
   const label = {}
   COURSES.forEach((c, i) => {
@@ -66,6 +68,7 @@ const menuLabels = () => {
 }
 
 let tipAt = -1e9
+let tipKey = null
 const shown = {}
 let lastSyncPop = -1e9
 let weakRun = 0
@@ -75,11 +78,12 @@ let lastSeatCount = st.seats.length
 const clockNow = () => MP.now()
 
 function tip(key, now, { once = false, gap = 9000, ms = 4200 } = {}) {
-  if (once && shown[key]) return
+  if (!tipFits(st) || (once && shown[key])) return
   if (now - (shown[`t${key}`] ?? -1e9) < 24000 || now - tipAt < gap) return
   shown[key] = true
   shown[`t${key}`] = now
   tipAt = now
+  tipKey = key
   hud.showTip(t(key), ms)
 }
 
@@ -160,13 +164,15 @@ try {
 function watchSeats(now) {
   const seats = seatsNow()
   if (seats.length !== lastSeatCount || JSON.stringify(seats) !== JSON.stringify(st.seats.map(s => ({ player: s.player, group: s.group, cells: s.cells })))) {
-    if (seats.length < lastSeatCount && st.mode !== 'title') { hud.showTip(t('leave'), 5000); tipAt = now }
+    if (seats.length < lastSeatCount && st.mode !== 'title') { hud.showTip(t('leave'), 5000); tipKey = 'leave'; tipAt = now }
     lastSeatCount = seats.length
     flow.setPlayers(seats)
   }
 }
 
 window.__probe = () => ({
+  next: nextSteps(st, flow),
+  shown: shownSteps(st, flow, hud.el.tip.classList.contains('show') ? tipKey : null),
   state: st.mode,
   layout,
   score: st.mode === 'play' || st.mode === 'finish' ? Math.round(st.s) + st.stars * 100 : st.result?.score ?? 0,

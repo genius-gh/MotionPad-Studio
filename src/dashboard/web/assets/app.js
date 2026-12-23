@@ -343,7 +343,7 @@
     try {
       lang = await (await fetch('/assets/lang/en.json', { cache: 'no-store', credentials: 'omit' })).json()
     } catch {
-      document.getElementById('main').textContent = 'The dashboard text could not be loaded.'
+      // Without its text the page cannot say more than the words it came with, so they stay.
       return
     }
     document.documentElement.lang = lang.lang

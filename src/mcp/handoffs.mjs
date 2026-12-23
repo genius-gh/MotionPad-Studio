@@ -14,7 +14,8 @@ const sleep = (ms) => new Promise((ok) => { setTimeout(ok, ms).unref() })
 /**
  * A session is { id, kind, key, close(), peek() }: peek() is the state right now, null while the
  * person is still needed, else { state, result? } with state one of done, cancelled, timeout, stopped.
- * detail() (optional) is a short public word for how far the person's step has come. A session whose peek() settles for good (it never goes back to null) is dropped after it was read.
+ * detail() (optional) is a short public word for how far the person's step has come; info.page (optional) is the
+ * watchPage of its page, reported as pageState while the step waits, and afterwards when the page never ran. A session whose peek() settles for good (it never goes back to null) is dropped after it was read.
  */
 export function createHandoffs({ keepFinishedMs = KEEP_FINISHED_MS } = {}) {
   const sessions = new Map()
@@ -57,13 +58,14 @@ export function createHandoffs({ keepFinishedMs = KEEP_FINISHED_MS } = {}) {
     /** Waits up to waitMs for the person's step to end, then reports it; a finished session is dropped once read. */
     async status(id, waitMs = 0) {
       const s = sessions.get(id)
+      const pageState = () => (s.info?.page ? { pageState: s.info.page.state } : {})
       if (!s) throw new StudioError('no such handoff: it was never started here, or it finished and was already read, or it expired', 'E_ARGS')
       const until = Date.now() + waitMs
       let now = s.peek()
       while (now === null && Date.now() < until) { await sleep(100); now = s.peek() }
-      if (now === null) return { state: 'waiting-for-person', ...(s.detail ? { detail: s.detail() } : {}) }
+      if (now === null) return { state: 'waiting-for-person', ...(s.detail ? { detail: s.detail() } : {}), ...pageState() }
       forget(id)
-      return now
+      return pageState().pageState === 'running' ? now : { ...now, ...pageState() }
     },
     async closeAll() {
       const all = [...sessions.values()]

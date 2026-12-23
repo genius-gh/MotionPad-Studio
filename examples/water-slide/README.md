@@ -27,8 +27,9 @@ the mat with your feet, use MotionPad Play, the app that plays Plaza's games on 
 - Collect stars, ride the boost pads, avoid rocks, gate posts and the banks, and cross the finish
   line. Three courses: a lazy river, a winding rapids, and a falls course with narrow stretches and
   drops.
-- Pushes by different players within a fraction of a second add up (a "sync push"). A steady rhythm
-  pushes harder than mashing.
+- Pushes by different players within a fraction of a second add up. When both have real force they
+  are a "sync push", which scores. A steady rhythm pushes harder than mashing, and mashing never
+  makes a sync push.
 - One side pushing alone spins the ring and leans it into the bank. Take turns, or push together.
 - There is no fail state. A team that struggles gets some help: after a long time the water tows
   the ring along, and when a player stops pushing for 12 s the others get a little help steering
@@ -36,9 +37,12 @@ the mat with your feet, use MotionPad Play, the app that plays Plaza's games on 
 
 ### Menus
 
-The first player to step is the captain (crown and seat number on the screen) and runs the course
-choice and the results page with their feet; the hint bar at the bottom draws the tiles to step, lit
-in the captain's colour. Other players' steps only make them wave. Anyone can also touch an option.
+One player is the captain (crown and seat number on the screen) and runs the course choice and the
+results page with their feet; the hint bar at the bottom draws the tiles to step, lit in the
+captain's colour. Other players' steps only make them wave. Anyone can also touch an option. The
+captain is the one the player app names (`MotionPad.captain`), and a change there holds at once, also
+while the game is paused or in a run. When the app names nobody, the first player to step leads and a
+touch on a seat's badge makes that seat captain.
 The "ready" page before the first run is for everyone: each player steps once; after a wait the
 captain can start with those who are ready.
 
@@ -104,6 +108,8 @@ otherwise adapts); `?layout=cross2` or `?layout=pairs4` (with `&players=2..4`) p
   tests and the screenshot script.
 - `src/flow.js`, `menu.js`: what a step does on each screen. `menu.js` is a copy of the starter
   kit's menu module; `flow.js` joins it to the rules and has no DOM.
+- `src/steps.js`: the steps that would help now and the steps the screen asks for now, which
+  `window.__probe()` reports for simulated players (`mpstudio playtest . --play`).
 - `src/world.js`, `view.js`, `track.js`, `textures.js`: three.js rendering.
 - `src/hud.js`, `menu-ui.js`, `shapes.js`, `strings.js`, `audio.js`, `main.js`: interface, text
   (four languages), sound, wiring.
@@ -113,8 +119,8 @@ otherwise adapts); `?layout=cross2` or `?layout=pairs4` (with `&players=2..4`) p
   checks the game is on the screen it names and stops otherwise).
 - `tools/subset-font.py <tc|sc|jp> <variable-font.ttf>`: one font subset per script, each holding
   every character its languages show, including the hint-bar words of `menu.js`. The few characters
-  the Simplified Chinese and Japanese source fonts lack are drawn by the Traditional Chinese subset,
-  which every language lists second.
+  the Simplified Chinese source font lacks are drawn by the Traditional Chinese subset, which every
+  language lists second.
 - `tools/cover.mjs`: draws `public/cover.webp` with the game's own view in headless Chrome, at
   3840 x 2160 scaled to 1920 x 1080. `tools/cover-scene.js` holds where the run stops and the camera.
 - `licenses/`: three.js (MIT) and Noto Sans TC, SC and JP (SIL OFL 1.1).

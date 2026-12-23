@@ -14,10 +14,9 @@ files of their own (lavahop-sc-*, lavahop-jp-*) that the game puts in front of t
 the characters the Traditional Chinese file does not have, and those it has but their font draws
 differently (punctuation sits differently, some strokes differ); the rest comes from the
 Traditional Chinese file. So a player sees each character drawn the way their language draws it,
-and nobody's game loads glyphs another language needs: the distance fields are a texture as tall
-as the next power of two, and a few more glyphs can double it. Static files rather than one
-variable font: the build pre-renders every glyph as a size-independent distance field, so no
-glyph is rasterised or uploaded while the game runs.
+and nobody's game loads glyphs another language needs, which would make its texture taller.
+Static files rather than one variable font: the build pre-renders every glyph as a
+size-independent distance field, so no glyph is rasterised or uploaded while the game runs.
 """
 import json
 import os

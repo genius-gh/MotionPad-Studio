@@ -128,7 +128,7 @@ export function createMenuView(host, { onPick = () => {}, onCaptain = () => {} }
         const text = `${seat.number}${ticked ? ' ✓' : ''}`
         setHtml(badge, `${crowned ? CROWN : ''}${shapeSvg(seat.shape)}<span>${text}</span>`)
       }
-      banner.textContent = menu.changed && page.captainNow ? page.captainNow(captainLook.number) : ''
+      banner.textContent = menu.changed && captainLook && page.captainNow ? page.captainNow(captainLook.number) : ''
       hint.style.setProperty('--seat', colour)
       const line = hint.firstChild
       if (menu.idleHint) {

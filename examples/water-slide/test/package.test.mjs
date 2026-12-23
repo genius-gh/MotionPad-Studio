@@ -66,10 +66,10 @@ test('game.json declares exactly the languages the game has tables for', () => {
   for (const tag of game.languages) assert.ok(STRINGS[pickLanguage(tag)], tag)
 })
 
-// The signs the Simplified Chinese and Japanese source fonts do not have, drawn by the Traditional
-// Chinese subset that comes next in their font lists. Anything else missing from a subset is a
-// subset that has to be cut again.
-const TC_DRAWS = { tc: '', sc: '×←↑↓↖↗↘↙★✓漩', jp: '×←↑↓↖↗↘↙★✓' }
+// The signs the Simplified Chinese source font does not have, drawn by the Traditional Chinese
+// subset that comes next in its font list. Anything else missing from a subset is a subset that
+// has to be cut again.
+const TC_DRAWS = { tc: '', sc: '×←↑↓↖↗↘↙★✓漩', jp: '' }
 
 test('every character the game can show is in its language\'s font subset, except the listed signs the Traditional Chinese one draws', () => {
   const has = Object.fromEntries(Object.keys(FONTS).map((id) => [id, new Set(readFileSync(join(ROOT, FONTS[id].chars), 'utf8'))]))

@@ -12,6 +12,7 @@ const PILL := Vector2(240.0, 68.0)
 const OPTION := Vector2(560.0, 84.0)
 const PLATE := Color(0.08, 0.11, 0.2, 0.78)
 const SOFT := Color("c8d6f0")
+const FEET: Array[String] = ["left", "right"]
 
 var flow: Flow
 var font: Font
@@ -71,13 +72,65 @@ func _draw() -> void:
 				_big(Strings.t("finish"), Color("ffd84a"))
 	if s in [Flow.S.TITLE, Flow.S.SELECT, Flow.S.GRID, Flow.S.PODIUM]:
 		_hint_strip()
-		if flow.menu.changed():
-			_text(Strings.t("captain_now") % flow.captain_number(), Vector2(view.x * 0.5, 262.0), 56, Color("ffd84a"), 1, Look.INK, 8, view.x - 200.0)
+		if flow.menu.changed() and flow.menu.captain >= 0:
+			# Under the title's plate, which reaches down to 300; the other screens have room higher up.
+			var y := 350.0 if s == Flow.S.TITLE else 262.0
+			_text(Strings.t("captain_now") % flow.captain_number(), Vector2(view.x * 0.5, y), 56, Color("ffd84a"), 1, Look.INK, 8, view.x - 200.0)
 	if banner_t > 0.0 and s != Flow.S.FINISH:
 		_big(Strings.t(banner_key), Color("ffd84a"), minf(1.0, banner_t * 3.0))
 	if paused:
 		var words: Array[Array] = [[Strings.t("paused"), view * 0.5, 110, Color.WHITE, 1, Look.INK, 10]]
 		overlay.veil(Color(0.05, 0.08, 0.16, 0.7), words)
+
+
+## The steps the screen asks for now, read from what _draw puts up, for the simulated players of
+## `mpstudio playtest --play` (window.__probe().shown): { "player", "key" }, without a key when the
+## words name no tile. Only a player's own card names a foot; the pair in the middle of the title
+## shows everyone how the feet take turns.
+func prompts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if paused:
+		return out
+	var seated := flow.menu.seated()
+	match flow.state:
+		Flow.S.TITLE:
+			for seat in seated:
+				if not flow.menu.ticks().has(seat):
+					out.append({ "player": seat })
+		Flow.S.SELECT, Flow.S.PODIUM:
+			if flow.menu.idle_hint():
+				return out
+			if flow.menu.captain < 0:
+				for seat in seated:
+					out.append({ "player": seat })
+			for item in flow.hint_items():
+				if item["key"] is Array:
+					for key in item["key"]:
+						out.append({ "player": flow.menu.captain, "key": key })
+		_:
+			for seat in seated:
+				var r := flow.sim.racers[seat]
+				if _says_wake(r):
+					out.append({ "player": seat })
+				elif _cues(r):
+					out.append({ "player": seat, "key": FEET[_lit_foot(r)] })
+	return out
+
+
+## The foot a cue lights: on a player's card the one to step next, the other than their last stroke.
+## Before any stroke, and for the pair on the title, which is nobody's, the feet take turns by the clock.
+func _lit_foot(r: Racer = null) -> int:
+	return int(clock / 0.6) % 2 if r == null or r.last_foot < 0 else 1 - r.last_foot
+
+
+func _says_wake(r: Racer) -> bool:
+	return not r.awake and flow.state != Flow.S.TITLE
+
+
+func _cues(r: Racer) -> bool:
+	if flow.state == Flow.S.RACE:
+		return r.awake and not r.finished and r.idle_t >= Flow.REMIND_AFTER
+	return flow.state in [Flow.S.GRID, Flow.S.COUNT] and r.strokes < Flow.GRID_READY_STROKES
 
 
 # A line of words, set smaller when it would be wider than `max_w`.
@@ -132,15 +185,14 @@ func _card(r: Racer) -> void:
 		art.sprite(self, "crown", o + Vector2(40.0, 1.0))
 	if flow.state in [Flow.S.TITLE, Flow.S.GRID] and flow.menu.ticks().has(r.seat):
 		art.sprite(self, "tick", o + Vector2(CARD.x - 36.0, 30.0))
-	var show_hint := flow.state in [Flow.S.GRID, Flow.S.COUNT] and r.strokes < Flow.GRID_READY_STROKES
-	if not r.awake and flow.state != Flow.S.TITLE:
+	if _says_wake(r):
 		_text(Strings.t("wake"), o + Vector2(228, 64), 34, Color.WHITE, 1, Look.INK, 5, CARD.x - 120.0)
 		return
-	var foot := 0 if fmod(clock, 1.2) < 0.6 else 1
+	var foot := _lit_foot(r) if _cues(r) else -1
 	for i in 2:
 		var pad := Rect2(o + Vector2(118 + i * 98, 14), Vector2(86, 62))
 		var lit: bool = r.held[i]
-		var cue := show_hint and foot == i
+		var cue := foot == i
 		var fill := Color("ffe45c") if lit else (Color(1, 1, 1, 0.88) if cue else Color(1, 1, 1, 0.16))
 		art.plate(self, pad, 14.0, fill, color if cue or lit else Color(1, 1, 1, 0.3), 4.0)
 		var ink := Look.INK if (lit or cue) else Color(1, 1, 1, 0.9)
@@ -171,7 +223,7 @@ func _title() -> void:
 
 
 func _foot_demo(c: Vector2) -> void:
-	var step := int(clock / 0.6) % 2
+	var step := _lit_foot()
 	for i in 2:
 		var pad := Rect2(c + Vector2(-130 + i * 140, -42), Vector2(120, 84))
 		var on := step == i
@@ -281,7 +333,9 @@ func _podium() -> void:
 		var block := Rect2(Vector2(x - 150, base_y - h), Vector2(300, h + 40))
 		art.plate(self, block, 18.0, metals[place].darkened(0.1), Look.INK, 5.0)
 		art.plate(self, Rect2(block.position, Vector2(300, 34)), 18.0, metals[place])
-		_text(str(place + 1), block.position + Vector2(150, 96), 100, Look.INK)
+		# The low blocks have less room under their top edge than the number is tall.
+		var room := h + 6.0
+		_text(str(place + 1), block.position + Vector2(150, minf(96.0, 34.0 + room * 0.5)), mini(100, int(room * 0.75)), Look.INK)
 		var seat: int = res["group"]
 		var awake: bool = res["awake"]
 		var bob := absf(sin(clock * 3.0 + float(place))) * 10.0 if place == 0 and awake else 0.0

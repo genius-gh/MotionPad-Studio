@@ -4,7 +4,7 @@ Category: correctness-and-testing. Source terms: Determinism, Fixed timestep, Re
 
 **What.** One seeded random source, game rules on a fixed time step, and all input as timestamped events. Then a recorded list of events replays exactly, and a second round with a different seed differs on purpose.
 
-**Add when** always for anything with randomness or timers, and for every game you want to test. **Not as** a reason to freeze the rendering: draw at the display rate, step the rules at a fixed rate.
+**Add when** the game has randomness or timers and you want to test it. **Not as** a reason to freeze the rendering: draw at the display rate, step the rules at a fixed rate.
 
 **Starting points.** Rule step of 16 ms (or 1000/30). Seed taken from a constant in tests and from the clock at the start of a real session. Never call `Math.random()` or `randf()` inside rules.
 

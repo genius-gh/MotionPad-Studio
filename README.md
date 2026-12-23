@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset=".github/media/opening-en.png">
+<img src=".github/media/opening-en.gif" alt="MotionPad Studio: say the idea, play it with your feet. Eight paper notes on a tool wall turn into a floor mat, one click of the wrench at a time" width="100%">
+</picture>
+
 <h1>MotionPad Studio</h1>
 
 <p><b>Your AI agent builds a floor-mat web game, tests it, and hands you a signed game package.</b></p>
@@ -13,7 +18,7 @@
 
 <p><b>English</b> · <a href=".github/README.zh-Hant.md">繁體中文</a> · <a href=".github/README.zh-Hans.md">简体中文</a> · <a href=".github/README.ja.md">日本語</a></p>
 
-<img src=".github/media/hero.jpg" alt="Six screens from the example games and the page Studio opens for a phone scan: a rhythm game on a nine-cell grid, a water slide, a side-scroller, a hopping game, a kart race and a QR code" width="100%">
+<img src=".github/media/hero.jpg" alt="The covers of the five example games, Neon Grid, Water Slide, Lantern Trail, Lava Hop and Pedal Pals, and the page with a QR code that Studio opens for a phone scan" width="100%">
 
 </div>
 
@@ -28,7 +33,7 @@ Paste these to your coding agent (Claude Code, Codex or any agent that can run c
 **1. Install and start a game**
 
 ```text
-Install MotionPad Studio for me and start a floor-mat game.
+Install MotionPad Studio for me and start a mat game.
 1. Check that Node.js is version 24 or newer. If it is not, tell me how to upgrade it; do not install it yourself.
 2. Ask me first, then run `npm install -g motionpad-studio`. If it fails, stop and ask me what to do; do not install it into this folder instead, and do not switch to npx.
 3. Run `mpstudio doctor` (on Windows, `mpstudio.cmd doctor`) and tell me in plain words what this computer lacks.
@@ -40,10 +45,16 @@ Never type a passphrase for me and do not upload anything.
 **2. Continue in a folder that already has a game** (Studio installed)
 
 ```text
-This folder is a MotionPad floor-mat game. Run `mpstudio init .` to connect the rules, then read `mpstudio skill motionpad-game` and carry on.
+This folder is a MotionPad mat game. Run `mpstudio init .` to connect the rules, then read `mpstudio skill motionpad-game` and carry on.
 ```
 
-**3. Finish and try it on a phone**
+**3. Bring in a game you already have** (Studio installed)
+
+```text
+I already have a web game in <folder>. Work on a copy. Run `mpstudio doctor`, read `mpstudio skill adapt-game` and follow it: tell me what is missing before you change anything, and ask me which actions must stay.
+```
+
+**4. Finish and try it on a phone**
 
 ```text
 Check the game, fix what fails, and export a signed package. If a step needs me (a passphrase or a QR code), open the page and tell me what to do there. When it is done, tell me where the file is and how to get it onto my phone.
@@ -55,7 +66,7 @@ Along the way, say what you want in your own words. Some examples and what they 
 |---|---|
 | "Two players: one runs, one jumps. Use three.js." | `mat-game-design` picks a layout and the position names for each player; `webgl-game` builds it on the `webgl-3d` kit. Godot 4 is the other route (`godot-game`). |
 | "Players keep missing the tiles." | `technique-picker` offers forgiveness and wider windows from its list, records what was chosen in `DESIGN-CHOICES.md`, and `playtest` runs again. |
-| "Add a title screen and a level select we can step through." | Menus run by the first player to step (the captain), also touchable; the kits ship the menu module. |
+| "Add a title screen and a level select we can step through." | Menus run by the captain (the one the player app names, else the first to step), also touchable; the kits ship the menu module. |
 | "Add music." | `game-audio` prepares sound that clears the mat; `check --session-audio` measures everything the game plays. |
 | "Is it ready?" | `check` runs a static scan, a headless session per mat layout and the sound measurement, and the agent quotes PASS or each finding with what to do. |
 | "Export it." | `export` builds, checks and signs `<id>.mpsg`. If it says `waiting-for-person`, the agent tells you what the page asks and waits. |
@@ -100,6 +111,19 @@ codex plugin add motionpad-studio@motionpad-studio
 
 Each release raises one version number, the one in `package.json`, which the plugin manifests copy. Claude Code updates the plugin only when that number changes: run `claude plugin marketplace update motionpad-studio` and `claude plugin update motionpad-studio@motionpad-studio`, or turn on auto-update for the marketplace under `/plugin` (it is off by default). In Codex run `codex plugin marketplace upgrade motionpad-studio`. Update the tools with `npm install -g motionpad-studio@latest` (from a release file: the same `npm install -g` line again), or in a clone with `git pull` and `npm ci`. A game project is updated with `mpstudio upgrade <dir>`: it prints a plan, writes with `--apply`, and never overwrites a file you changed. `mpstudio doctor` says which of the tools, the skills and the project is behind, and [CHANGELOG.md](CHANGELOG.md) says what changed and what an older project should do.
 
+## In the Claude or ChatGPT desktop app
+
+Connect Studio once, and the AI in the app builds, checks, previews and exports by itself: the tools run on your computer and you type no commands. Both ways are for Windows and macOS; [docs/mcp.md](docs/mcp.md) has every step, removing and updating, and says what has been confirmed in the real apps so far. You need Google Chrome.
+
+- **Claude**: download [motionpad-studio.mcpb](https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.mcpb), double-click it and choose the folder for your games. There is no Node.js to install (only the 3D kit needs it). Then start a task in Cowork or Code with that same folder: a plain chat can build, check, preview and export a game that is already there, but not write one. Connected: **+ > Connectors** lists MotionPad Studio. Remove: **Uninstall** under **Settings > Desktop app > Extensions**. Update: download the file again and install it the same way.
+- **ChatGPT**: install Node.js 24 or newer and run `npm install -g motionpad-studio` once. In **Settings > MCP servers > Add server** choose **STDIO**, command `mpstudio-mcp`, arguments `--root` and the full path of the folder for your games; save and select **Restart**. Then open that folder as a project. Connected: `/mcp` lists it. Remove: delete it on the same page. Update: `npm install -g motionpad-studio@latest`.
+
+Then say:
+
+```text
+Use the MotionPad Studio tools. Read the skill motionpad-game first, then make a mat game with me in a new folder: <your idea>. The tools run on this computer: do not ask me to run commands or scripts.
+```
+
 ## One folder, several agents
 
 Several agents (Claude Code, Codex, or several sessions of one) can each make a game in the same folder. Set it up this way:
@@ -137,7 +161,7 @@ An idea becomes a prototype you can play within minutes, then the loop repeats u
 
 | Step | What runs | What you get |
 |---|---|---|
-| Idea | `mat-game-design`, `technique-picker` | `CONCEPT.md`, `DESIGN-CHOICES.md`, a layout |
+| Idea | `mat-game-design`, `technique-picker` | a layout and a short design note: one for a small game (`DESIGN-CHOICES.md`), two for a larger one (`CONCEPT.md` as well) |
 | Prototype | `create`, `build`, `preview` | a game you play with the keyboard |
 | Playtest | `playtest` | screenshots at chosen game states |
 | Check | `check` | static scan, a headless session per layout, sound measurement |
@@ -175,9 +199,10 @@ Every option, exit code and limit: [docs/commands.md](docs/commands.md).
 
 ## Use with AI agents
 
-- **Skills** (`skills/`): plain files an agent reads with `mpstudio skill <name>`, entry point `motionpad-game`. They cover design, the stacks, sound, playtest and check, and export, and say which tool runs at each step. They work with or without the plugin.
+- **Skills** (`skills/`): plain files an agent reads with `mpstudio skill <name>`, entry point `motionpad-game`. They cover design, bringing in a game you already have, the look, the stacks, sound, playtest and check, and export, and say which tool runs at each step. They work with or without the plugin.
 - **MCP** (`src/mcp/`): the same tools over stdio, including `export`, `pair`, `dashboard`, `keygen`, `key_show`, `init` and `skill`. `mpstudio init --mcp` adds it to a game folder. A tool that needs a person answers `waiting-for-person`, and the agent calls `handoff_status` after you say you are done. See [docs/mcp.md](docs/mcp.md).
-- **Plugin** (`plugin/`): both together for Claude Code and Codex, loaded from the clone.
+- **An AI that cannot run commands on your computer** (a chat, or a desktop app whose shell is somewhere else) works through the MCP server, which runs on your computer: [the page for it](skills/motionpad-game/references/no-shell.md) says how to connect the Claude desktop app once, and has three scripts to double-click for when no server is possible. Give your AI that page.
+- **Plugin** (`plugin/`): both together for Claude Code and Codex, installed with the two lines for each under Install, or loaded from a clone.
 
 A project is trusted input: building it runs its scripts. Do not point an agent at a project you did not write or read.
 
@@ -225,4 +250,4 @@ Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Licence
 
-MotionPad Studio is open source under the Apache License 2.0 and may be used commercially. It does not include, and grants no rights in, the floor mat's sensing and transmission technology, which is protected by patents of Genius Holdings Co., Ltd. Taiwan Branch. The floor mat, its firmware and the MotionPad app are covered by their own terms, which do not permit reverse engineering. The licence does not grant the name "MotionPad", though your work may say it is compatible with MotionPad. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md).
+MotionPad Studio is open source under the Apache License 2.0 and may be used commercially. It does not include, and grants no rights in, the mat's sensing and transmission technology, which is protected by patents of Genius Holdings Co., Ltd. Taiwan Branch. The mat, its firmware and the MotionPad app are covered by their own terms, which do not permit reverse engineering. The licence does not grant the name "MotionPad", though your work may say it is compatible with MotionPad. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md).

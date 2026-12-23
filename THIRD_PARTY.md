@@ -47,12 +47,12 @@ Games made from the kits and the examples carry their own notices in `public/lic
 | three.js 0.187.0 | `examples/water-slide` (installed with npm, bundled into the game; text in `examples/water-slide/public/licenses/`) | MIT |
 | Noto Sans TC, SC, JP (subsets) | `examples/water-slide` (`public/fonts/ui*.woff2`; text in `examples/water-slide/licenses/` and `public/licenses/`) | SIL Open Font License 1.1 |
 | Noto Sans TC, SC, JP (subsets) | `examples/pedal-pals` (`project/fonts/pedalpals-*black.ttf`; text in `examples/pedal-pals/licenses/` and `public/licenses/`) | SIL Open Font License 1.1 |
-| Godot Engine 4.7 | `examples/pedal-pals` (not in this repository; the engine's licence text is written into the game at build time) | MIT |
+| Godot Engine 4.7 | `examples/pedal-pals` (the engine is not in this repository; `public/index.audio.worklet.js` and `public/index.audio.position.worklet.js` derive from two of its files, text in `examples/pedal-pals/licenses/`; the licence text is also written into the game at build time) | MIT |
 | Noto Sans CJK, Traditional Chinese, Simplified Chinese and Japanese (glyphs baked into `public/assets/font-*.webp`, and the title on `public/cover.webp`) | `examples/lantern-trail` (text in `examples/lantern-trail/licenses/` and `public/licenses/`) | SIL Open Font License 1.1 |
 
 ## npm dependencies
 
-Installed with `npm ci`, not copied into this repository. Exact versions and integrity hashes are in `npm-shrinkwrap.json`; each package's own licence travels with it in `node_modules`.
+Installed with `npm ci`, not copied into this repository. Exact versions and integrity hashes are in `npm-shrinkwrap.json`; each package's own licence travels with it in `node_modules`. The bundle for the Claude desktop app (`motionpad-studio.mcpb`) does carry them: the packages of that file which are not development ones, transitive dependencies included, each with its own licence text, under `server/node_modules`.
 
 | Package | Used for | Licence |
 |---|---|---|

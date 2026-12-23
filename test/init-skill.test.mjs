@@ -82,7 +82,7 @@ test('init keeps the person\'s AGENTS.md text, replaces only what lies between t
   assert.ok(once.startsWith(own + '\n<!-- motionpad:begin '), once)
 
   // An older block with text the person changed inside the markers, and text of theirs after it.
-  const stale = once.replace(`begin ${VERSION} `, 'begin 0.0.1 ').replace('## MotionPad floor-mat game', '## edited inside') + '\nAfter the block: mine too.\n'
+  const stale = once.replace(`begin ${VERSION} `, 'begin 0.0.1 ').replace('## MotionPad mat game', '## edited inside') + '\nAfter the block: mine too.\n'
   writeFileSync(join(dir, 'AGENTS.md'), stale)
   const r = cli(['init', dir])
   assert.equal(r.status, 0, r.stderr)

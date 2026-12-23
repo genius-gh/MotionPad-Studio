@@ -4,7 +4,7 @@ Category: readability-from-distance. Source terms: Legibility at distance, Safe 
 
 **What.** The screen is read from two to four metres. Text and icons are large and high contrast, the most important thing is the biggest and brightest, and everything important stays inside an inset margin so a TV that crops the edges or a phone notch does not hide it.
 
-**Add when** always. **Not as** tiny captions or HUD in the corners.
+**Add by default. Not as** tiny captions or HUD in the corners.
 
 **Starting points (tune on a real TV at real distance).** Smallest important text at least 5 percent of the screen height; an inset margin of 5 percent on every side; one focal element per screen. The target to step next is the strongest contrast on screen.
 

@@ -4,7 +4,7 @@
 import { ATTACK, CAMERA, DT, GROUND_Y, PLAYER, REVIVE, SCORE, STAGE, TICK_MS, W } from './params.js'
 import { createMenu } from './menu.js'
 import { mulberry32 } from './rng.js'
-import { STAGE_COUNT, stageDef, standable } from './levels.js'
+import { STAGE_COUNT, clearOfGaps, stageDef, standable } from './levels.js'
 import { addItem, collectItems, spawnGroupUnits, updateEnemies, updateItems, updateOrbs, updateShocks, hitTargets, vanishAll, spawnBoss } from './enemies.js'
 import { helperThink } from './ai.js'
 
@@ -21,6 +21,9 @@ const WAVE_TICKS = 24
 const OPTION_START = 'start'
 const OPTION_AGAIN = 'again'
 const OPTION_TITLE = 'title'
+
+/** Where the heroes stand when a stage begins. */
+const startX = (i) => 300 - i * 110
 
 function makePlayer(id, helper) {
   return {
@@ -45,6 +48,7 @@ export function createGame({ players = 1, seed = 1, startStage = 0, lang = 'en',
     menu: createMenu({ seats: Array.from({ length: nPlayers }, () => [...SEAT_KEYS]), groups: Array.from({ length: nPlayers }, (_, i) => groups[i] ?? i), options: [OPTION_START], lang }),
     s: null,
   }
+  let host = null
   g.emit = (type, data = {}) => { if (g.events.length < 600) g.events.push({ type, ...data }) }
   g.s = freshRun(g)
   g.s.mode = 'title'
@@ -58,13 +62,32 @@ export function createGame({ players = 1, seed = 1, startStage = 0, lang = 'en',
   g.teamStrike = (e, p) => teamStrike(g, e, p)
   g.startRun = () => startRun(g)
   g.pointer = (id) => (g.s.mode === 'stage' ? [] : handleMenu(g, g.menu.pointer(id)))
-  g.setCaptain = (p) => (g.s.mode === 'stage' ? [] : handleMenu(g, g.menu.setCaptain(p)))
+  // A hand picked a captain in the game. The host's captain is changed in the host, or the two
+  // would disagree.
+  g.setCaptain = (p) => (g.s.mode === 'stage' || host !== null ? [] : handleMenu(g, g.menu.setCaptain(p)))
+  // The host named a captain (a player index) or nobody (null); it holds at once, in a stage too.
+  g.hostCaptain = (p) => {
+    if (p === host) return []
+    host = p
+    g.menu.hostNamed = p !== null
+    return handleMenu(g, g.menu.setCaptain(p))
+  }
   g.setLang = (l) => g.menu.setLang(l)
   g.pressJump = (p) => pressJump(g, p)
   g.pressAttack = (p) => pressAttack(g, p)
   g.setDir = (p, d) => setDir(p, d)
   g.releaseAll = () => { for (const p of g.s.players) { p.held.left = p.held.right = p.held.attack = false; p.rel.left = p.rel.right = 0 } }
   return g
+}
+
+/**
+ * Keeps the game's captain the host's: MotionPad.captain, then every captainchange. An older
+ * runtime has no such member and throws for the event's name, so the member is looked for first.
+ */
+export function followHostCaptain(MP, g) {
+  if (!('captain' in MP)) return
+  g.hostCaptain(MP.captain)
+  MP.on('captainchange', (e) => g.hostCaptain(e.player))
 }
 
 function freshRun(g) {
@@ -114,7 +137,7 @@ function loadStage(g, index) {
   s.clearLines = null
   s.players.forEach((p, i) => {
     const alive = i < g.nPlayers || p.helper
-    p.x = p.px = 300 - i * 110
+    p.x = p.px = startX(i)
     p.y = p.py = GROUND_Y
     p.vx = p.vy = 0
     p.onGround = true
@@ -284,7 +307,7 @@ function updatePlayer(g, p) {
   const intent = left && right ? 0 : left ? -1 : right ? 1 : 0
   if (intent !== 0 || p.held.attack || p.jumpBuf > 0) p.idle = 0; else p.idle++
   if (intent !== 0 && !p.atk) p.face = intent
-  if (intent !== 0 && g.s.stageIndex === 0 && !p.helper && Math.abs(p.x - 300) > 60) s.tut.walk[p.id] = true
+  if (intent !== 0 && g.s.stageIndex === 0 && !p.helper && Math.abs(p.x - startX(p.id)) > 60) s.tut.walk[p.id] = true
 
   const control = p.onGround ? 1 : PLAYER.airControl
   const target = intent * PLAYER.speed
@@ -327,7 +350,7 @@ function updatePlayer(g, p) {
   if (landedOn !== null) {
     if (!p.onGround) { p.landed = 8; g.emit('land', { p: p.id, x: p.x, y: landedOn, vy: p.vy }) }
     p.y = landedOn; p.vy = 0; p.onGround = true; p.coyote = PLAYER.coyoteTicks
-    if (landedOn === GROUND_Y && standable(def, p.x, 60)) p.safeX = p.x
+    if (landedOn === GROUND_Y && clearOfGaps(def, p.x, 60)) p.safeX = p.x
   } else if (p.onGround) {
     // Walked off an edge: coyote time keeps the jump available a moment longer.
     p.onGround = false

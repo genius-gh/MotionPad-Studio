@@ -6,9 +6,9 @@ import { pathToFileURL } from 'node:url'
 import { createProject, kitFiles, KITS, kitHash } from '../src/core/create.js'
 import { initProject } from '../src/core/init.js'
 import { VERSION } from '../src/core/package.js'
-import { applyUpgrade, KIT_GROUPS, lineDiff, upgradePlan } from '../src/core/upgrade.js'
+import { applyUpgrade, KIT_GROUPS, KIT_NEEDS, lineDiff, upgradePlan } from '../src/core/upgrade.js'
 import { connectMcp, run } from './helpers.mjs'
-import { madeWith012, NEW_IN_KIT, STUDIO_ROOT, temp } from './kit-helpers.mjs'
+import { madeWith, madeWith012, NEW_IN_KIT, STUDIO_ROOT, temp } from './kit-helpers.mjs'
 
 const gameJson = (dir) => JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8'))
 const setGameJson = (dir, config) => writeFileSync(join(dir, 'game.json'), `${JSON.stringify(config, null, 2)}\n`)
@@ -209,10 +209,10 @@ function tree(dir, base = dir, out = {}) {
 
 const kitText = (kit, path) => readFileSync(join(STUDIO_ROOT, KIT_DIRS[kit], ...path.split('/')), 'utf8')
 
-test('a project made with Studio 0.1.2: upgrade lists the kit\'s menu files with the tile pictures pad-setup.json lays out, writes nothing, and --apply puts this kit\'s in', async () => {
+test('a project made with Studio 0.1.2: upgrade lists the kit files changed since, writes nothing, and --apply puts this kit\'s in', async () => {
   const menus = {
-    'webgl-2d': { 'src/menu.js': /export function setupSeats\(/, 'src/menu-ui.js': /glyph\.turn/ },
-    godot: { 'project/scripts/menu.gd': /static func setup_seat\(/, 'project/scripts/board.gd': /func _glyph_tile\(/, 'project/test/menu_test.gd': /glyph_vectors\.json/ },
+    'webgl-2d': { 'src/menu.js': /export function setupSeats\(/, 'src/menu-ui.js': /glyph\.turn/, 'src/main.js': /game\.languages/ },
+    godot: { 'project/scripts/menu.gd': /static func setup_seat\(/, 'project/scripts/board.gd': /func _glyph_tile\(/, 'project/test/menu_test.gd': /glyph_vectors\.json/, 'project/test/menu_vectors.json': /after a page change steps do nothing/, 'project/scripts/motionpad.gd': /null when a host sends none/, 'shell/boot.js': /captain: -1/ },
   }
   for (const kit of ['webgl-2d', 'godot']) {
     const dir = await madeWith012(`012-${kit}`, kit)
@@ -252,7 +252,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // kit's file in its place, --apply, and the change made again on the kit's new file, never the old
 // file copied back (the kit's tests next to it can stop the build). Over MCP a line loses its indent.
 const takeLines = (mine, put, kit, { copy = `copy your ${esc(mine)} to a folder outside the project`, move = '', indent = true } = {}) => new RegExp([
-  `(is|are) held with ${esc(mine)}: the kit's files of a group, a module and the tests that test it, are taken together or not at all\\. To take (it|them):`,
+  `(is|are) held with ${esc(mine)}: the kit's files of a group, a module with the tests that test it and the file that calls it, are taken together or not at all\\. To take (it|them):`,
   `${indent ? ' {9}' : ''}1\\. ${copy}`,
   `${indent ? ' {9}' : ''}2\\. ${put} \\(a new project has it: mpstudio create <another folder> --kit ${kit}\\)`,
   `${indent ? ' {9}' : ''}3\\. run mpstudio upgrade --apply again: it writes (it|them)`,
@@ -260,32 +260,16 @@ const takeLines = (mine, put, kit, { copy = `copy your ${esc(mine)} to a folder 
   `${indent ? ' {12}' : ''}with a copy from step 1, git diff --no-index <your copy> ${esc(mine)} lists every line that differs: yours \\(-\\), the kit's \\(\\+\\)\n`,
 ].join('\n'))
 
-// The author's menu module a conflict, with the kit's files that test it changed (held) and a file
-// that only draws the menu changed (written on its own). Godot: a project as Studio 0.1.2 made it.
-// No Studio version changed the webgl-3d menu test, so that project is made up from a new one: as
-// if the kit's menu.js and menu-ui.js had been other files when it was made, and its test had come later.
+// The author's menu module a conflict, with the kit's files that test it and the one that calls what
+// it gained changed (held), and a file that only draws or feeds the menu changed (written on its own).
 const MENU_CONFLICTS = [
-  { kit: 'godot', mine: 'project/scripts/menu.gd', held: ['project/test/glyph_vectors.json', 'project/test/menu_test.gd'], alone: ['project/scripts/board.gd'], kitLine: /setup_seat/ },
-  { kit: 'webgl-3d', mine: 'src/menu.js', held: ['test/menu.test.mjs'], alone: ['src/menu-ui.js'] },
+  { version: '0.1.2', kit: 'godot', mine: 'project/scripts/menu.gd', held: ['project/scripts/board.gd', 'project/test/glyph_vectors.json', 'project/test/menu_test.gd', 'project/test/menu_vectors.json'], needs: 'project/scripts/board.gd', alone: ['project/scripts/motionpad.gd', 'shell/boot.js'], kitLine: /setup_seat/ },
+  { version: '0.2.0', kit: 'webgl-3d', mine: 'src/menu.js', held: ['src/main.js', 'test/menu.test.mjs'], needs: 'src/main.js', alone: ['src/menu-ui.js'] },
 ]
 
-async function menuConflict(name, { kit, mine }) {
-  if (kit === 'godot') {
-    const dir = await madeWith012(name, kit)
-    return { dir, changed: changeTop(dir, mine, kit) }
-  }
-  const dir = await fresh(name, kit)
-  const changed = changeTop(dir, mine, kit)
-  const ui = join(dir, 'src', 'menu-ui.js')
-  const older = `${readFileSync(ui, 'utf8')}// an older kit's line\n`
-  writeFileSync(ui, older)
-  rmSync(join(dir, 'test', 'menu.test.mjs'))
-  const config = gameJson(dir)
-  config.studio.files[mine].kit = FAKE
-  config.studio.files['src/menu-ui.js'] = { kit: FAKE, project: kitHash('menu-ui.js', Buffer.from(older)) }
-  delete config.studio.files['test/menu.test.mjs']
-  setGameJson(dir, config)
-  return { dir, changed }
+async function menuConflict(name, { version, kit, mine }) {
+  const dir = await madeWith(version, name, kit)
+  return { dir, changed: changeTop(dir, mine, kit) }
 }
 
 test('the author\'s menu module a conflict: the kit\'s files that test it are held with it and none is written, the records stay and the next plan holds them again; a file that only draws the menu is written', async () => {
@@ -304,12 +288,13 @@ test('the author\'s menu module a conflict: the kit\'s files that test it are he
     const before = tree(dir)
     const records = gameJson(dir).studio.files
     const shown = run(['upgrade', dir])
-    for (const path of held) assert.match(shown.stdout, new RegExp(`^held {5}${path.replaceAll('.', '\\.')}: not written \\(goes with ${mine.replaceAll('.', '\\.')}, a conflict`, 'm'), `${kit} ${path}`)
+    for (const path of held) assert.match(shown.stdout, new RegExp(`^held {5}${esc(path)}: not written \\(${path === c.needs ? `needs the kit's ${esc(mine)}, which is not written` : `goes with ${esc(mine)}, a conflict`}`, 'm'), `${kit} ${path}`)
     assert.match(shown.stdout, takeLines(mine, `replace ${esc(mine)} with the kit's`, kit))
     assert.match(shown.stdout, new RegExp(`1 conflict\\(s\\) never written, ${held.length} held, `))
     const json = JSON.parse(run(['upgrade', dir, '--json']).stdout)
-    assert.deepEqual(json.files.find(f => f.path === held[0]).heldBy, [mine])
-    assert.match(json.files.find(f => f.path === held[0]).note, /a conflict: the kit's files of a group are written together or not at all/)
+    const tested = held.find(p => p !== c.needs)
+    assert.deepEqual(json.files.find(f => f.path === tested).heldBy, [mine])
+    assert.match(json.files.find(f => f.path === tested).note, /a conflict: the kit's files of a group are written together or not at all/)
     const r = run(['upgrade', dir, '--apply'])
     assert.equal(r.status, 0, r.stderr)
     assert.match(r.stdout, new RegExp(`${alone.length} file\\(s\\) written, 1 conflict\\(s\\) left as they are, ${held.length} held;`))
@@ -362,7 +347,9 @@ test('a project nobody changed since 0.1.2 has no held file: every group is offe
 
 test('a kit module the author moved is removed and holds its group as a conflict does: nothing of the group is written, the records stay, the next plan says the same; the kit\'s file back at its path frees it', async () => {
   const mine = 'project/scripts/menu.gd'
-  const held = ['project/test/glyph_vectors.json', 'project/test/menu_test.gd']
+  const tests = ['project/test/glyph_vectors.json', 'project/test/menu_test.gd', 'project/test/menu_vectors.json']
+  const held = ['project/scripts/board.gd', ...tests]
+  const alone = ['project/scripts/motionpad.gd', 'shell/boot.js']
   const dir = await madeWith012('moved-godot', 'godot')
   // MatMenu is found by its class_name in scripts/ui/ too, so the game still runs with it there.
   mkdirSync(join(dir, 'project', 'scripts', 'ui'))
@@ -371,24 +358,25 @@ test('a kit module the author moved is removed and holds its group as a conflict
   assert.equal(statusOf(plan, mine), 'removed')
   for (const path of held) assert.deepEqual([statusOf(plan, path), plan.files.find(f => f.path === path).heldBy], ['held', [mine]], path)
   assert.deepEqual([...plan.files.find(f => f.path === mine).holds].sort(), held)
-  assert.equal(statusOf(plan, 'project/scripts/board.gd'), 'update')
+  for (const path of alone) assert.equal(statusOf(plan, path), 'update', path)
   const shown = run(['upgrade', dir])
   assert.match(shown.stdout, new RegExp(`^removed {2}${esc(mine)}: you removed or moved it \\(upgrade looks only where the kit has it\\); not added back, nor the kit's files that go with it$`, 'm'))
-  for (const path of held) assert.match(shown.stdout, new RegExp(`^held {5}${esc(path)}: not written \\(goes with ${esc(mine)}, removed: the kit's files of a group are written together or not at all\\)$`, 'm'))
+  for (const path of tests) assert.match(shown.stdout, new RegExp(`^held {5}${esc(path)}: not written \\(goes with ${esc(mine)}, removed: the kit's files of a group are written together or not at all\\)$`, 'm'))
+  assert.match(shown.stdout, new RegExp(`^held {5}project/scripts/board\\.gd: not written \\(needs the kit's ${esc(mine)}, which is not written\\)$`, 'm'))
   assert.match(shown.stdout, takeLines(mine, `put the kit's ${esc(mine)} back at that path`, 'godot', { copy: `if you moved ${esc(mine)}, move yours to a folder outside the project`, move: `, and move ${esc(mine)} again if you had moved it, or delete it again if you had deleted it` }))
   const before = tree(dir)
   const records = gameJson(dir).studio.files
   const r = run(['upgrade', dir, '--apply'])
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /applied: 1 file\(s\) written, 0 conflict\(s\) left as they are, 2 held;/)
+  assert.match(r.stdout, /applied: 2 file\(s\) written, 0 conflict\(s\) left as they are, 4 held;/)
   const after = tree(dir)
   for (const path of held) assert.equal(after[path], before[path], `${path} is not written`)
   for (const path of [mine, ...held]) assert.deepEqual(gameJson(dir).studio.files[path], records[path], path)
   const next = await upgradePlan(dir)
-  const notBoard = (p) => shape(p).filter(([path]) => path !== 'project/scripts/board.gd')
-  assert.deepEqual(notBoard(next), notBoard(plan))
+  const notAlone = (p) => shape(p).filter(([path]) => !alone.includes(path))
+  assert.deepEqual(notAlone(next), notAlone(plan))
   // Nothing to write is not up to date while a group is held.
-  assert.match(run(['upgrade', dir]).stdout, /nothing to write; 0 conflict\(s\) stay yours, 2 held: the lines above say how to take a held group\n$/)
+  assert.match(run(['upgrade', dir]).stdout, /nothing to write; 0 conflict\(s\) stay yours, 4 held: the lines above say how to take a held group\n$/)
   writeFileSync(join(dir, ...mine.split('/')), kitText('godot', mine))
   const ready = await upgradePlan(dir)
   assert.equal(statusOf(ready, mine), 'current')
@@ -401,7 +389,8 @@ test('a kit test the author deleted holds the module it tests the same way, and 
   rmSync(join(dir, ...gone.split('/')))
   const plan = await upgradePlan(dir)
   assert.equal(statusOf(plan, gone), 'removed')
-  for (const path of ['project/scripts/menu.gd', 'project/test/glyph_vectors.json']) assert.deepEqual([statusOf(plan, path), plan.files.find(f => f.path === path).heldBy], ['held', [gone]], path)
+  // board.gd too, one step on: it calls what the kit's menu.gd gained, and that menu.gd is held.
+  for (const path of ['project/scripts/menu.gd', 'project/scripts/board.gd', 'project/test/glyph_vectors.json', 'project/test/menu_vectors.json']) assert.deepEqual([statusOf(plan, path), plan.files.find(f => f.path === path).heldBy], ['held', [gone]], path)
   assert.match(run(['upgrade', dir]).stdout, takeLines(gone, `put the kit's ${esc(gone)} back at that path`, 'godot', { copy: `if you moved ${esc(gone)}, move yours to a folder outside the project`, move: `, and move ${esc(gone)} again if you had moved it, or delete it again if you had deleted it` }))
 })
 
@@ -444,15 +433,18 @@ function fakeDocument() {
   return { createElement }
 }
 
-test('webgl-2d: with the author\'s menu.js from Studio 0.1.2 a conflict, --apply writes the kit\'s menu-ui.js, which draws what that menu.js gives it', async () => {
+test('webgl-2d: with the author\'s menu.js from Studio 0.1.2 a conflict, --apply holds the kit\'s main.js, which calls what the new menu.js gained, and writes menu-ui.js, which draws what the older one gives', async () => {
   const dir = await madeWith012('012-ui-webgl-2d', 'webgl-2d')
   const changed = changeTop(dir, 'src/menu.js', 'webgl-2d')
   const plan = await upgradePlan(dir)
-  assert.deepEqual([statusOf(plan, 'src/menu.js'), statusOf(plan, 'src/menu-ui.js'), plan.counts.held], ['conflict', 'update', 0])
+  assert.deepEqual([statusOf(plan, 'src/menu.js'), statusOf(plan, 'src/menu-ui.js'), statusOf(plan, 'src/main.js'), plan.counts.held], ['conflict', 'update', 'held', 1])
   const { diff } = plan.files.find(f => f.path === 'src/menu.js')
   assert.ok(diff.some(l => l.startsWith('-') && l.includes('my own seat table')) && diff.some(l => l.startsWith('+') && /setupSeat/.test(l)), diff.join('\n'))
   const applied = await applyUpgrade(dir)
   assert.deepEqual(applied.written, ['src/menu-ui.js'])
+  const built = run(['build', dir])
+  assert.equal(built.status, 0, built.stderr)
+  assert.doesNotMatch(built.stdout + built.stderr, /warning/)
   assert.equal(readFileSync(join(dir, 'src', 'menu.js'), 'utf8'), changed)
   assert.equal(readFileSync(join(dir, 'src', 'menu-ui.js'), 'utf8'), kitText('webgl-2d', 'src/menu-ui.js'))
 
@@ -472,9 +464,88 @@ test('webgl-2d: with the author\'s menu.js from Studio 0.1.2 a conflict, --apply
     assert.match(hint.innerHTML, /<svg class="pad"[^>]*>.*<rect class="lit" /)
     assert.doesNotMatch(hint.innerHTML, /transform=/)
     assert.equal(hint['aria-label'], menu.hint)
+    // That module still says "changed" for a moment after its captain is cleared.
+    menu.setCaptain(1)
+    menu.setCaptain(null)
+    assert.equal(menu.changed, true)
+    view.update(menu, { title: 'Upgrade Test', subtitle: '', labels: { play: 'Play', how: 'How to play' }, show: true })
+    assert.equal(host.children.find(k => k.className === 'banner').textContent, '')
   } finally {
     if (had) Object.defineProperty(globalThis, 'document', had)
     else delete globalThis.document
+  }
+})
+
+// The kit files 0.3.0's host captain changed, for a project as Studio 0.2.0 made it.
+const SINCE_020 = {
+  'webgl-2d': ['src/main.js', 'src/menu-ui.js', 'src/menu.js'],
+  'webgl-3d': ['src/main.js', 'src/menu-ui.js', 'src/menu.js', 'test/menu.test.mjs'],
+  godot: ['project/scripts/board.gd', 'project/scripts/menu.gd', 'project/scripts/motionpad.gd', 'project/test/menu_test.gd', 'project/test/menu_vectors.json', 'shell/boot.js'],
+}
+const waiting = (plan) => plan.files.filter(f => f.status !== 'current').map(f => [f.path, f.status])
+
+test('a project made with Studio 0.2.0: every kit file changed since is offered, none held, and --apply puts this kit\'s in', async () => {
+  for (const [kit, paths] of Object.entries(SINCE_020)) {
+    const dir = await madeWith('0.2.0', `020-${kit}`, kit)
+    const plan = await upgradePlan(dir)
+    assert.equal(plan.recorded, '0.2.0')
+    assert.deepEqual(waiting(plan), paths.map(p => [p, 'update']), kit)
+    assert.deepEqual((await applyUpgrade(dir)).written, paths)
+    for (const path of paths) assert.equal(readFileSync(join(dir, path), 'utf8'), kitText(kit, path), `${kit} ${path}`)
+  }
+})
+
+// Nearly every project: the author wrote their own main.js or board.gd. It runs with the kit's new
+// menu module, so it holds nothing.
+test('a project made with Studio 0.2.0 whose main.js or board.gd the author rewrote still gets the kit\'s menu module; only that file is a conflict', async () => {
+  for (const [kit, mine] of [['webgl-2d', 'src/main.js'], ['webgl-3d', 'src/main.js'], ['godot', 'project/scripts/board.gd']]) {
+    const dir = await madeWith('0.2.0', `020-mine-${kit}`, kit)
+    const changed = changeTop(dir, mine, kit)
+    const plan = await upgradePlan(dir)
+    const others = SINCE_020[kit].filter(p => p !== mine)
+    assert.deepEqual([statusOf(plan, mine), plan.counts.held], ['conflict', 0], kit)
+    assert.deepEqual((await applyUpgrade(dir)).written, others, kit)
+    assert.equal(readFileSync(join(dir, mine), 'utf8'), changed)
+    if (kit !== 'webgl-2d') continue
+    const built = run(['build', dir])
+    assert.equal(built.status, 0, built.stderr)
+    assert.doesNotMatch(built.stdout + built.stderr, /warning/)
+  }
+})
+
+test('godot: board.gd calls both menu.gd and motionpad.gd, so either one the author changed holds it, and with both the steps name both', async () => {
+  const board = 'project/scripts/board.gd'
+  const menu = 'project/scripts/menu.gd'
+  const pad = 'project/scripts/motionpad.gd'
+  const one = await madeWith('0.2.0', '020-pad-godot', 'godot')
+  changeTop(one, pad, 'godot')
+  const first = await upgradePlan(one)
+  assert.deepEqual(waiting(first), SINCE_020.godot.map(p => [p, { [board]: 'held', [pad]: 'conflict' }[p] ?? 'update']))
+  assert.deepEqual(first.files.find(f => f.path === board).heldBy, [pad])
+  assert.match(run(['upgrade', one]).stdout, takeLines(pad, `replace ${esc(pad)} with the kit's`, 'godot'))
+
+  const two = await madeWith('0.2.0', '020-both-godot', 'godot')
+  changeTop(two, pad, 'godot')
+  changeTop(two, menu, 'godot')
+  const plan = await upgradePlan(two)
+  assert.deepEqual(plan.files.find(f => f.path === board).heldBy, [menu, pad])
+  assert.deepEqual(plan.files.find(f => f.path === 'project/test/menu_test.gd').heldBy, [menu])
+  const shown = run(['upgrade', two]).stdout
+  assert.equal(shown.match(/are held with/g).length, 1, 'one set of steps for what is held together')
+  assert.match(shown, new RegExp(`the kit's ${esc(board)}, project/test/menu_test\\.gd, project/test/menu_vectors\\.json are held with ${esc(menu)}, ${esc(pad)}: `))
+  assert.match(shown, new RegExp(`2\\. replace ${esc(menu)}, ${esc(pad)} with the kit's \\(a new project has them: `))
+  for (const path of [menu, pad]) writeFileSync(join(two, path), kitText('godot', path))
+  const ready = await upgradePlan(two)
+  assert.deepEqual(waiting(ready), ['project/scripts/board.gd', 'project/test/menu_test.gd', 'project/test/menu_vectors.json', 'shell/boot.js'].map(p => [p, 'update']))
+})
+
+test('every path of the kit needs is a file of its kit, and no file needs itself', async () => {
+  for (const [kit, needs] of Object.entries(KIT_NEEDS)) {
+    const files = new Set((await kitFiles(kit)).map(f => f.path))
+    for (const [path, wanted] of Object.entries(needs)) {
+      for (const p of [path, ...wanted]) assert.ok(files.has(p), `${kit}: ${p} is not in the kit`)
+      assert.ok(wanted.length > 0 && !wanted.includes(path), `${kit} ${path}`)
+    }
   }
 })
 
@@ -614,7 +685,7 @@ test('a kit change to AGENTS.md is an update, not a conflict, and --apply keeps 
 test('upgrade plans a missing or older rules block, --apply writes it, and the author\'s text around it stays', async () => {
   const dir = await fresh('rules')
   const path = join(dir, 'AGENTS.md')
-  const withOld = readFileSync(path, 'utf8').replace(/<!-- motionpad:begin \S+/, '<!-- motionpad:begin 0.0.1').replace('## MotionPad floor-mat game', '## Old rules')
+  const withOld = readFileSync(path, 'utf8').replace(/<!-- motionpad:begin \S+/, '<!-- motionpad:begin 0.0.1').replace('## MotionPad mat game', '## Old rules')
   writeFileSync(path, withOld)
   let plan = await upgradePlan(dir)
   assert.equal(statusOf(plan, 'AGENTS.md'), 'current', 'the block is not the author\'s')

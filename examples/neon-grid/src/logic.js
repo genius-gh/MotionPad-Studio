@@ -85,6 +85,8 @@ export function mulberry32(seed) {
 
 /** The visual approach of a note: its ring starts closing this long before the target. */
 export const APPROACH_MS = 1200
+/** A ring trail stays drawn this long after the target while it fades out. */
+export const RING_TAIL_MS = 200
 /** Below this gap the next note must be at most one step from the previous one. */
 export const TIGHT_GAP_MS = 750
 
@@ -270,6 +272,15 @@ export class Scorer {
   }
 }
 
+/** Calls visit(note, aheadMs) for every note whose ring is on the screen at song time `ms`. */
+export function eachRing(scorer, ms, visit) {
+  for (let i = scorer.first; i < scorer.notes.length; i++) {
+    const ahead = scorer.notes[i].ms - ms
+    if (ahead > APPROACH_MS) break
+    if (scorer.state[i] === 0 && ahead >= -RING_TAIL_MS) visit(scorer.notes[i], ahead)
+  }
+}
+
 export const RANKS = Object.freeze([['S', 0.95], ['A', 0.85], ['B', 0.7], ['C', 0.5], ['D', 0]])
 
 export function rank(accuracy) {
@@ -310,6 +321,11 @@ export function coachLines(counts, total) {
   else if (next) tip = 'beat'
   return { next, tip }
 }
+
+/** The coach's line comes up this long into the results, after the numbers and the rank. */
+export const COACH_MS = 1900
+/** Before this no step, hold or touch on the results counts: feet still in the song would clear the score unread. */
+export const RESULTS_LOCK_MS = 3000
 
 /**
  * The exit gesture on the results screen: arms only on a fresh press of the exit cell after the

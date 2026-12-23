@@ -1,7 +1,7 @@
 {
   "id": "lava-hop",
   "title": "熔岩跳格",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "tags": [
     "arcade",
     "dodge",
@@ -46,7 +46,8 @@
     ],
     "tests": [
       "res://dev/run_tests.gd",
-      "res://dev/test_language.gd"
+      "res://dev/test_language.gd",
+      "res://dev/test_steps.gd"
     ],
     "static": "public",
     "engineLicenses": "licenses/godot-engine.txt"

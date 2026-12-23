@@ -4,7 +4,7 @@ Category: pacing-and-fun. Source terms: Core loop, Sandbox / toybox, Player agen
 
 **What.** Before any rules, build only stepping, feedback, and a camera. Stepping around with no goal should already be fun for thirty seconds. Then define the core loop: the ten to thirty second thing that repeats, and make it fun alone.
 
-**Add when** at the start of every game. **Not as** a polish step: if the toybox is dull, rules will not save it.
+**Add by default**, at the start. **Not as** a polish step: if the toybox is dull, rules will not save it.
 
 **Starting points.** Every cell has a visible and audible response; every step visibly changes something (agency); thirty seconds of free play in a playtest produces a smile or a second try.
 

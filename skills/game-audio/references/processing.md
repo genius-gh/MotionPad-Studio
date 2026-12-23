@@ -37,6 +37,14 @@ Good: wood and cloth thumps, soft bells, marimba, low synth blips, filtered clic
 
 If the person brings their own songs, process every file, check, and list the files that needed heavy filtering so they can hear the difference. Music licences go in `licenses/third_party.txt` in the package.
 
+## Voice-over
+
+- **Format.** One file per line and language, named by both (`voice/en/ch1-04.m4a`). Mono at 48 kHz: `.m4a` on the web; in Godot WAV, or Ogg or MP3 when there are many, and then the session check decides. Process and check every file like the rest: "s" and "sh" are bright sounds.
+- **Loading.** Not all at the start: load a chapter's voices as one group (`assets.groups`) during a stop, and let go of the last chapter's. If a file is late, the text goes on without it.
+- **Playing.** One voice at a time. A step that turns the page stops the line, and `pause` holds it. After a language change the next line speaks the new language.
+- **Lowering the music.** While a voice speaks, turn the music down to about a third of its level, over about 0.2 seconds, and back up over about half a second (estimates; listen on a TV). Turn the level down; do not filter the music. The end of a line that was cut off must not bring the music back under the next one.
+- The words are always on the screen too, and the voice has its own switch. Make sure you may use the voice: a recorded person agreed to it, or the licence of a generated one allows it in a published game (`licenses/third_party.txt`).
+
 ## Measuring files before import (Godot, or any file kept outside the package)
 
 Make a scratch folder outside the project with the processed sound files and two tiny files, then run `check` on it:

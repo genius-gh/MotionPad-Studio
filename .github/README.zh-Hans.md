@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="media/opening-zh-Hans.png">
+<img src="media/opening-zh-Hans.gif" alt="MotionPad Studio：说出点子，做成用脚玩的游戏。工具墙上的八张纸条，随着扳手一下一下转动，变成一张地垫" width="100%">
+</picture>
+
 <h1>MotionPad Studio</h1>
 
 <p><b>让你的 AI 智能体做出用脚玩的地垫网页游戏、试玩、检查，再交给你一个已签名的游戏包。</b></p>
@@ -13,7 +18,7 @@
 
 <p><a href="../README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a></p>
 
-<img src="media/hero.jpg" alt="六个画面：示例游戏的画面，以及 Studio 为手机扫码打开的页面。有九宫格节奏游戏、滑水道、横版卷轴、跳格游戏、小车竞速，还有一个二维码" width="100%">
+<img src="media/hero.jpg" alt="五款示例游戏的封面：霓虹九宫格、滑水道、灯火小径、熔岩跳格、踏踏小车队，以及 Studio 为手机扫码打开的二维码页" width="100%">
 
 </div>
 
@@ -43,7 +48,13 @@ Studio 没有账号，工具本身不收集任何数据，也不连接任何服�
 这个文件夹是 MotionPad 地垫游戏。执行 `mpstudio init .` 把规则接上，再读 `mpstudio skill motionpad-game` 接着做。
 ```
 
-**3. 完成并在手机上试玩**
+**3. 把现成的游戏带进来**（已安装 Studio）
+
+```text
+我在 <文件夹> 里已经有一款网页游戏。请在副本上改，别动原来的文件。运行 `mpstudio doctor`，再读 `mpstudio skill adapt-game` 并照着做：动手改之前，先告诉我还缺什么，并问我哪些操作必须保留。
+```
+
+**4. 完成并在手机上试玩**
 
 ```text
 检查这个游戏，修好没通过的地方，然后导出签好名的游戏包。如果某一步需要我（口令或扫二维码），打开那个页面并告诉我要做什么。完成后告诉我文件在哪里，以及怎么放到我的手机上。
@@ -55,7 +66,7 @@ Studio 没有账号，工具本身不收集任何数据，也不连接任何服�
 |---|---|
 | “两个人玩：一个跑、一个跳，用 three.js。” | `mat-game-design` 选好布局和每位玩家的位置名称；`webgl-game` 用 `webgl-3d` 模板来做。另一条路是 Godot 4（`godot-game`）。 |
 | “玩家老是踩不到格子。” | `technique-picker` 从清单里提出容错与放宽时间窗的做法，把选择记在 `DESIGN-CHOICES.md`，然后再跑一次 `playtest`。 |
-| “加一个标题画面和关卡选择，要能用脚踩着选。” | 菜单由第一个踩的人（队长）操作，也可以用手触摸；模板已附菜单模块。 |
+| “加一个标题画面和关卡选择，要能用脚踩着选。” | 菜单由队长操作（App 指定的那位，没有指定时是第一个踩的人），也可以用手触摸；模板已附菜单模块。 |
 | “加音乐。” | `game-audio` 准备不会干扰地垫的声音；`check --session-audio` 会测量游戏播放的所有声音。 |
 | “做好了吗？” | `check` 做静态扫描、每种地垫布局各跑一次无头试玩，并测量声音；智能体会引用 PASS，或逐项列出发现以及该怎么办。 |
 | “导出。” | `export` 构建、检查并签名出 `<id>.mpsg`。如果它说 `waiting-for-person`，智能体会告诉你页面要你做什么，然后等你。 |
@@ -100,6 +111,19 @@ codex plugin add motionpad-studio@motionpad-studio
 
 每次发版只提高一个版本号，就是 `package.json` 里的那个，插件的配置文件照抄它。Claude Code 只在这个号码变化时更新插件：运行 `claude plugin marketplace update motionpad-studio` 和 `claude plugin update motionpad-studio@motionpad-studio`，或在 `/plugin` 里为这个市场打开自动更新（默认关闭）。Codex 运行 `codex plugin marketplace upgrade motionpad-studio`。工具用 `npm install -g motionpad-studio@latest` 更新（从发版文件安装的，再运行一次同一行 `npm install -g`）；clone 则用 `git pull` 和 `npm ci`。游戏项目用 `mpstudio upgrade <dir>` 更新：它先列出计划，加上 `--apply` 才写入，而且不会覆盖你改过的文件。`mpstudio doctor` 会说工具、技能、项目哪一层落后；[CHANGELOG.md](../CHANGELOG.md) 写每版改了什么、旧项目要怎么改。
 
+## 在 Claude 或 ChatGPT 桌面版里使用
+
+接上一次之后，App 里的 AI 就能自己构建、检查、预览和导出：工具在你的电脑上运行，你不用输入命令。两种做法都适用于 Windows 和 macOS；每一步、怎么移除与更新，以及目前在真实 App 里确认到哪里，都写在 [docs/mcp.md](../docs/mcp.md)。电脑上要有 Google Chrome。
+
+- **Claude**：下载 [motionpad-studio.mcpb](https://github.com/genius-gh/MotionPad-Studio/releases/latest/download/motionpad-studio.mcpb)，双击打开，选一个放游戏的文件夹。不用安装 Node.js（只有 3D 模板需要）。接着在 Cowork 或 Code 里开一个任务，选同一个文件夹：普通聊天只能构建、检查、预览和导出已经在那里的游戏，不能写游戏。看有没有接上：**+ > Connectors** 里有 MotionPad Studio。移除：**Settings > Desktop app > Extensions** 的 **Uninstall**。更新：重新下载，用同样的方式安装。
+- **ChatGPT**：先安装 Node.js 24 或更新版本，运行一次 `npm install -g motionpad-studio`。在 **Settings > MCP servers > Add server** 选 **STDIO**，命令填 `mpstudio-mcp`，参数填 `--root` 和放游戏的文件夹的完整路径，保存后按 **Restart**。接着把那个文件夹当作项目打开。看有没有接上：输入 `/mcp` 会列出来。移除：在同一页删除。更新：`npm install -g motionpad-studio@latest`。
+
+然后说：
+
+```text
+请使用 MotionPad Studio 的工具。先读技能 motionpad-game，再和我一起在新文件夹里做一款地垫游戏：<你的点子>。工具就在这台电脑上运行：不要让我运行命令或脚本。
+```
+
 ## 一个文件夹、多个 agent
 
 多个 agent（Claude Code、Codex，或同一个 agent 开好几个会话）可以在同一个文件夹里各做一款游戏。按下面这样设置：
@@ -137,7 +161,7 @@ mpstudio pair my-game/my-game.mpsg     # 打开一个给手机扫的二维码页
 
 | 步骤 | 运行什么 | 得到什么 |
 |---|---|---|
-| 想法 | `mat-game-design`、`technique-picker` | `CONCEPT.md`、`DESIGN-CHOICES.md`、一种布局 |
+| 想法 | `mat-game-design`、`technique-picker` | 一种布局，加上简短的设计笔记：小游戏一份（`DESIGN-CHOICES.md`），大一些的两份（再加 `CONCEPT.md`） |
 | 原型 | `create`、`build`、`preview` | 一个用键盘就能玩的游戏 |
 | 试玩 | `playtest` | 在指定游戏状态下的截图 |
 | 检查 | `check` | 静态扫描、每种布局各一次无头试玩、声音测量 |
@@ -169,14 +193,16 @@ mpstudio pair my-game/my-game.mpsg     # 打开一个给手机扫的二维码页
 | `export` · `pair` | 签名游戏包；一次性提供给手机。需要人的时候会打开一个页面。 |
 | `keygen` · `key` | 作者密钥。`key backup`、`protect`、`unprotect`、`export`、`import` 在终端里直接询问，代理运行时则打开页面。 |
 | `dashboard` · `mcp` | 只读页面；stdio MCP 服务器。 |
+| `init` · `skill` | 把文件夹接上技能（加 `--mcp` 也接上 MCP 服务器）；打印一份技能。 |
 
 所有选项、退出码和限制：[docs/commands.md](../docs/commands.md)。
 
 ## 搭配 AI 智能体使用
 
-- **技能**（`skills/`）：智能体用 `mpstudio skill <名称>` 读取的纯文本文件，入口是 `motionpad-game`。内容涵盖设计、各技术路线、声音、试玩与检查、导出，并说明每一步用哪个工具。有没有插件都能用。
+- **技能**（`skills/`）：智能体用 `mpstudio skill <名称>` 读取的纯文本文件，入口是 `motionpad-game`。内容涵盖设计、把现成的游戏带进来、画面风格、各技术路线、声音、试玩与检查、导出，并说明每一步用哪个工具。有没有插件都能用。
 - **MCP**（`src/mcp/`）：同一组工具走 stdio，包含 `export`、`pair`、`dashboard`、`keygen`、`key_show`、`init` 和 `skill`。`mpstudio init --mcp` 把它加进游戏文件夹。需要人的工具会回答 `waiting-for-person`，等你说完成了，智能体再调用 `handoff_status`。见 [docs/mcp.md](../docs/mcp.md)。
-- **插件**（`plugin/`）：两者一起打包给 Claude Code 和 Codex，从 clone 加载。
+- **不能在你的电脑上执行命令的 AI**（聊天窗口，或 shell 在别处的桌面应用）可以通过 MCP 服务器工作，服务器就运行在你的电脑上：[给它看的说明](../skills/motionpad-game/references/no-shell.md)写了怎样为 Claude 桌面版接入一次，接不了时也有三个双击就能运行的脚本。把那一页给你的 AI 即可。
+- **插件**（`plugin/`）：两者一起打包给 Claude Code 和 Codex，用“安装”一节里各自的两行命令安装，或从 clone 加载。
 
 项目是受信任的输入：构建时会执行它的脚本。不要让智能体去碰你没写过、没读过的项目。
 

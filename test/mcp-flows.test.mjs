@@ -11,7 +11,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createAuthorKey, KEY_FILE } from '../src/core/authorkey.js'
 import { stopEsbuild } from '../src/core/build.js'
 import { createMotionPadServer } from '../src/mcp/server.mjs'
-import { answer, cleanProject, connectMcp, pageOf, request, run } from './helpers.mjs'
+import { answer, cleanProject, connectMcp, MP, pageOf, request, run } from './helpers.mjs'
 import { makeFixtures } from './make-fixtures.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-mf-${name}-`))
@@ -82,7 +82,7 @@ test('keygen creates a key without a passphrase, tells what losing it means, and
     assert.match(said, /author identity of every game signed with it/)
     assert.match(said, /different author/)
     assert.match(said, /separate game/)
-    assert.match(said, /mpstudio key backup/)
+    assert.match(said, new RegExp(`${MP} key backup`))
     assert.doesNotMatch(said, /key export/)
     assert.ok(!said.includes(env.MPSTUDIO_KEY_DIR) && !JSON.stringify(made.structuredContent).includes(env.MPSTUDIO_KEY_DIR))
     const file = join(env.MPSTUDIO_KEY_DIR, KEY_FILE)

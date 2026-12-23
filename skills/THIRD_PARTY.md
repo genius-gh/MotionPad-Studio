@@ -2,7 +2,7 @@
 
 ## Adapted method (MIT)
 
-Parts of the method in `godot-game` and `webgl-game` were adapted and rewritten for floor-mat games from two earlier projects by the same author, both released under the MIT licence:
+Parts of the method in `godot-game` and `webgl-game` were adapted and rewritten for mat games from two earlier projects by the same author, both released under the MIT licence:
 
 - A set of Godot 4 development skills (typed GDScript, separating rules from nodes, headless tests, export notes). Only the GDScript subset was used; the C# material was left out. The text and examples here were rewritten for this project.
 - A web-game kit's skill (keeping game rules free of the DOM so they can be tested, a probe function that a playtest reads). Rewritten for this project.

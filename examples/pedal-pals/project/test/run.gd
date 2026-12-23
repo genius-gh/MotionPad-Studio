@@ -12,6 +12,7 @@ const SUITES := [
 	"res://test/suite_finish.gd",
 	"res://test/suite_flow.gd",
 	"res://test/suite_menu.gd",
+	"res://test/suite_steps.gd",
 	"res://test/suite_text.gd",
 	"res://test/suite_races.gd",
 	"res://test/suite_fuzz.gd",

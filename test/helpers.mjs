@@ -24,6 +24,9 @@ ${extraJs}`)
   return dir
 }
 
+/** The command name as the tools print it here, for a regular expression. */
+export const MP = process.platform === 'win32' ? 'mpstudio\\.cmd' : 'mpstudio'
+
 // The child never sees an agent's or CI's markers, so a test run inside one still exercises the same paths.
 const HOST_MARKERS = ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CODEX_SANDBOX', 'CODEX_SANDBOX_NETWORK_DISABLED', 'CODEX_CI', 'CODEX_THREAD_ID', 'CI']
 // MPSTUDIO_NO_OPEN keeps every test process from opening a browser window on the machine running it.
@@ -31,6 +34,18 @@ export const cleanEnv = (extra = {}) => {
   const env = { ...process.env }
   for (const name of HOST_MARKERS) delete env[name]
   return { ...env, MPSTUDIO_NO_OPEN: '1', ...extra }
+}
+
+/**
+ * An environment in which "opening a browser" starts a program that fetches the page as a browser does and
+ * runs nothing on it, so a test can have opened: true with no window. The system's own opener is not on
+ * this PATH. Not on Windows, whose opener is named by its full path.
+ */
+export function blankBrowserEnv(extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'mpstudio-opener-'))
+  const code = "require('http').get(process.argv[1].split('#')[0], { headers: { 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate', 'sec-fetch-site': 'none' } }, (r) => r.resume())"
+  for (const name of ['open', 'xdg-open']) writeFileSync(join(dir, name), `#!/bin/sh\nexec "${process.execPath}" -e "${code}" "$1"\n`, { mode: 0o755 })
+  return { ...extra, MPSTUDIO_NO_OPEN: '', PATH: `${dir}:/bin` }
 }
 
 const underTemp = (path) => {
@@ -126,6 +141,20 @@ export function pageOf(url) {
 }
 
 /**
+ * A client whose callTool asks a long tool again until it has ended, as an agent does: on a busy
+ * computer any of them may answer "working" first.
+ */
+export function followRuns(client) {
+  const once = client.callTool.bind(client)
+  client.callTool = async (params, ...rest) => {
+    let r = await once(params, ...rest)
+    while (r.structuredContent?.state === 'working') r = await once({ ...params, arguments: { ...params.arguments, run: r.structuredContent.run } }, ...rest)
+    return r
+  }
+  return client
+}
+
+/**
  * A real MCP client on a stdio server process. The key and state folders must be temporary ones: the
  * server resolves the author key from its environment, and a missing variable would fall back to the
  * person's own folder. Returns { client, stderr(), close() }.
@@ -137,7 +166,7 @@ export async function connectMcp({ args = [], env = {} } = {}) {
   requireTempKeyDirs(full)
   const bin = fileURLToPath(new URL('../src/mcp/bin.mjs', import.meta.url))
   const transport = new StdioClientTransport({ command: process.execPath, args: [bin, ...args], env: full, stderr: 'pipe' })
-  const client = new Client({ name: 'test', version: '0' }, { capabilities: {} })
+  const client = followRuns(new Client({ name: 'test', version: '0' }, { capabilities: {} }))
   let err = ''
   transport.stderr?.setEncoding('utf8').on('data', (c) => { err += c })
   await client.connect(transport)

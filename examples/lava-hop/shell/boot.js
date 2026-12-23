@@ -146,7 +146,8 @@
   // "loading" is written after the title screen has been drawn. For scripted playtests: `danger`
   // lists the cracking slabs as "x,y;x,y", `pos` each player's slab and mode as "x,y:mode", `left`
   // the seconds left in the round, `captain` the seat that runs the menus (-1 until someone steps) and `marker` 1 while the crown shows, `size` the board's width in slabs. `phase` drives the loading screen.
-  var shown = { state: 'loading', score: 0, lives: 0, players: 1, captain: -1, marker: 0, level: 1, size: 0, danger: '', pos: '', left: 0, phase: '' }
+  // `next` and `shown` are lists as JSON text, for the simulated players of `mpstudio playtest --play`.
+  var shown = { state: 'loading', score: 0, lives: 0, players: 1, captain: -1, marker: 0, level: 1, size: 0, danger: '', pos: '', left: 0, phase: '', next: '[]', shown: '[]' }
   var readySent = false
   var state = {}
   Object.keys(shown).forEach(function (key) {
@@ -170,7 +171,7 @@
   })
   Object.defineProperty(window, '__lavaState', { value: state })
   Object.defineProperty(window, '__probe', {
-    value: function () { return { state: shown.state, score: shown.score, lives: shown.lives, players: shown.players, captain: shown.captain, marker: shown.marker, level: shown.level, size: shown.size, danger: shown.danger, pos: shown.pos, left: shown.left } },
+    value: function () { return { state: shown.state, score: shown.score, lives: shown.lives, players: shown.players, captain: shown.captain, marker: shown.marker, level: shown.level, size: shown.size, danger: shown.danger, pos: shown.pos, left: shown.left, next: shown.next, shown: shown.shown } },
   })
 
   if (typeof Engine !== 'function') return fail(new Error('index.js did not load'))

@@ -23,7 +23,7 @@ const DIFF_MAX_SHOWN = 120
  * new      a kit file the project does not have: apply adds it
  * kept     the author changed it and the kit did not: nothing to do
  * conflict the author changed it (or nothing records the kit's version) and the kit's differs: never written; the diff shows the kit's
- * held     an update or a new file in a group of KIT_GROUPS with a conflict or a removed file: not written either
+ * held     an update or a new file in a group of KIT_GROUPS with a conflict or a removed file, or one that needs a file that is not written (KIT_NEEDS): not written either
  * removed  the author deleted a kit file, or moved it (only the kit's path is looked at): not added back
  * dropped  the kit no longer has this file: it stays in the project
  */
@@ -35,9 +35,9 @@ export const UPGRADE_STATUSES = ['current', 'update', 'new', 'kept', 'conflict',
  * does not parse beside an older menu.gd), so a group with a conflict is not written. A removed
  * file holds its group too: the author may have moved it (MatMenu is found by class_name wherever
  * menu.gd lies), and upgrade cannot see the copy to compare it. A file that only reads a module's
- * results and still reads an older module's (board.gd and menu-ui.js draw the menu) is in no group:
- * it is written on its own. A kit with no tests (webgl-2d) is not listed. save_test.gd tests the
- * record, not save.gd, which only an autoload can run.
+ * results and still reads an older module's (menu-ui.js draws the menu) is in no group: it is written
+ * on its own. A kit with no tests (webgl-2d) is not listed. save_test.gd tests the record, not
+ * save.gd, which only an autoload can run.
  */
 export const KIT_GROUPS = Object.freeze({
   'webgl-3d': [['src/menu.js', 'test/menu.test.mjs'], ['src/rules.js', 'test/rules.test.mjs']],
@@ -48,22 +48,46 @@ export const KIT_GROUPS = Object.freeze({
   ],
 })
 
-const BLOCKS = new Set(['conflict', 'removed'])
+/**
+ * Kit files that call what other kit files gained, by kit: { file: [the files it needs] }. The kit's
+ * main.js beside the author's older menu module does not build, and board.gd builds and fails when the
+ * game starts, so each is held while a file it needs is not written. Not the other way round, which is
+ * why these are not groups: the older main.js or board.gd that nearly every author has made their own
+ * runs with the kit's new module.
+ */
+export const KIT_NEEDS = Object.freeze({
+  'webgl-2d': { 'src/main.js': ['src/menu.js'] },
+  'webgl-3d': { 'src/main.js': ['src/menu.js'] },
+  godot: { 'project/scripts/board.gd': ['project/scripts/menu.gd', 'project/scripts/motionpad.gd'] },
+})
 
-function holdGroups(kit, files) {
+const BLOCKS = new Set(['conflict', 'removed'])
+const OFFERED = new Set(['update', 'new'])
+
+function holdFiles(kit, files) {
   const byPath = new Map(files.map(f => [f.path, f]))
+  const hold = (held, blockers, note) => {
+    for (const f of held) Object.assign(f, { status: 'held', heldBy: blockers.map(c => c.path), note })
+    for (const c of blockers) c.holds = [...(c.holds ?? []), ...held.map(h => h.path)]
+  }
   for (const group of KIT_GROUPS[kit] ?? []) {
     const members = group.map(path => byPath.get(path)).filter(Boolean)
     const blockers = members.filter(f => BLOCKS.has(f.status))
-    const held = members.filter(f => f.status === 'update' || f.status === 'new')
+    const held = members.filter(f => OFFERED.has(f.status))
     if (!blockers.length || !held.length) continue
     const named = (status, one, more) => {
       const paths = blockers.filter(b => b.status === status).map(b => b.path)
       return paths.length ? `${paths.join(', ')}, ${paths.length > 1 ? more : one}` : null
     }
-    const note = `goes with ${[named('conflict', 'a conflict', 'conflicts'), named('removed', 'removed', 'removed')].filter(Boolean).join(', and ')}: the kit's files of a group are written together or not at all`
-    for (const f of held) Object.assign(f, { status: 'held', heldBy: blockers.map(c => c.path), note })
-    for (const c of blockers) c.holds = [...(c.holds ?? []), ...held.map(h => h.path)]
+    hold(held, blockers, `goes with ${[named('conflict', 'a conflict', 'conflicts'), named('removed', 'removed', 'removed')].filter(Boolean).join(', and ')}: the kit's files of a group are written together or not at all`)
+  }
+  for (const [path, needs] of Object.entries(KIT_NEEDS[kit] ?? {})) {
+    const f = byPath.get(path)
+    if (!OFFERED.has(f?.status)) continue
+    const missing = needs.map(p => byPath.get(p)).filter(n => n && (BLOCKS.has(n.status) || n.status === 'held'))
+    if (!missing.length) continue
+    const blockers = [...new Set(missing.flatMap(n => n.heldBy ?? [n.path]))].map(p => byPath.get(p))
+    hold([f], blockers, `needs the kit's ${missing.map(n => n.path).join(' and ')}, which ${missing.length > 1 ? 'are' : 'is'} not written`)
   }
 }
 
@@ -191,7 +215,7 @@ export async function upgradePlan(projectDir) {
     files.push(entry)
   }
   for (const path of Object.keys(record?.files ?? {})) if (!inKit.has(path)) files.push({ path, status: 'dropped', rec: record.files[path] })
-  holdGroups(kit, files)
+  holdFiles(kit, files)
   const counts = Object.fromEntries(UPGRADE_STATUSES.map(s => [s, files.filter(f => f.status === s).length]))
   return {
     projectDir: root,
@@ -297,16 +321,28 @@ export function tagPlanLines(t, { applied = false, agent = false } = {}) {
  * a fingerprint of the kit file the author's came from, so the full diff is against the kit's new one.
  */
 function takeGroupLines(result, f) {
-  const blockers = f.holds && result.files.find(x => x.path === f.holds[0]).heldBy
-  if (blockers?.[0] !== f.path) return []
+  if (!f.holds) return []
+  // Two files can hold one together (board.gd needs two), so the steps are for all that hang together.
+  const fileOf = (path) => result.files.find(x => x.path === path)
+  const all = { blockers: new Set([f.path]), holds: new Set() }
+  for (const path of all.blockers) {
+    for (const h of fileOf(path).holds) {
+      all.holds.add(h)
+      for (const b of fileOf(h).heldBy) all.blockers.add(b)
+    }
+  }
+  const inOrder = (paths) => result.files.map(x => x.path).filter(p => paths.has(p))
+  const blockers = inOrder(all.blockers)
+  const holds = inOrder(all.holds)
+  if (blockers[0] !== f.path) return []
   const plural = (list, one, more) => (list.length > 1 ? more : one)
-  const statusOf = (path) => result.files.find(x => x.path === path).status
+  const statusOf = (path) => fileOf(path).status
   const changed = blockers.filter(p => statusOf(p) === 'conflict')
   const moved = blockers.filter(p => statusOf(p) === 'removed')
-  const them = plural(f.holds, 'it', 'them')
+  const them = plural(holds, 'it', 'them')
   const files = plural(blockers, 'file', 'files')
   return [
-    `the kit's ${f.holds.join(', ')} ${plural(f.holds, 'is', 'are')} held with ${blockers.join(', ')}: the kit's files of a group, a module and the tests that test it, are taken together or not at all. To take ${them}:`,
+    `the kit's ${holds.join(', ')} ${plural(holds, 'is', 'are')} held with ${blockers.join(', ')}: the kit's files of a group, a module with the tests that test it and the file that calls it, are taken together or not at all. To take ${them}:`,
     `1. ${[changed.length && `copy your ${changed.join(', ')} to a folder outside the project`, moved.length && `if you moved ${moved.join(', ')}, move yours to a folder outside the project`].filter(Boolean).join('; ')}`,
     `2. ${[changed.length && `replace ${changed.join(', ')} with the kit's`, moved.length && `put the kit's ${moved.join(', ')} back at ${plural(moved, 'that path', 'those paths')}`].filter(Boolean).join(', and ')} (a new project has ${plural(blockers, 'it', 'them')}: mpstudio create <another folder> --kit ${result.kit})`,
     `3. run mpstudio upgrade --apply again: it writes ${them}`,

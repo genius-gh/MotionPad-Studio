@@ -139,6 +139,7 @@ func _pedal(r: Racer, foot: int, t_ms: float) -> void:
 		r.last_gap = gap if gap <= GROOVE_MAX_GAP else -1.0
 		r.power = minf(POWER_CAP, r.power + STROKE_GAIN * (1.0 + GROOVE_BONUS * float(r.groove)))
 		r.strokes += 1
+		r.idle_t = 0.0
 		events.append({ "kind": "stroke", "seat": r.seat, "foot": foot })
 		return
 	r.last_down_ms = t_ms
@@ -207,6 +208,8 @@ func _zone_slow(r: Racer) -> float:
 
 func _step_racer(r: Racer) -> void:
 	r.prev_s = r.s
+	if mode == Mode.RACE:
+		r.idle_t += DT
 	r.lane_cooldown = maxf(0.0, r.lane_cooldown - DT)
 	r.boost_t = maxf(0.0, r.boost_t - DT)
 	r.slow_t = maxf(0.0, r.slow_t - DT)

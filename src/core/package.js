@@ -7,10 +7,10 @@ import { confineProject, readConfinedFile, readRegularFile } from './confine.js'
 import { signManifest } from './keys.js'
 import { padProblem } from './pad.js'
 import { tagErrors } from './tags.js'
-import { LISTING_MAX_BYTES, listingErrors } from './listing-rules.js'
+import { halfCharacter, LISTING_MAX_BYTES, listingErrors, packedListing } from './listing-rules.js'
 import { PAD_SETUP_MAX_BYTES, PAD_SETUP_NAME, packageVersions, validatePadSetup } from './pad-setup.js'
 import { makeFinding, StudioError } from './findings.js'
-import { API_VERSIONS, DEFLATE_EXTENSIONS, FORMAT, FORMAT_VERSIONS, GAME_ID, LIMITS, LISTING_NAME, MANIFEST_NAME, MIME, SIG_NAME, extensionOf, languagesProblem, pathAdvice, pathProblem, suggestPath } from './spec.js'
+import { API_VERSIONS, DEFLATE_EXTENSIONS, FORMAT, FORMAT_VERSIONS, GAME_ID, HOSTS_HAVE_RUNTIME, LIMITS, LISTING_NAME, MANIFEST_NAME, MIME, SIG_NAME, extensionOf, languagesProblem, pathAdvice, pathProblem, suggestPath } from './spec.js'
 import { writeZip } from './zip-write.js'
 
 export const PROJECT_FILE = 'game.json'
@@ -32,12 +32,30 @@ export const versionProblem = (version) => (typeof version === 'string' && VERSI
 /** Why game.json's title is not acceptable, or null. */
 export const titleProblem = (title) => (typeof title === 'string' && title.length >= 1 && title.length <= LIMITS.stringChars ? null : `title must be 1 to ${LIMITS.stringChars} characters`)
 
+/** Why game.json's title is not text, or null; judged before its length. */
+export function titleTextProblem(title) {
+  const half = typeof title === 'string' ? halfCharacter(title) : null
+  return half && `title ${half}`
+}
+
 /** The finding for a cover that is not in the file list or not an image type the stores take, or null. */
 export function coverFinding(cover, files) {
   if (cover === undefined) return null
   if (typeof cover !== 'string' || !files.includes(cover)) return makeFinding('E_COVER_MISSING', `cover ${cover} is not in the output folder`, { file: typeof cover === 'string' ? cover : undefined })
   if (!COVER_EXTENSIONS.includes(extensionOf(cover))) return makeFinding('E_COVER_TYPE', `cover ${cover} is not a ${COVER_EXTENSIONS.join(', ')} image`, { file: cover })
   return null
+}
+
+/** The finding for a "minRuntime" that apps already out would refuse, or that is not a runtime version, or null. */
+export function minRuntimeFinding(minRuntime) {
+  if (minRuntime === undefined) return null
+  const [major, minor] = String(minRuntime).split('.').map(Number)
+  const [haveMajor, haveMinor] = HOSTS_HAVE_RUNTIME.split('.').map(Number)
+  if (major > haveMajor || (major === haveMajor && minor > haveMinor)) {
+    return makeFinding('E_PROJECT_CONFIG', `${PROJECT_FILE}: "minRuntime" ${JSON.stringify(minRuntime)} is newer than ${HOSTS_HAVE_RUNTIME}, the runtime of the player apps people already have: those apps would refuse the whole game, and a catalogue cannot keep it from them. Leave it out and look for the newer member in the game instead`, { file: PROJECT_FILE, next: 'Remove "minRuntime" from game.json and look for the member where the game uses it, for example if (\'captain\' in MotionPad); where it is missing the game does without it.' })
+  }
+  if (typeof minRuntime === 'string' && /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$/.test(minRuntime)) return null
+  return makeFinding('E_PROJECT_CONFIG', `${PROJECT_FILE}: "minRuntime" must be a major and a minor number as text, such as "${HOSTS_HAVE_RUNTIME}" (got ${JSON.stringify(minRuntime)}), or left out`, { file: PROJECT_FILE })
 }
 
 /** Reads and checks <projectDir>/game.json. Returns the config with `distDir` resolved. */
@@ -177,10 +195,14 @@ export async function collectPackage(config, { budget } = {}) {
   const { files, problems } = await listFiles(config.distDir, { projectDir: config.projectDir, padSetup: usesPadSetup(config) })
   if (problems.length) throw new Error(`cannot export:\n  ${problems.join('\n  ')}`)
   if (!files.includes(config.entry)) throw new Error(`entry ${config.entry} is not in ${config.distDir}`)
+  const titleText = titleTextProblem(config.title)
+  if (titleText) throw new Error(`cannot export: ${PROJECT_FILE}: ${titleText}`)
   {
     const cover = coverFinding(config.cover, files)
     if (cover) throw new Error(cover.message)
   }
+  const minRuntime = minRuntimeFinding(config.minRuntime)
+  if (minRuntime) throw new Error(`cannot export: ${minRuntime.message}`)
   const tagProblems = tagErrors(config.tags)
   if (tagProblems.length) throw new Error(`cannot export: ${tagProblems.join('; ')}`)
   const languages = config.languages === undefined ? null : languagesProblem(config.languages)
@@ -188,7 +210,7 @@ export async function collectPackage(config, { budget } = {}) {
   const listing = await readListingSource(config.projectDir, { budget })
   if (listing.present && listing.bytes === null) throw new Error(`cannot export: ${LISTING_NAME} is not a regular file of at most ${LISTING_MAX_BYTES} bytes in the project folder`)
   if (listing.present) {
-    const errors = listingErrors(listing.bytes, { languages: config.languages })
+    const errors = listingErrors(listing.bytes, { languages: config.languages, project: true })
     if (errors.length) throw new Error(`cannot export: ${errors.join('; ')}`)
   }
   const padSetup = usesPadSetup(config) ? await readPadSetupSource(config.projectDir, { budget }) : { present: false }
@@ -200,7 +222,7 @@ export async function collectPackage(config, { budget } = {}) {
   }
   const versions = packageVersions(padSetup.present ? ['padSetup'] : [])
   // The project-folder files that go into the package beside the output folder's.
-  const fromProject = new Map([...(listing.present ? [[LISTING_NAME, listing.bytes]] : []), ...(padSetup.present ? [[PAD_SETUP_NAME, padSetup.bytes]] : [])])
+  const fromProject = new Map([...(listing.present ? [[LISTING_NAME, packedListing(listing.bytes)]] : []), ...(padSetup.present ? [[PAD_SETUP_NAME, padSetup.bytes]] : [])])
   const ordered = [config.entry, ...files.filter(f => f !== config.entry), ...fromProject.keys()]
   ordered.splice(1, Infinity, ...ordered.slice(1).sort())
   const data = new Map()

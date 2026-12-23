@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGame, RESULTS_LOCK_TICKS } from '../src/core/game.js'
+import { createGame, followHostCaptain, RESULTS_LOCK_TICKS } from '../src/core/game.js'
 import { mulberry32 } from '../src/core/rng.js'
 import { down, run, up } from './helpers.mjs'
 
@@ -237,3 +237,132 @@ test('without groups (an older host) the look is the player index', () => {
   assert.deepEqual([0, 1].map((p) => g.menu.marker(p).number), [1, 2])
   assert.deepEqual([0, 1].map((p) => g.look(p)), [0, 1])
 })
+
+// The captain the host names.
+/** The part of window.MotionPad the captain needs, the way a host with a captain behaves. */
+function fakeHost(captain) {
+  const listeners = []
+  return {
+    captain,
+    on(type, fn) { assert.equal(type, 'captainchange'); listeners.push(fn) },
+    name(player) { this.captain = player; for (const fn of listeners) fn({ type: 'captainchange', player }) },
+  }
+}
+/** A runtime from before the captain: no such member, and it throws for an event name it does not know. */
+const oldHost = () => ({ on(type) { throw new TypeError(`unknown event ${type}`) } })
+const leader = (g) => [g.menu.captain, g.menu.showMarker]
+
+test('the captain the host names leads from the start: they start the run, the other hero only waves', () => {
+  for (const captain of [0, 1]) {
+    const g = createGame({ players: 2, seed: 1 })
+    followHostCaptain(fakeHost(captain), g)
+    assert.deepEqual(leader(g), [captain, true])
+    step(g, 1 - captain, 'front')
+    step(g, 1 - captain, 'front')
+    assert.equal(g.s.mode, 'title')
+    assert.ok(types(g.drain()).includes('wave'))
+    step(g, captain, 'front')
+    assert.equal(g.s.mode, 'stage')
+  }
+})
+
+test('the host\'s captain is a player index; the number and shape drawn are those of their group', () => {
+  const g = createGame({ players: 2, seed: 1, groups: [1, 0] })
+  followHostCaptain(fakeHost(0), g)
+  const { number, shape } = g.menu.marker(g.menu.captain)
+  assert.deepEqual([number, shape], [2, 'square'])
+})
+
+test('the host changes the captain on a menu while no tick runs (the game is paused): it holds at once', () => {
+  const g = createGame({ players: 2, seed: 1 })
+  const host = fakeHost(0)
+  followHostCaptain(host, g)
+  host.name(1)
+  assert.deepEqual(leader(g), [1, true])
+  run(g, 100)
+  step(g, 0, 'front')
+  assert.equal(g.s.mode, 'title')
+  step(g, 1, 'front')
+  assert.equal(g.s.mode, 'stage')
+})
+
+test('the host changes the captain in the middle of a stage: the stage goes on, the results are the new captain\'s', () => {
+  const g = createGame({ players: 2, seed: 1 })
+  const host = fakeHost(0)
+  followHostCaptain(host, g)
+  step(g, 0, 'front')
+  run(g, 60)
+  assert.equal(g.s.mode, 'stage')
+  const { stageIndex, stageTick, score } = g.s
+  host.name(1)
+  assert.deepEqual(leader(g), [1, true])
+  assert.deepEqual([g.s.mode, g.s.stageIndex, g.s.stageTick, g.s.score], ['stage', stageIndex, stageTick, score])
+  g.s.mode = 'results'
+  g.s.phaseT = 0
+  g.menu.setPage({ options: ['again', 'title'] })
+  run(g, 100)
+  step(g, 0, 'front')
+  assert.equal(g.s.mode, 'results')
+  step(g, 1, 'front')
+  assert.equal(g.s.mode, 'stage')
+})
+
+test('while the host names the captain a touch on a badge changes nothing; once it names nobody it does again', () => {
+  const g = createGame({ players: 2, seed: 1 })
+  const host = fakeHost(0)
+  followHostCaptain(host, g)
+  assert.deepEqual(g.setCaptain(1), [])
+  assert.deepEqual(leader(g), [0, true])
+  host.name(null)
+  assert.deepEqual(leader(g), [null, false])
+  step(g, 1, 'left')
+  assert.deepEqual(leader(g), [1, true], 'nobody named: the first to step leads')
+  g.setCaptain(0)
+  assert.deepEqual(leader(g), [0, true])
+})
+
+test('when the captain stands still the bar says where they are changed: in the app while the host names them, else by hand', () => {
+  const g = createGame({ players: 2, seed: 1 })
+  const host = fakeHost(0)
+  followHostCaptain(host, g)
+  run(g, 60 * 21)
+  step(g, 1, 'left')
+  assert.equal(g.menu.idleHint, true)
+  assert.match(g.menu.idleText, /in the app/)
+  host.name(null)
+  assert.match(g.menu.idleText, /by hand/)
+})
+
+test('the idle hint of the title does not come up again on the results, nor stay when the host takes its captain back', () => {
+  const g = createGame({ players: 2, seed: 1, startStage: 2 })
+  const host = fakeHost(0)
+  followHostCaptain(host, g)
+  const quietCaptain = () => { run(g, 60 * 21); step(g, 1, 'left'); assert.equal(g.menu.idleHint, true) }
+  quietCaptain()
+  step(g, 0, 'front')
+  run(g, 60 * 5)
+  assert.equal(g.s.mode, 'stage')
+  for (let i = 0; i < 60 * 1200 && g.s.mode !== 'results'; i++) { g.tick(); g.drain() }
+  assert.equal(g.s.mode, 'results')
+  assert.equal(g.menu.idleHint, false)
+  quietCaptain()
+  host.name(null)
+  assert.equal(g.menu.idleHint, false)
+})
+
+for (const [what, host] of [['a runtime without the captain', oldHost()], ['a host that names nobody', fakeHost(null)]]) {
+  test(`${what}: the first to step leads, a badge changes it, a lone player leads from the start`, () => {
+    const g = createGame({ players: 2, seed: 1 })
+    followHostCaptain(host, g)
+    assert.deepEqual(leader(g), [null, false])
+    step(g, 1, 'left')
+    assert.deepEqual(leader(g), [1, true])
+    g.setCaptain(0)
+    assert.deepEqual(leader(g), [0, true])
+    const lone = createGame({ players: 1, seed: 1 })
+    followHostCaptain(host, lone)
+    assert.deepEqual(leader(lone), [0, false])
+    step(lone, 0, 'front')
+    assert.equal(lone.s.mode, 'stage')
+  })
+}

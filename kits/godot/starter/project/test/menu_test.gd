@@ -132,12 +132,16 @@ func _run_case(c: Dictionary) -> Array[String]:
 				events = menu.tick(float(step[1]))
 			"pointer":
 				events = menu.pointer(step[1])
-			"captain":
+			"captain": # a hand in the game
 				events = menu.set_captain(int(step[1]))
+			"host":
+				events = menu.host_captain(int(step[1]))
 			"page":
 				menu.set_page(step[1], step[2])
 			"snap":
 				log.append(_snapshot(menu))
+			"idle":
+				log.append("idle " + menu.idle_text())
 			_:
 				_check(false, "unknown step " + op)
 		for e in events:
@@ -215,7 +219,9 @@ func _languages() -> void:
 		_check(w.keys() == keys, lang + " has every key, in the same order")
 		_check(w["cells"].size() == 8, lang + " names all eight cells")
 		var idle := MatMenu.new(CROSS, ["a"], "choose", 0, {}, {}, lang)
-		_check(idle.idle_text() != "", lang + " has an idle text")
+		_check(idle.idle_text() == w["idle"], lang + " says that a hand changes the captain")
+		idle.host_captain(0)
+		_check(idle.idle_text() == w["idle_host"], lang + " says that the captain the host names is changed there")
 
 
 func _direct() -> void:

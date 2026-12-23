@@ -3,9 +3,10 @@ extends RefCounted
 ## The flow around the board: title, difficulty select, countdown, the round, results. It takes
 ## cell events and a 1/60 s tick and holds no nodes, so dev/test_session.gd can play whole
 ## sessions headless. Pause, resume and players who step away are handled here too.
-## The difficulty select and the results are menus run by a MatMenu: the captain (the first seated
-## player to step) moves, confirms and goes back with their feet; the other player's steps only
-## wave. Anyone can also pick an option by pointer. Title, countdown and play are not menus.
+## The difficulty select and the results are menus run by a MatMenu: the captain (the one the host
+## names, else the first seated player to step) moves, confirms and goes back with their feet; the
+## other player's steps only wave. Anyone can also pick an option by pointer. Title, countdown and
+## play are not menus.
 
 enum Phase { TITLE, SELECT, COUNTDOWN, PLAY, RESULTS }
 const PHASE_NAMES := ["title", "select", "countdown", "play", "results"]
@@ -40,6 +41,7 @@ var _idle := 0
 var _all_away := 0
 var _timeup := -1
 var _leave_sent := false
+var _host_captain := -1
 
 
 ## `p_groups` is the mat group of each seated player (MP.groups_by_player()); the number, colour and
@@ -227,10 +229,21 @@ func pointer(id: String) -> void:
 	_run_menu(menu.pointer(id))
 
 
-## A hand picked who leads (a tap on a seat badge).
+## A hand picked who leads (a tap on a seat badge). A captain the host named is changed in the host,
+## or the two would disagree.
 func set_captain(seat: int) -> void:
-	if not paused and joined[seat]:
+	if not paused and joined[seat] and _host_captain < 0:
 		_run_menu(menu.set_captain(seat))
+
+
+## The host named a captain (a player index) or nobody (-1). It holds at once: the player app
+## changes the captain while the game is paused.
+func host_captain(player: int) -> void:
+	if player == _host_captain:
+		return
+	_host_captain = player
+	menu.host_named = player >= 0
+	_run_menu(menu.set_captain(player))
 
 
 func _step(kind: String, seat: int, dir: int) -> Dictionary:
@@ -347,6 +360,39 @@ func tick() -> void:
 					_goto(Phase.TITLE)
 			else:
 				_all_away = 0
+
+
+## The steps that would help now by the rules, shown on the screen or not, for the simulated players
+## of `mpstudio playtest --play` (window.__probe().next): { player, key }, without a key when any tile
+## of that player will do. The results name nothing, so that the round's numbers stay.
+func next_steps() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if paused:
+		return out
+	match phase:
+		Phase.TITLE:
+			if phase_ticks >= LavaConfig.TITLE_LOCK_TICKS:
+				for seat in _joined_seats():
+					out.append({"player": seat})
+		Phase.SELECT:
+			if menu.changed():
+				return out
+			if menu.captain >= 0:
+				out.append({"player": menu.captain, "key": menu.roles()["confirm"]})
+			else:
+				for seat in _joined_seats():
+					out.append({"player": seat})
+		Phase.PLAY:
+			if rules.over:
+				return out
+			for p in rules.players:
+				if p.mode == LavaConfig.Mode.AWAY:
+					out.append({"player": p.seat})
+				elif p.mode != LavaConfig.Mode.FALLING:
+					var dir := rules.helpful_dir(p)
+					if dir >= 0:
+						out.append({"player": p.seat, "key": LavaConfig.DIR_KEY[dir]})
+	return out
 
 
 func probe() -> Dictionary:

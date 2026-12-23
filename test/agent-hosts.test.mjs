@@ -9,9 +9,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { explainError } from '../src/core/findings.js'
 import { LISTING_FORMAT, listingValueFindings } from '../src/core/listing-rules.js'
-import { keyCreatedNotice, keyReplacedNotice } from '../src/handoff/flows.js'
-import { unattendedPrompts } from '../src/handoff/prompts.js'
-import { CLI, cleanEnv, cleanProject, connectMcp, run, spawnCli } from './helpers.mjs'
+import { defaultKeyFolder } from '../src/core/key-folder.js'
+import { keyCreatedNotice, keyReplacedNotice, leftToDo } from '../src/handoff/flows.js'
+import { CLI, cleanEnv, cleanProject, connectMcp, MP, run, spawnCli } from './helpers.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-hosts-${name}-`))
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -72,7 +72,8 @@ test('a listing in the languages the rules ask for never warns that the game doe
   assert.deepEqual(codes(listing({ 'zh-Hant': { title: '燈火小徑' }, en: { title: 'Lantern Trail' } }), ['en']), [], 'an English-only game reaches no warning')
   assert.deepEqual(codes(listing({ 'zh-Hant': { title: '燈火小徑' }, 'en-US': { title: 'Lantern Trail' } }), ['zh-Hant']), [], 'a Traditional Chinese game reaches no warning')
   assert.deepEqual(codes(listing({ en: { title: 'Lantern Trail' } }), ['en']), ['W_LISTING_NO_ZH_HANT'])
-  assert.deepEqual(codes(listing({ 'zh-Hant': { title: '燈火小徑' }, en: { title: 'Lantern Trail' }, ja: { title: 'ランタン' } }), ['en']), ['W_LISTING_LANG_NOT_DECLARED'])
+  assert.deepEqual(codes(listing({ 'zh-Hant': { title: '燈火小徑' }, en: { title: 'Lantern Trail' }, ko: { title: '등불' } }), ['en']), ['W_LISTING_LANG_NOT_DECLARED'])
+  assert.deepEqual(codes(listing({ 'zh-Hant': { title: '燈火小徑' }, 'zh-Hans': { title: '灯火小径' }, en: { title: 'Lantern Trail' }, ja: { title: 'ランタン' } }), ['en']), [], 'the four languages of the catalogue reach no warning')
 })
 
 test('a waiting page tells the person it lives only while the session runs, for the real wait', async () => {
@@ -94,12 +95,11 @@ test('a waiting page tells the person it lives only while the session runs, for 
 
 test('without a terminal the backup hint names the page command only', async () => {
   for (const text of [keyCreatedNotice('aa'), keyCreatedNotice('aa', { passphrase: true }), keyReplacedNotice('aa')]) {
-    assert.match(text, /mpstudio key backup/)
+    assert.match(text, /mpstudio(\.cmd)? key backup/)
     assert.doesNotMatch(text, /key export/)
   }
   for (const text of [keyCreatedNotice('aa', { terminal: true }), keyReplacedNotice('aa', { terminal: true })]) assert.match(text, /mpstudio key export <file>/)
-  const prompts = unattendedPrompts({ verify: async () => true })
-  await prompts.confirmNoBackup(['this author key has never been backed up.', 'Make one with: mpstudio key export <file>'])
-  assert.doesNotMatch(prompts.notices.join('\n'), /key export/)
-  assert.match(prompts.notices.join('\n'), /mpstudio key backup/)
+  const { backup } = leftToDo({ info: { backup: null }, folder: defaultKeyFolder(), files: ['g.mpsg'] })
+  assert.doesNotMatch(backup, /key export/)
+  assert.match(backup, new RegExp(`${MP} key backup`))
 })

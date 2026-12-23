@@ -1,0 +1,64 @@
+{
+  "manifest_version": "0.3",
+  "name": "motionpad-studio",
+  "display_name": "MotionPad Studio",
+  "description": "Make floor-mat web games with Claude: it builds, checks, previews and exports them on your computer.",
+  "long_description": "MotionPad Studio gives Claude the tools to make a floor-mat web game on your own computer: start one from a kit, build it, check it, play it in a preview and export it as a signed game file.\n\n**What you need**\n\n- Google Chrome, for checking and trying the games.\n- The 3D kit also needs Node.js 24 or newer (npm, once for each new game), and the Godot kit needs Godot 4.7 with its web export templates. The 2D kit needs neither.\n\n**One setting**: the folder that holds your games. The tools take no game project outside it.\n\n**Privacy**\n\n- Studio has no account, collects nothing and sends nothing about you or your games to anyone. It never uploads a game: you publish the exported file yourself.\n- It goes online for one thing: a new game from the 3D kit fetches its library from the npm registry.\n- What a tool answers (texts, findings, a picture of the game) goes to Claude, as everything in your conversation does.\n- The author key that signs your games stays in a folder of your own on this computer. A passphrase is typed on a page in your browser and is never shown to Claude.\n- Building and checking run the game's own code on your computer: do not use it on a project from someone you do not trust.\n- With a phone, Studio listens on your local network for as long as that step lasts, and only after Claude started it for you.",
+  "author": { "name": "MotionPad Studio contributors", "url": "https://github.com/genius-gh/MotionPad-Studio" },
+  "repository": { "type": "git", "url": "https://github.com/genius-gh/MotionPad-Studio.git" },
+  "homepage": "https://github.com/genius-gh/MotionPad-Studio#readme",
+  "documentation": "https://github.com/genius-gh/MotionPad-Studio/blob/main/docs/mcp.md",
+  "support": "https://github.com/genius-gh/MotionPad-Studio/issues",
+  "icon": "icon.png",
+  "license": "Apache-2.0",
+  "keywords": ["games", "floor-mat", "web-games", "motionpad"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/src/mcp/bin.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/src/mcp/bin.mjs", "--root", "${user_config.games_folder}"]
+    }
+  },
+  "tools": [
+    { "name": "skill", "description": "Read how a mat game is designed, built and tested" },
+    { "name": "init", "description": "Write the rules for AI agents into a folder" },
+    { "name": "create", "description": "Start a new game from a kit: 2D, 3D or Godot" },
+    { "name": "build", "description": "Build the game" },
+    { "name": "preview", "description": "Open the game to play it with the keyboard, or with a phone as the mat" },
+    { "name": "playtest", "description": "Play the game in a browser without a window and show pictures of it" },
+    { "name": "check", "description": "Check that the game works and meets the rules for a game file" },
+    { "name": "status", "description": "Say where the game stands" },
+    { "name": "upgrade", "description": "Bring an older game up to this version, after showing you the plan" },
+    { "name": "review", "description": "Read a review report you downloaded and put in the game folder" },
+    { "name": "perf_report", "description": "Read a performance report your phone made while the game ran" },
+    { "name": "doctor", "description": "Say what this computer has and what it lacks" },
+    { "name": "tags", "description": "List the tags that describe a game, and those the game has" },
+    { "name": "listing", "description": "Check the texts and the age rating for publishing the game" },
+    { "name": "history", "description": "List the exports of the game made on this computer" },
+    { "name": "export", "description": "Check the game, then save it as a signed game file" },
+    { "name": "export_many", "description": "Check several games, then sign them all" },
+    { "name": "pair", "description": "Hand a game file to your phone with a code to scan" },
+    { "name": "handoff_status", "description": "Ask whether a step that waits for you is done" },
+    { "name": "dashboard", "description": "Open a page that shows your project and tutorials" },
+    { "name": "keygen", "description": "Make the author key that signs your games, when there is none" },
+    { "name": "key_show", "description": "Show public facts about the author key" },
+    { "name": "key_protect", "description": "Open a page where you set a passphrase for the author key" },
+    { "name": "key_unprotect", "description": "Open a page where you remove that passphrase" },
+    { "name": "key_backup", "description": "Open a page where you back up the author key" },
+    { "name": "key_restore", "description": "Open a page where you restore the author key from a backup" },
+    { "name": "key_replace", "description": "Open a page where you replace the author key with a new one" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=24.0.0" }
+  },
+  "user_config": {
+    "games_folder": {
+      "type": "directory",
+      "title": "Games folder",
+      "description": "The folder that holds your games, or an empty one for new games. Claude makes, builds and exports games only in here.",
+      "required": true
+    }
+  }
+}

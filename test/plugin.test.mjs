@@ -64,7 +64,7 @@ test('plugin/skills is an exact copy of skills/', () => {
 
 test('every skill has front matter and an agent may load any of them, in both hosts', () => {
   const dirs = readdirSync(join(PLUGIN, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)
-  assert.ok(dirs.includes('motionpad-game') && dirs.length >= 8)
+  assert.ok(['motionpad-game', 'adapt-game', 'game-look'].every(name => dirs.includes(name)) && dirs.length >= 10)
   for (const name of dirs) {
     const front = frontMatter(join(PLUGIN, 'skills', name, 'SKILL.md'))
     assert.match(front, new RegExp(`^name: ${name}$`, 'm'), name)

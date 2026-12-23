@@ -4,7 +4,7 @@ Category: teaching-in-seconds. Source terms: Onboarding, Teach by doing, Progres
 
 **What.** The first screen holds one safe action that a single step triggers, with clear feedback. The game starts when it is done. No paragraph of text; icons and motion. Introduce one rule at a time.
 
-**Add when** always. **Not as** a text screen or a video: people standing on a mat will not read.
+**Add by default. Not as** a text screen or a video: people waiting to start will not read rules. Story text is another matter (`read-with-feet`).
 
 **Starting points.** The first meaningful step within 10 seconds of the screen appearing. Start with whoever steps first; do not wait for everyone. Hold new rules back until the first is used once.
 

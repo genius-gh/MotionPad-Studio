@@ -67,10 +67,11 @@
     {"name":"English only","listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"en":{"title":"Lantern Trail"}}},"ok":true,"code":"W_LISTING_NO_ZH_HANT"},
     {"name":"zh-hant must be written zh-Hant","listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"}}},"ok":true,"code":"W_LISTING_NO_ZH_HANT"},
     {"name":"Traditional Chinese only","listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"}}},"ok":true,"code":"W_LISTING_NO_EN"},
-    {"name":"a listing language the game does not declare","languages":["zh-Hant","en"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"},"ja":{"title":"ランタンの小道"}}},"ok":true,"code":"W_LISTING_LANG_NOT_DECLARED"},
+    {"name":"a listing language the game does not declare","languages":["zh-Hant","en"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"},"ko":{"title":"등불 오솔길"}}},"ok":true,"code":"W_LISTING_LANG_NOT_DECLARED"},
     {"name":"zh-Hant and en texts for a game in English only","languages":["en"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"}}},"ok":true},
+    {"name":"texts in the four languages of the catalogue for a game in English only","languages":["en"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"zh-Hans":{"title":"灯火小径"},"en":{"title":"Lantern Trail"},"ja":{"title":"ランタンの小道"}}},"ok":true},
     {"name":"zh-Hant and en-US texts for a game in Traditional Chinese only","languages":["zh-Hant"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en-US":{"title":"Lantern Trail"}}},"ok":true},
     {"name":"declared languages are compared without case","languages":["zh-hant","EN"],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"}}},"ok":true},
-    {"name":"an invalid languages list is not compared","languages":[],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"},"ja":{"title":"ランタンの小道"}}},"ok":true}
+    {"name":"an invalid languages list is not compared","languages":[],"listing":{"format":"motionpad-listing","formatVersion":1,"texts":{"zh-Hant":{"title":"燈火小徑"},"en":{"title":"Lantern Trail"},"ko":{"title":"등불 오솔길"}}},"ok":true}
   ]
 }

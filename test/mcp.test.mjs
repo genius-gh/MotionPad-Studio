@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { chrome, CLI, cleanEnv } from './helpers.mjs'
+import { chrome, CLI, cleanEnv, followRuns } from './helpers.mjs'
 import { addGenreTag } from './kit-helpers.mjs'
 
 const BIN = fileURLToPath(new URL('../src/mcp/bin.mjs', import.meta.url))
@@ -15,7 +15,7 @@ const skip = chrome ? false : 'no system Chrome'
 
 async function connect({ args = [], env = {}, capabilities = {} } = {}) {
   const transport = new StdioClientTransport({ command: process.execPath, args: [BIN, ...args], env: cleanEnv(env), stderr: 'pipe' })
-  const client = new Client({ name: 'test', version: '0' }, { capabilities })
+  const client = followRuns(new Client({ name: 'test', version: '0' }, { capabilities }))
   await client.connect(transport)
   return client
 }
@@ -90,8 +90,9 @@ MotionPad.ready()
     writeFileSync(join(dir, 'shots.json'), JSON.stringify({ steps: [{ shot: 'before' }, { cell: 1 }, { cell: 2 }, { waitFor: { n: 2 }, timeoutMs: 5000 }, { shot: 'after' }] }))
     const r = await call(client, 'playtest', { projectDir: dir, shots: 'shots.json' })
     assert.ok(!r.isError, text(r))
-    assert.deepEqual(r.structuredContent.shots.map(f => f.split('/').pop()), ['before.png', 'after.png'])
-    for (const f of r.structuredContent.shots) assert.ok(existsSync(join(dir, f)) && !isAbsolute(f))
+    const shots = [...text(r).matchAll(/^shot: (.+)$/gm)].map(m => m[1])
+    assert.deepEqual(shots.map(f => f.split('/').pop()), ['before.png', 'after.png'])
+    for (const f of shots) assert.ok(existsSync(join(dir, f)) && !isAbsolute(f))
     writeFileSync(join(dir, 'never.json'), JSON.stringify({ steps: [{ waitFor: { n: 99 }, timeoutMs: 300 }] }))
     const never = await call(client, 'playtest', { projectDir: dir, shots: 'never.json' })
     assert.equal(never.isError, true)

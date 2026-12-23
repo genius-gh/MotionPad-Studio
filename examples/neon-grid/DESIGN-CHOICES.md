@@ -38,7 +38,7 @@ Concept: a one-player rhythm game on eight outer cells with the centre as home; 
 | an in-game switch for the effects | not implemented: the game follows the system's reduced-motion setting and has no settings screen to put a switch on |
 | `hold-vs-tap` | taps only, except the exit hold |
 | `teach-by-doing` | not done: the game demonstrates first, and the first round is the first practice |
-| `real-playtest` | not done: no person has played it on a mat. What exists is scripted: rule tests (26, `test/logic.test.mjs` and `test/strings.test.mjs`), a bot that plays with human-like timing error and saves screenshots (`tools/shots.mjs`), and one that counts flashes (`tools/flicker.mjs`) |
+| `real-playtest` | not done: no person has played it on a mat. What exists is scripted: rule tests (36, `test/logic.test.mjs` and `test/strings.test.mjs`), a bot that plays with human-like timing error and saves screenshots (`tools/shots.mjs`), and one that counts flashes (`tools/flicker.mjs`) |
 
 ## Open questions for the next playtest
 - Are 60 ms and 130 ms wide enough for first-time players and for a TV a few metres away?

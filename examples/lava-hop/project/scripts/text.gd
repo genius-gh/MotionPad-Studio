@@ -38,7 +38,7 @@ const WORDS := {
 	"go": {"zh-TW": "跳！", "zh-Hans": "跳！", "en": "Hop!", "ja": "ジャンプ！"},
 	"time_up": {"zh-TW": "時間到！", "zh-Hans": "时间到！", "en": "Time's up!", "ja": "タイムアップ！"},
 	# The new captain's seat number.
-	"captain": {"zh-TW": "隊長換成 %d 號", "zh-Hans": "队长换成 %d 号", "en": "Captain is now %d", "ja": "リーダーが%d番に交代"},
+	"captain": {"zh-TW": "隊長換成 %d 號", "zh-Hans": "队长换成 %d 号", "en": "Captain is now %d", "ja": "キャプテンが%d番に交代"},
 	"score": {"zh-TW": "分數", "zh-Hans": "分数", "en": "Score", "ja": "スコア"},
 	"team_score": {"zh-TW": "隊伍分數", "zh-Hans": "队伍分数", "en": "Team score", "ja": "チームスコア"},
 	# The seat number of a seat nobody has taken yet.

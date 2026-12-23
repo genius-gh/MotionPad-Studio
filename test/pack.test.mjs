@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
+import { createTools } from '../src/mcp/tools.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -47,4 +48,9 @@ test('the release file is npm pack under the fixed name, with the skills, and pa
     const again = spawnSync(process.execPath, [join(ROOT, 'tools', 'release-pack.mjs'), '--out', out], { encoding: 'utf8' })
     assert.equal(again.status, 1, 'an existing release file is not replaced')
   } finally { rmSync(out, { recursive: true, force: true }) }
+})
+
+test('the manifest of the bundle for the Claude desktop app lists the tools the server offers', () => {
+  const { tools } = JSON.parse(readFileSync(join(ROOT, 'desktop', 'manifest.json'), 'utf8'))
+  assert.deepEqual(tools.map(t => t.name), createTools({ previews: new Map(), log() {} }).map(t => t.name))
 })

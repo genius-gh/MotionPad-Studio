@@ -10,6 +10,10 @@
       "src/menu-ui.js": {
         "kit": "be7b83b857ae5416aab5e493deb160f0",
         "project": "be7b83b857ae5416aab5e493deb160f0"
+      },
+      "src/main.js": {
+        "kit": "45df7b02cfc1d91217ae1dc84a86ac18",
+        "project": "45df7b02cfc1d91217ae1dc84a86ac18"
       }
     },
     "godot": {
@@ -24,6 +28,18 @@
       "project/test/menu_test.gd": {
         "kit": "a89871da09c9f683406638d8ca2f2647",
         "project": "a89871da09c9f683406638d8ca2f2647"
+      },
+      "project/scripts/motionpad.gd": {
+        "kit": "5c06c5ff5ccd70acf9bb1f6a2bc3111a",
+        "project": "5c06c5ff5ccd70acf9bb1f6a2bc3111a"
+      },
+      "project/test/menu_vectors.json": {
+        "kit": "c512ad97ecf111468d9aaaea8800dd0b",
+        "project": "c512ad97ecf111468d9aaaea8800dd0b"
+      },
+      "shell/boot.js": {
+        "kit": "5a9651ad5a066c7ae7ee044248630ed0",
+        "project": "5a9651ad5a066c7ae7ee044248630ed0"
       }
     }
   }

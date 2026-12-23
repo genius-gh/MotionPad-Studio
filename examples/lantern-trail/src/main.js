@@ -1,6 +1,6 @@
 // Wires the rules to window.MotionPad, the renderer and the sound. The rules advance in fixed
 // steps of 1/60 s from a clock this file owns; drawing runs every animation frame and interpolates.
-import { createGame } from './core/game.js'
+import { createGame, followHostCaptain } from './core/game.js'
 import { H, TICK_MS, W } from './core/params.js'
 import { LANGS, MENU_TEXT, STRINGS, pickLanguage } from './strings.js'
 import { presetSeats, seatGroups } from './core/menu.js'
@@ -11,6 +11,7 @@ import { loadVisuals } from './render/assets.js'
 import { createFx } from './render/fx.js'
 import { createScene } from './render/scene.js'
 import { createAudio } from './audio.js'
+import { nextSteps, shownSteps } from './steps.js'
 
 const MP = window.MotionPad
 const canvas = document.getElementById('stage')
@@ -47,6 +48,10 @@ const fx = createFx()
 const audio = createAudio((p) => MP.assets.url(p))
 let frameMs = 0
 let worstMs = 0
+// The WebGL context: how often it was lost, and the promise of its return.
+let losses = 0
+let back = Promise.resolve()
+let isBack = null
 
 if (!gl) {
   const note = document.createElement('p')
@@ -77,22 +82,49 @@ function switchLanguage(next) {
   visuals.prepare(next).then((ready) => { if (ready === wanted) showLanguage(ready) }, () => {})
 }
 
-async function start() {
+// A phone can take the picture away (little memory, a long stay in the background) and give it back
+// empty. Until everything is loaded again there is no scene, and without one the run waits.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault() // or it never comes back
+  losses++
+  if (!isBack) back = new Promise((resolve) => { isBack = resolve })
+  if (scene) { scene = null; pictures() }
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  try { gl.restore() } catch (error) {
+    // Lost again on its way back: `lost` and `restored` come once more, and the same wait goes on.
+    if (gl.gl.isContextLost()) return
+    throw error
+  }
+  isBack()
+  isBack = null
+})
+
+/** Loads all pictures and makes the scene; from the start again when the context is lost on the way. */
+async function pictures() {
   const bar = (u) => { gl.clear(0.05, 0.04, 0.1); gl.rect(W / 2 - 300, H / 2 - 10, 600, 20, 0.2, 0.16, 0.3); gl.rect(W / 2 - 300, H / 2 - 10, 600 * u, 20, 1, 0.83, 0.3); gl.flush() }
-  bar(0)
-  visuals = await loadVisuals(gl, (p) => MP.assets.url(p), bar)
-  showLanguage(await firstPage())
+  let seen
+  do {
+    await back
+    seen = losses
+    bar(0)
+    visuals = await loadVisuals(gl, (p) => MP.assets.url(p), bar)
+    showLanguage(await firstPage())
+  } while (seen !== losses)
   scene = createScene({ gl, vis: visuals, fx, S, game })
   // The wanted language differs from the shown one when its page failed or when it came in while
   // another page loaded: it is tried once more now that a switch can take it.
   if (wanted !== lang) switchLanguage(wanted)
+}
+
+async function start() {
+  await pictures()
   await document.fonts.ready
   // On a phone the audio context may start suspended and nobody touches the screen on a mat:
   // asking for it now lets the title music play before the first step.
   audio.unlock()
   frame(performance.now())
   MP.ready()
-  requestAnimationFrame(frame)
 }
 
 // The language to start in: the wanted one, following changes that come in while its glyph page
@@ -117,6 +149,7 @@ const view = createMenuView(document.getElementById('menu'), {
   onCaptain: (player) => game.setCaptain(player),
 })
 
+followHostCaptain(MP, game)
 if (hostLanguage) MP.on('languagechange', (e) => switchLanguage(pickLanguage(e.language)))
 MP.on('down', (e) => {
   if (e.player === null || e.player >= count) return
@@ -139,7 +172,7 @@ function trackFor(s) {
 }
 
 function frame(now) {
-  if (!scene) return
+  if (!scene) { last = null; requestAnimationFrame(frame); return }
   if (last !== null && !paused) {
     const dt = Math.min(100, now - last)
     frameMs = frameMs * 0.95 + dt * 0.05
@@ -181,6 +214,8 @@ function adaptScale(dt) {
 
 window.__probe = () => {
   const s = game.snapshot()
-  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10, lang }
+  // Until the first picture there is nothing to read and nothing to step for.
+  const quiet = paused || !scene
+  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10, lang, next: nextSteps(game, quiet), shown: shownSteps(game, quiet) }
 }
 window.__game = game

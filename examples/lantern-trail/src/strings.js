@@ -138,7 +138,7 @@ export const MENU_TEXT = {
   ja: {
     menuLang: 'ja',
     labels: { start: 'しゅっぱつ！', again: 'もう一度', title: 'タイトルへ' },
-    captainNow: (n) => `リーダーが${n}番になりました`,
+    captainNow: (n) => `キャプテンが${n}番になりました`,
     noWebgl: 'この端末は WebGL 2 に対応していないため、このゲームは遊べません。',
   },
 }

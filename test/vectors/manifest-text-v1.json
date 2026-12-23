@@ -1,0 +1,20 @@
+{
+  "format": "motionpad-manifest-text-vectors",
+  "formatVersion": 1,
+  "about": "Each case is a title: \"titleJson\" is its exact JSON text as it stands in manifest.json (or game.json), quotes and escapes included. Put it in an otherwise valid manifest. \"ok\": whether the title is accepted.",
+  "rule": "A title is a string of 1 to 200 UTF-16 code units that is well-formed UTF-16: every high surrogate (U+D800 to U+DBFF) is followed at once by a low one (U+DC00 to U+DFFF), and every low one follows a high one. A title that is not is refused before its length is judged. Studio's check and export apply the rule to game.json. For package readers it is a proposal, to be taken up by all of them together: refuse it as manifest_field, detail title. Until then a reader accepts such a package.",
+  "cases": [
+    {"name":"plain text","titleJson":"\"Lantern Trail\"","ok":true},
+    {"name":"a character outside the basic plane, written itself","titleJson":"\"Stars 😀\"","ok":true},
+    {"name":"the same character written as its two escapes","titleJson":"\"Stars \\ud83d\\ude00\"","ok":true},
+    {"name":"an emoji of several characters joined together","titleJson":"\"\\ud83d\\udc68\\u200d\\ud83d\\udc69\\u200d\\ud83d\\udc67\"","ok":true},
+    {"name":"the replacement character is a character","titleJson":"\"Stars \\ufffd\"","ok":true},
+    {"name":"a high surrogate alone at the end","titleJson":"\"Stars \\ud83d\"","ok":false},
+    {"name":"a high surrogate alone, then a letter","titleJson":"\"\\ud83dStars\"","ok":false},
+    {"name":"a low surrogate alone","titleJson":"\"\\ude00 Stars\"","ok":false},
+    {"name":"the two halves in the wrong order","titleJson":"\"Stars \\ude00\\ud83d\"","ok":false},
+    {"name":"two high surrogates and one low: the first is alone","titleJson":"\"\\ud83d\\ud83d\\ude00\"","ok":false},
+    {"name":"the first code point of the range","titleJson":"\"\\ud800\"","ok":false},
+    {"name":"the last code point of the range","titleJson":"\"\\udfff\"","ok":false}
+  ]
+}

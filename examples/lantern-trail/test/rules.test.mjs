@@ -181,6 +181,33 @@ test('a gap costs score and time, not health: the player returns beside the gap'
   assert.ok(p.x < g.s.def.gaps[0].x0)
 })
 
+test('a hero who walks into a gap comes back with room to step before the edge', () => {
+  const g = started(); quiet(g)
+  const p = g.s.players[0]
+  const edge = g.s.def.gaps[0].x0
+  p.x = edge - 400
+  g.s.cam.x = g.s.cam.px = p.x - 900
+  g.feed(down(0, 'right', g.s.tick))
+  for (let i = 0; i < 300 && g.s.stats.falls === 0; i++) g.tick()
+  assert.equal(g.s.stats.falls, 1)
+  assert.ok(p.x <= edge - 60, `back ${Math.round(edge - p.x)} px before the edge`)
+  // A short step on is not the next fall.
+  g.feed(up(0, 'right', g.s.tick)); run(g, 20)
+  g.feed(down(0, 'right', g.s.tick)); run(g, 6); g.feed(up(0, 'right', g.s.tick)); run(g, 60)
+  assert.equal(g.s.stats.falls, 1)
+  assert.ok(p.x > edge - 60 && p.x < edge)
+})
+
+test('the walk prompt of each hero stays until that hero has walked', () => {
+  for (const seat of [0, 1]) {
+    const g = started(); quiet(g)
+    g.feed(down(seat, 'right', g.s.tick)); run(g, 2); g.feed(up(seat, 'right', g.s.tick)); run(g, 30)
+    assert.equal(g.s.tut.walk[seat], false, `player ${seat + 1}: one short touch is no walk`)
+    g.feed(down(seat, 'right', g.s.tick)); run(g, 30)
+    assert.equal(g.s.tut.walk[seat], true, `player ${seat + 1}`)
+  }
+})
+
 test('attack auto-faces the nearest foe, lunges and hits it', () => {
   const g = started(); quiet(g)
   const p = g.s.players[0]
