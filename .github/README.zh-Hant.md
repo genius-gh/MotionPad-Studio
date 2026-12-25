@@ -121,7 +121,13 @@ codex plugin add motionpad-studio@motionpad-studio
 然後說：
 
 ```text
-請使用 MotionPad Studio 的工具。先讀技能 motionpad-game，再和我一起在新資料夾裡做一款地墊遊戲：<你的點子>。工具就在這台電腦上執行：不要請我執行指令或腳本。
+請使用 MotionPad Studio 的工具。先讀技能 motionpad-game，再和我一起在新資料夾裡做一款地墊遊戲：<你的點子>。最多問我三個問題，做出第一個能玩的版本，打開給我看。工具就在這台電腦上執行：不要請我執行指令或腳本。不要替我輸入任何通行碼，也不要上傳任何東西。
+```
+
+**接著做已有的遊戲：**
+
+```text
+請使用 MotionPad Studio 的工具。資料夾 <遊戲資料夾> 是一款 MotionPad 地墊遊戲。先對它執行工具 init，讀技能 motionpad-game，再執行工具 status，告訴我遊戲做到哪裡，然後和我接著做。工具就在這台電腦上執行：不要請我執行指令或腳本。不要替我輸入任何通行碼，也不要上傳任何東西。
 ```
 
 ## 一個資料夾、多個 agent

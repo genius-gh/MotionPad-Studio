@@ -121,7 +121,13 @@ Connect Studio once, and the AI in the app builds, checks, previews and exports 
 Then say:
 
 ```text
-Use the MotionPad Studio tools. Read the skill motionpad-game first, then make a mat game with me in a new folder: <your idea>. The tools run on this computer: do not ask me to run commands or scripts.
+Use the MotionPad Studio tools. Read the skill motionpad-game first, then make a mat game with me in a new folder: <your idea>. Ask me at most three questions, build a first playable version and open it for me. The tools run on this computer: do not ask me to run commands or scripts. Never type a passphrase for me and do not upload anything.
+```
+
+**Continue a game you already have:**
+
+```text
+Use the MotionPad Studio tools. The folder <game folder> is a MotionPad mat game. Run the tool init on it, read the skill motionpad-game, run the tool status, tell me where the game stands, and carry on with me. The tools run on this computer: do not ask me to run commands or scripts. Never type a passphrase for me and do not upload anything.
 ```
 
 ## One folder, several agents
