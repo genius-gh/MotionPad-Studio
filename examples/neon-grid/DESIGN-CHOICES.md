@@ -26,6 +26,7 @@ Concept: a one-player rhythm game on eight outer cells with the centre as home; 
 | `input-to-photon` (sound side) | the beat must be heard where it is seen | song time is the input clock minus the song origin; sounds are scheduled with the audio output timestamp so output latency is included | `src/audio.js` header |
 | `render-scale` | a mid-range phone | the pixel ratio is lowered by a quarter step when the average frame time stays above 21 ms | `src/main.js` `adaptQuality` |
 | `avoid-hitches` | no stall at the first note | sounds are decoded behind the loading screen in two groups (`boot`, `stage`) | `game.json` `assets.groups`, `src/main.js` |
+| a demonstration of itself | a web site and the preview video show the game with nobody on the mat | when `MotionPad.attract` is true the round begins 4 bars before the third section, with a combo of 0, and begins again 0.7 s after the last bar: about 30 seconds, with the change of pace 8 s in; the score moves on every note | `src/main.js` `startAttract`, `src/logic.js` `beginAt`; test "a run that begins in the middle of the song" |
 | pause and exit | the host can pause at any time; leaving must be deliberate | on resume a three second count restarts the music at the right place; leaving needs a two second hold on the front-left cell, armed only by a fresh press after a lockout, or a tap on the leave button | `src/main.js`, `src/logic.js` `ExitHold`; tests "exit hold" |
 
 ## Rejected, or not in the code
@@ -38,7 +39,7 @@ Concept: a one-player rhythm game on eight outer cells with the centre as home; 
 | an in-game switch for the effects | not implemented: the game follows the system's reduced-motion setting and has no settings screen to put a switch on |
 | `hold-vs-tap` | taps only, except the exit hold |
 | `teach-by-doing` | not done: the game demonstrates first, and the first round is the first practice |
-| `real-playtest` | not done: no person has played it on a mat. What exists is scripted: rule tests (36, `test/logic.test.mjs` and `test/strings.test.mjs`), a bot that plays with human-like timing error and saves screenshots (`tools/shots.mjs`), and one that counts flashes (`tools/flicker.mjs`) |
+| `real-playtest` | not done: no person has played it on a mat. What exists is scripted: rule tests (37, `test/logic.test.mjs` and `test/strings.test.mjs`), a bot that plays with human-like timing error and saves screenshots (`tools/shots.mjs`), and one that counts flashes (`tools/flicker.mjs`) |
 
 ## Open questions for the next playtest
 - Are 60 ms and 130 ms wide enough for first-time players and for a TV a few metres away?

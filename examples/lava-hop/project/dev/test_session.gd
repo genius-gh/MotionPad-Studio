@@ -72,6 +72,7 @@ func to_select(s: LavaSession) -> void:
 
 func run() -> TestKit:
 	test_title_select_join()
+	test_attract()
 	test_captain()
 	test_host_captain()
 	test_final_seats()
@@ -671,6 +672,49 @@ func test_rounds() -> void:
 			# The foot rate: no player presses more often than every STEP_GAP ticks.
 			summary["L%d P%d" % [level, players]] = "ticks %d, score %d, breaks %d, gems %d" % [ticks, s.rules.team_score(), s.rules.breaks, s.rules.players.map(func(p): return p.gems).reduce(func(a, b): return a + b, 0)]
 	print(summary)
+
+
+## The demonstration, stepped by its own `next` 0.3 s after the game asks and 0.3 s apart, for four
+## rounds: always in play, one round after another, and never long without a change of what a demonstration is
+## judged by, the state and the score.
+func test_attract() -> void:
+	var s := LavaSession.new(1, 20261210, false, [], true)
+	t.check(s.phase == S.Phase.PLAY and s.rules.live, "a demonstration opens in play")
+	var rounds := {}
+	var asked := ""
+	var since := 0
+	var pressed := -100
+	var before := []
+	var still := 0
+	var longest := 0
+	var burns := 0
+	var gems := 0
+	for i in 4 * (75 * C.TPS + C.TIMEUP_TICKS):
+		var list := s.next_steps()
+		var key: String = list[0]["key"] if not list.is_empty() else ""
+		if key != asked:
+			asked = key
+			since = i
+		if key != "" and i - since >= 18 and i - pressed >= 18:
+			pressed = i
+			s.cell_down(0, key, 1)
+			s.cell_up(0, key, 1)
+		s.tick()
+		for e in s.rules.take_events():
+			burns += 1 if e.t == "burn" else 0
+			gems += 1 if e.t == "gem" else 0
+		s.take_events()
+		if s.phase != S.Phase.PLAY:
+			t.check(false, "a demonstration never leaves play")
+			return
+		rounds[s.rounds] = true
+		var now := [s.probe().state, s.probe().score]
+		still = 0 if now != before else still + 1
+		before = now
+		longest = maxi(longest, still)
+	print("demonstration: %d rounds, %d gems, %d burns, at most %.1f s without a change" % [rounds.size(), gems, burns, longest / 60.0])
+	t.check(rounds.size() >= 4, "the rounds follow one another")
+	t.check(longest < 7 * C.TPS, "nothing stands still for 7 s (%.1f s)" % (longest / 60.0))
 
 
 func test_fuzz() -> void:

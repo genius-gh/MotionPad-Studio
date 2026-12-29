@@ -17,9 +17,11 @@ import { readCapped } from './confine.js'
 import { withLock } from './lockfile.js'
 import { checkTarget, minPlayFindings } from './project-check.js'
 import { coverAdvice } from './cover.js'
+import { AUTO_PATH, judgePreviewVideo, placeVideo, recordAuto, videoNotices } from './export-video.js'
 import { readPackage } from './zip-read.js'
-import { StudioError } from './findings.js'
+import { findingFromError, StudioError } from './findings.js'
 import { fingerprintText, plain, wrapped } from './terminal.js'
+import { writeTrouble } from './whole-file.js'
 
 export { candidateDigest, plain }
 
@@ -146,16 +148,18 @@ export async function writePackage(path, bytes, { replace, identity, tempSuffix 
  * checks passed and before any key is opened. log(line) reports progress.
  * overwrite: the person asked to replace an existing output; without it an existing output stops
  * the export before anything is built.
+ * autoVideo: false leaves a game that can show itself, in a project without a video, without one.
  * stateFolder: where the export history is kept (default: MPSTUDIO_STATE_DIR, else beside the key folder).
  * askPassphrase() -> Promise<string> is called when the key is protected (a terminal only).
  * confirmNoBackup(lines) -> Promise<boolean> is asked before a key that was never backed up signs;
  * without it the warning is only added to the notices.
- * Returns { ok: true, path, size, sha256, fingerprint, originKey, reportPath, notices, recordFailed? }
- * (recordFailed: the package is written but game.json could not be updated) or
+ * Returns { ok: true, path, size, sha256, fingerprint, originKey, reportPath, notices, video, recordFailed? }
+ * (video: { state: 'none' | 'copied' | 'refused' | 'failed', path?, size?, codes?, auto? }, the preview video beside
+ * the package, auto when the export recorded it; recordFailed: the package is written but game.json could not be updated) or
  * { ok: false, reason, errors? }.
  */
-export async function exportGame({ projectDir, keyFolder, stateFolder, out, overwrite = false, confirm, askPassphrase, confirmNoBackup, log = () => {}, hooks = {} }) {
-  const p = await prepareExport({ projectDir, keyFolder, stateFolder, out, overwrite, log, hooks })
+export async function exportGame({ projectDir, keyFolder, stateFolder, out, overwrite = false, autoVideo = true, confirm, askPassphrase, confirmNoBackup, log = () => {}, hooks = {} }) {
+  const p = await prepareExport({ projectDir, keyFolder, stateFolder, out, overwrite, autoVideo, log, hooks })
   if (!p.ok) return p
   if (!(await confirm(p.summary, { replace: p.replacing, summary: p.facts }))) return { ok: false, reason: 'cancelled' }
   const opened = await openForSigning(p.folder, p.info, { prepared: [p], askPassphrase, confirm, confirmNoBackup, log })
@@ -171,7 +175,7 @@ export async function exportGame({ projectDir, keyFolder, stateFolder, out, over
  * finish signs exactly the candidate with the key openForSigning opened, reads it back, writes it
  * and records it.
  */
-export async function prepareExport({ projectDir, keyFolder, stateFolder, out, overwrite = false, log = () => {}, hooks = {} }) {
+export async function prepareExport({ projectDir, keyFolder, stateFolder, out, overwrite = false, autoVideo = true, log = () => {}, hooks = {} }) {
   const config = await readProjectConfig(projectDir)
   const folder = keyDir(keyFolder)
   const notices = []
@@ -204,6 +208,12 @@ export async function prepareExport({ projectDir, keyFolder, stateFolder, out, o
   if (errors.length) return { ok: false, reason: 'the check failed; nothing was written', errors }
   if (!candidate) throw candidateError
   if (result.report.sessionHeard === false) notices.push(`warning: ${sessionSound(result.report).say}`)
+  let video = await judgePreviewVideo(config.projectDir).catch(error => ({ state: 'failed', why: error.message }))
+  if (video.state === 'none' && candidate.manifest.attract === true && autoVideo) {
+    video = await recordAuto(config.projectDir, candidate, { log }).catch(error => ({ state: 'none', missed: [findingFromError(error)] }))
+  }
+  if (video.state !== 'none') log(`preview video: ${video.state === 'good' ? 'it can be used' : 'it cannot be used; the export goes on without it'}`)
+  notices.push(...videoNotices(video))
 
   log('3/5 manifest and zip')
   const unchanged = async () => {
@@ -268,6 +278,7 @@ export async function prepareExport({ projectDir, keyFolder, stateFolder, out, o
       recordFailed = error.message
       notices.push(`warning: the package was written, but ${PROJECT_FILE} could not record the signing key (${plain(error.message, 300)}); the next export will not warn if the key changes`)
     }
+    const beside = await videoBeside()
     let historyFailed
     try {
       await recordExport(config.id, { version: manifest.version, sha256: createHash('sha256').update(bytes).digest('hex'), contentDigest: digest, fingerprint: print, ...(isDefaultKeyFolder(folder) ? {} : { keyFolder: 'non-default' }) }, { folder: stateFolder, keyFolder: folder, projectDir: config.projectDir })
@@ -286,9 +297,22 @@ export async function prepareExport({ projectDir, keyFolder, stateFolder, out, o
       originKey: originKey(manifest.id, pub),
       reportPath: join(result.outDir, 'report.json'),
       notices,
+      video: beside,
       ...(recordFailed ? { recordFailed } : {}),
       ...(historyFailed ? { historyFailed } : {}),
     }
+  }
+
+  /** The judged video under the package's name. The package is written by then, so nothing here undoes it. */
+  async function videoBeside() {
+    const failed = (why) => {
+      notices.push(`warning: the package was written, but the preview video could not be put beside it (${plain(why, 300)}); it is still in the project as ${video.auto ? AUTO_PATH : 'preview-video.mp4'}, and you can copy it there yourself`)
+      return { state: 'failed' }
+    }
+    if (video.state === 'none') return { state: 'none' }
+    if (video.state === 'failed') return failed(video.why)
+    if (video.state === 'refused') return { state: 'refused', codes: video.findings.filter(f => f.severity === 'error').map(f => f.code) }
+    try { return { state: 'copied', path: await placeVideo(video.bytes, path), size: video.bytes.length, ...(video.auto ? { auto: true } : {}) } } catch (error) { return failed(writeTrouble(error).text) }
   }
 
   return { ok: true, summary, facts, replacing, info, folder, config, notices, unchanged, finish }
@@ -339,7 +363,7 @@ export function checkBatchSize(count) {
 }
 
 /**
- * Several games signed with one opening of the key. projects: [{ projectDir, out }]. Every package is
+ * Several games signed with one opening of the key. projects: [{ projectDir, out }]; autoVideo: as for exportGame. Every package is
  * built and checked first (no key open while project code runs); if any fails, or two would write the
  * same file, or an output exists already, nothing is signed. Each candidate is compared with its
  * folder again just before the one confirm(lines, { items }) that lists them all (items: the summary
@@ -349,7 +373,7 @@ export function checkBatchSize(count) {
  * Returns { ok: true, results: [per package as exportGame, or { ok: false, reason }] } or
  * { ok: false, reason, failed?: [{ projectDir, reason, errors? }] }.
  */
-export async function exportMany({ projects, keyFolder, stateFolder, confirm, askPassphrase, confirmNoBackup, log = () => {} }) {
+export async function exportMany({ projects, keyFolder, stateFolder, autoVideo = true, confirm, askPassphrase, confirmNoBackup, log = () => {} }) {
   if (!Array.isArray(projects) || projects.length === 0) throw new Error('exportMany needs at least one project')
   checkBatchSize(projects.length)
   const folder = keyDir(keyFolder)
@@ -367,7 +391,7 @@ export async function exportMany({ projects, keyFolder, stateFolder, confirm, as
   const failed = []
   for (const [i, p] of projects.entries()) {
     log(`== ${i + 1}/${projects.length} ${plain(basename(resolve(p.projectDir)), 200)}`)
-    const r = await prepareExport({ projectDir: p.projectDir, keyFolder: folder, stateFolder, out: outputs[i], log })
+    const r = await prepareExport({ projectDir: p.projectDir, keyFolder: folder, stateFolder, out: outputs[i], autoVideo, log })
     if (r.ok) prepared.push(r)
     else failed.push({ projectDir: p.projectDir, reason: r.reason, ...(r.errors ? { errors: r.errors } : {}) })
   }

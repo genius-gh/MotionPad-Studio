@@ -162,7 +162,7 @@ func _ready() -> void:
 
 	LavaText.use(MP.language())
 	_use_fonts()
-	session = LavaSession.new(MP.seated_players().size(), 20261210, MP.host_seated(), MP.groups_by_player())
+	session = LavaSession.new(MP.seated_players().size(), 20261210, MP.host_seated(), MP.groups_by_player(), MP.attract())
 	session.host_captain(MP.captain())
 	_build_world()
 	_build_hud()
@@ -967,7 +967,7 @@ func _enter(p: int) -> void:
 		LavaSession.Phase.COUNTDOWN:
 			banner_left = 99.0
 		LavaSession.Phase.PLAY:
-			banner_left = 7.0
+			banner_left = 0.0 if session.attract else 7.0
 		LavaSession.Phase.RESULTS:
 			_fill_results()
 	_publish()

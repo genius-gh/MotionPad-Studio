@@ -1,11 +1,12 @@
 // `mpstudio check`: static checks, then a headless playtest under the host's headers, then the sound
 // rule on every audio file.
 import { startBlockedNote } from './hint.js'
-import { mkdir, readdir, readlink, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readlink, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { dirname, join, win32 } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { transform } from 'esbuild-wasm'
+import { createFollower, NO_NEXT_MS, readAttract, STILL_MS } from './attract.js'
 import { AUDIO_PARAMS, measureAudio } from './audio-measure.js'
 import { createHash } from 'node:crypto'
 import { AUDIO_EXTENSIONS, DEFLATE_EXTENSIONS, LIMITS, MIME, extensionOf, limitsLine, pathAdvice, pathProblem, resolveLimits } from './spec.js'
@@ -18,9 +19,10 @@ import { followShots } from './shots-run.js'
 import { CELL_KEYS, seatShots, shotsView } from './shots.js'
 import { createTrail, noTrail } from './trail.js'
 import { hintFindings } from './hint-scan.js'
-import { CODES, CATEGORY_TITLES, SOUND_SHOTS_EXAMPLE, categoryCounts, consolidate, cspCode, cspFromConsole, errorMessages, findingLines, foldEchoes, isFetchFailure, makeFinding, tagLayout, warningMessages } from './findings.js'
+import { CODES, CATEGORY_TITLES, SOUND_SHOTS_EXAMPLE, categoryCounts, consolidate, cspCode, cspFromConsole, errorMessages, findingLines, foldEchoes, isFetchFailure, lacksTouch, makeFinding, tagLayout, warningMessages } from './findings.js'
 import { COVER_EXTENSIONS, VERSION, VERSION_PATTERN } from './package.js'
 import { CSP, PERMISSIONS_POLICY } from './spec.js'
+import { writeWhole } from './whole-file.js'
 
 const TEXT_SCAN = new Set(['.html', '.js', '.css'])
 const MAX_WARNINGS = 30
@@ -271,9 +273,10 @@ function detected(kind, detail, origin) {
  * page-side watch script, console errors, exceptions, dialogs, popups, downloads and file choosers,
  * each reported through add(code, message, extra) or addEcho(code, message, echo, extra).
  * onHostLine gets what the runtime logs for the host in keyboard mode; `before(context)` runs after
- * the watch script is installed and before the page opens.
+ * the watch script is installed and before the page opens. onRefused, for a session in which nobody
+ * touches the page, gets what the browser refused for that reason, which is then no finding.
  */
-export async function watchPage(context, served, { add, addEcho, onHostLine = () => {}, before }) {
+export async function watchPage(context, served, { add, addEcho, onHostLine = () => {}, onRefused, before }) {
   await context.route('**/*', (route) => {
     const request = route.request()
     const url = request.url()
@@ -295,7 +298,8 @@ export async function watchPage(context, served, { add, addEcho, onHostLine = ()
   const page = await context.newPage()
   page.on('console', (m) => {
     const text = m.text()
-    if (m.type() === 'error') {
+    if (m.type() === 'error' && onRefused && lacksTouch(text)) onRefused(text)
+    else if (m.type() === 'error') {
       const csp = cspFromConsole(text)
       const message = `console.error: ${text.split(`${served.origin}/`).join('').slice(0, 300)}`
       const missing = missingFile(text, m.location().url, served.origin)
@@ -307,6 +311,7 @@ export async function watchPage(context, served, { add, addEcho, onHostLine = ()
   })
   page.on('pageerror', (e) => {
     const text = String(e.message ?? e)
+    if (onRefused && lacksTouch(text, e.name)) return onRefused(text)
     const message = `uncaught: ${text.split(`${served.origin}/`).join('').slice(0, 300)}`
     const csp = cspFromConsole(text)
     if (csp) addEcho('E_UNCAUGHT', message, { code: csp.code })
@@ -350,9 +355,9 @@ const PICTURE_MS = 250
 /** How a browser shows the game: { language, screen, players } of an `open` step, or the usual window. */
 export const contextOptions = ({ language, screen } = {}) => ({ viewport: screen ?? { width: 1280, height: 720 }, ...(language ? { locale: language } : {}), serviceWorkers: 'block', permissions: [] })
 
-/** The address a session opens: the layout, the seats or the number of players, and the language asked for. */
-export function gameAddress(served, { layoutId, seats, players, language }) {
-  const query = [layoutId && `layout=${layoutId}`, layoutId && Array.isArray(seats) && `seats=${seats.join(',')}`, players && `players=${players}`, language && `language=${language}`].filter(Boolean)
+/** The address a session opens: the layout, the seats or the number of players, the language asked for, and whether the game shows itself. */
+export function gameAddress(served, { layoutId, seats, players, language, attract }) {
+  const query = [layoutId && `layout=${layoutId}`, layoutId && Array.isArray(seats) && `seats=${seats.join(',')}`, players && `players=${players}`, language && `language=${language}`, attract && 'attract=1'].filter(Boolean)
   return query.length ? `${served.url}?${query.join('&')}` : served.url
 }
 
@@ -442,7 +447,7 @@ export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60
         shot: async (name) => {
           await mkdir(join(outDir, 'shots'), { recursive: true })
           const file = join(outDir, 'shots', `${layoutId ? `${layoutId}-` : ''}${name}.png`)
-          await stage.page.screenshot({ path: file })
+          await writeWhole(file, await stage.page.screenshot())
           shotFiles.push(file)
           pictures.push({ label: name, file })
         },
@@ -479,7 +484,8 @@ export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60
     if (shots && progressOf(probes).moved === false) notes.push(`__probe() never changed during the session: ${JSON.stringify(first.value)}`)
     await mkdir(outDir, { recursive: true })
     const screenshot = join(outDir, layoutId ? `screenshot-${layoutId}.png` : 'screenshot.png')
-    const last = await stage.page.screenshot({ path: screenshot })
+    const last = await stage.page.screenshot()
+    await writeWhole(screenshot, last)
     const picture = last.toString('base64')
     if (!shots || !('shot' in shots.at(-1))) pictures.push({ label: 'end', data: last })
     if (hostMessages.includes('{"t":"exit"}')) notes.push('the game called MotionPad.exit() during the session')
@@ -503,6 +509,131 @@ export async function playtest(served, { outDir, audioPaths = [], timeoutMs = 60
   }
 }
 
+// The longest way to the play, from the load event on.
+const TO_PLAY_MS = 60000
+// How long a demonstration is watched for a round to begin again. A check that waits longer is too slow to be run often.
+const WATCHED_MS = 120000
+// A web site starts no sound before somebody touches the page. The browser takes the last of two such arguments.
+const NO_SOUND_YET = ['--autoplay-policy=document-user-activation-required']
+
+// Runs in the page once it was watched: where the game kept something that the runtime does not keep
+// apart. The page's context was new, so whatever is there was written by the demonstration.
+const KEPT = async () => {
+  const kept = []
+  const stores = async ({ name }) => {
+    const db = await new Promise((ok, no) => { const asked = indexedDB.open(name); asked.onsuccess = () => ok(asked.result); asked.onerror = asked.onblocked = no })
+    const all = [...db.objectStoreNames]
+    if (!all.length) return 0
+    const read = db.transaction(all)
+    const counts = await Promise.all(all.map(store => new Promise((ok, no) => { const asked = read.objectStore(store).count(); asked.onsuccess = () => ok(asked.result); asked.onerror = no })))
+    db.close()
+    return counts.reduce((a, b) => a + b, 0)
+  }
+  try { for (const each of await indexedDB.databases()) if (await stores(each)) { kept.push('IndexedDB'); break } } catch {}
+  if (document.cookie) kept.push('a cookie')
+  try { if ((await caches.keys()).length) kept.push('the Cache API') } catch {}
+  return kept
+}
+
+// How often a demonstration is looked at.
+const LOOK_MS = 100
+
+/** Reads the page without touching it: Playwright's own evaluate counts as a person's touch, which allows the sound. */
+async function untouched(page) {
+  const session = await page.context().newCDPSession(page)
+  return {
+    async evaluate(what) {
+      const { result, exceptionDetails } = await session.send('Runtime.evaluate', { expression: `(${what})()`, returnByValue: true, awaitPromise: true, userGesture: false })
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
+      return result.value
+    },
+  }
+}
+
+const inSeconds = (ms) => `${(ms / 1000).toFixed(1)} s`
+
+/**
+ * The finding for a demonstration that stopped or never got to its play, or null. facts: a follower's
+ * (attract.js); at: the moment of the last look; game: window.__mpAttractGame, where it could be read.
+ */
+export function attractFinding(facts, { at, game } = {}) {
+  if (facts.why === 'no-next') return makeFinding('E_ATTRACT_NO_NEXT', `the game does not show itself (no-next): window.__probe() reported no \`next\` list within ${NO_NEXT_MS / 1000} s after the page had loaded, so there was no tile to step on`)
+  if (facts.stuck !== null) {
+    const when = facts.playing === null ? 'before it had got anywhere' : facts.again !== null ? 'after a round had begun again' : `${inSeconds(facts.stuck - facts.playing)} after its play had begun`
+    return makeFinding('E_ATTRACT_STUCK', `the game stopped while it showed itself (no-change), ${when}: neither \`score\` nor \`state\` of window.__probe() changed for ${STILL_MS / 1000} s`)
+  }
+  if (facts.playing !== null) return null
+  const why = game?.ready === false ? 'it has not called MotionPad.ready()' : game?.route === 'menu' ? 'its route is still "menu" (MotionPad.setRoute)' : 'no step changed `score` or `state` of window.__probe()'
+  return makeFinding('E_ATTRACT_NOT_PLAYING', `the game never got to its play while it showed itself${at === undefined ? '' : `, in ${Math.round(at / 1000)} s`}: ${why}`)
+}
+
+/**
+ * The game shows itself as a web site has it do it: `attract=1`, the page's own player, no sound allowed
+ * yet. It is watched until a round has begun again (createFollower) and went on, or for WATCHED_MS of play.
+ * Returns { findings, notes, facts: { playing, again, stuck (ms since the load), why, steps, watchedMs, picture } }.
+ */
+export async function demonstrate(served, { outDir, watchedMs = WATCHED_MS, toPlayMs = TO_PLAY_MS }) {
+  const { chromium } = await import('playwright-core')
+  const findings = []
+  const notes = []
+  const echoes = new Map()
+  const add = (code, message, extra) => { const f = makeFinding(code, message, extra); findings.push(f); return f }
+  const none = { playing: null, again: null, stuck: null, why: null, steps: 0, watchedMs: 0, picture: null }
+  let browser
+  try {
+    browser = await launchBrowser(chromium, { args: NO_SOUND_YET })
+  } catch (error) {
+    return { findings: [launchFinding(error)], notes, facts: none }
+  }
+  const held = await holdings(browser)
+  const timer = setTimeout(() => { add('E_PLAYTEST_TIMEOUT', 'the game showing itself took far longer than it is watched', { key: 'timeout' }); closeBrowser(browser, held) }, toPlayMs + watchedMs + 60000)
+  const follower = createFollower()
+  const { facts } = follower
+  const told = { ...none }
+  const refused = new Set()
+  try {
+    const page = await watchPage(await browser.newContext(contextOptions()), served, { add, onRefused: (text) => refused.add(text.split('\n')[0].split(`${served.origin}/`).join('').slice(0, 200)), addEcho: (code, message, echo, extra) => echoes.set(add(code, message, extra), echo) })
+    const quiet = await untouched(page)
+    await page.goto(gameAddress(served, { attract: true }), { waitUntil: 'load', timeout: 30000 })
+    const loaded = performance.now()
+    let at = 0
+    let seen = null
+    const over = () => facts.stuck !== null || facts.goesOn !== null || at >= (facts.playing === null ? toPlayMs : facts.playing + watchedMs)
+    while (!over()) {
+      await new Promise(done => setTimeout(done, LOOK_MS))
+      if (page.isClosed()) throw new Error('its page closed')
+      const [now, value] = await Promise.all([
+        readAttract(quiet),
+        quiet.evaluate(() => { const { state, score } = window.__probe(); return JSON.parse(JSON.stringify({ state, score })) }).catch(() => null),
+      ]).catch(() => [null, null]) // the page loads again
+      at = Math.round(performance.now() - loaded)
+      seen = now ?? seen
+      follower.look(at, { seen: now, value })
+    }
+    Object.assign(told, { playing: facts.playing, again: facts.again, stuck: facts.stuck, why: facts.why, steps: seen?.steps ?? 0, watchedMs: at })
+    const wrong = attractFinding(facts, { at, game: await quiet.evaluate(() => { const { ready, route } = window.__mpAttractGame; return { ready, route } }).catch(() => null) })
+    if (wrong) {
+      findings.push(wrong)
+      const picture = join(outDir, 'attract.png')
+      await mkdir(outDir, { recursive: true })
+      if (await page.screenshot().then(data => writeWhole(picture, data)).then(() => true, () => false)) { told.picture = picture; notes.push(`where the game stopped while it showed itself: ${picture}`) }
+    } else {
+      notes.push(`the game showed itself: its play began after ${inSeconds(facts.playing)}, and ${facts.again === null
+        ? `in the ${Math.round((at - facts.playing) / 1000)} s that it was watched nobody saw a round begin again, so whether it goes on by itself after one is not known. If its rounds end, watch it over the end of one yourself: a round is seen when the score, after at least 5 s, falls back all at once to where the play began, or without a score when the first state comes back`
+        : `a round began again by itself after ${inSeconds(facts.again)}`}`)
+    }
+    if (refused.size) notes.push(`nobody touches the page while the game shows itself, so the browser refused what it allows only after a touch. A web site refuses it too, and the game has to go on without it. The browser said: ${[...refused].slice(0, 8).join(' | ')}`)
+    const kept = await Promise.race([quiet.evaluate(KEPT), new Promise(done => setTimeout(done, 5000, []))]).catch(() => [])
+    if (kept.length) add('W_ATTRACT_SAVES', `the game wrote to ${kept.join(' and ')} while it showed itself, which a host does not keep apart from what a player saved`)
+  } catch (error) {
+    findings.push(stoppedFinding(browser, 'the game showing itself was cut short', { error, key: 'stopped' }))
+  } finally {
+    clearTimeout(timer)
+    await closeBrowser(browser, held)
+  }
+  return { findings: foldEchoes(findings, echoes), notes, facts: told }
+}
+
 const BROWSER_ARGS = ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required']
 
 // MPSTUDIO_BROWSER names a Chrome or Chromium executable; without it the system's Chrome is used.
@@ -510,9 +641,10 @@ export function browserLabel() {
   return process.env.MPSTUDIO_BROWSER ? `executable ${process.env.MPSTUDIO_BROWSER}` : 'channel "chrome"'
 }
 
-export async function launchBrowser(chromium) {
+/** args: what this launch needs beside the usual ones. */
+export async function launchBrowser(chromium, { args = [] } = {}) {
   holdPipes(chromium)
-  const base = { headless: true, timeout: 30000, args: BROWSER_ARGS }
+  const base = { headless: true, timeout: 30000, args: [...BROWSER_ARGS, ...args] }
   const browser = await chromium.launch(process.env.MPSTUDIO_BROWSER ? { ...base, executablePath: process.env.MPSTUDIO_BROWSER } : { ...base, channel: 'chrome' })
   processes.set(browser, serverOf(browser)?.options?.browserProcess?.process)
   return browser
@@ -683,11 +815,12 @@ const hz = (s) => `high-frequency content ${s.ratioDb === null ? 'over the absol
 
 /**
  * The whole check. files: Map<path, Buffer> for the static part; serve: { source, manifest,
- * entry }. extraFindings: findings the caller already has (project-level ones). Returns { ok,
+ * entry }. attract: the game says that it can show itself, and is watched doing it. extraFindings:
+ * findings the caller already has (project-level ones). Returns { ok,
  * findings, errors, warnings, notes, probes, screenshot, audio, outDir, checker }; errors and
  * warnings are the messages of the findings.
  */
-export async function runCheck({ files, serve, outDir, sessionAudio = false, sessionShots, limits, extraFindings = [] }) {
+export async function runCheck({ files, serve, outDir, sessionAudio = false, sessionShots, limits, attract = false, extraFindings = [] }) {
   const { tightened } = resolveLimits(limits)
   const found = [...extraFindings]
   const stat = await staticChecks(files, { limits })
@@ -742,6 +875,15 @@ export async function runCheck({ files, serve, outDir, sessionAudio = false, ses
       const unsure = mute || unmeasured.length || failed.length || second.session.some(s => s.error)
       result.sessionHeard = heard || (unsure ? null : false)
     }
+    if (attract) {
+      const shown = await demonstrate(served, { outDir })
+      // What went wrong in the other sessions too is told there, without this mark.
+      const same = (f) => `${f.code}|${f.key ?? f.message}`
+      const known = new Set(found.map(same))
+      found.push(...shown.findings.filter(f => !known.has(same(f))).map(f => (/_ATTRACT_/.test(f.code) ? f : makeFinding(f.code, `[attract] ${f.message}`, { file: f.file, line: f.line, next: f.next, key: `attract:${same(f)}` }))))
+      notes.push(...shown.notes)
+      result.attract = shown.facts
+    }
   } finally {
     await served.close()
   }
@@ -759,9 +901,9 @@ export async function runCheck({ files, serve, outDir, sessionAudio = false, ses
     else if (!s.ok) found.push(makeFinding('E_SESSION_AUDIO', `${sound}: ${hz(s)}`, { key, next: session.some(otherRate) ? ASK_48000 : undefined }))
   })
   const findings = consolidate(found, { layoutCount: layoutIds.length })
-  const report = { ok: !findings.some(f => f.severity === 'error'), checker: checkerInfo(limits), findings, errors: errorMessages(findings), warnings: warningMessages(findings), notes: result.notes, probes: result.probes, audio: result.audio, session, sessionMs: result.sessionMs ?? null, sessionScripted: result.sessionScripted ?? false, sessionHeard: result.sessionHeard ?? null, screenshot: result.screenshot, host: result.host ?? [], screens: result.screens ?? [], sizes: sizeReport(files), limits: limitsLine(tightened) }
+  const report = { ok: !findings.some(f => f.severity === 'error'), checker: checkerInfo(limits), findings, errors: errorMessages(findings), warnings: warningMessages(findings), notes: result.notes, probes: result.probes, audio: result.audio, session, sessionMs: result.sessionMs ?? null, sessionScripted: result.sessionScripted ?? false, sessionHeard: result.sessionHeard ?? null, screenshot: result.screenshot, host: result.host ?? [], screens: result.screens ?? [], ...(result.attract ? { attract: result.attract } : {}), sizes: sizeReport(files), limits: limitsLine(tightened) }
   await mkdir(outDir, { recursive: true })
-  await writeFile(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
+  await writeWhole(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`)
   return { ...report, outDir }
 }
 

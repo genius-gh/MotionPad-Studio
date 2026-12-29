@@ -19,7 +19,7 @@ Rules that hold for every step:
 
 ## First: are the tools, the skills and the project the same version?
 
-These skills are version 0.3.0. Before anything else, run `mpstudio doctor --skills-version 0.3.0` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.3.0`; over MCP, the `doctor` tool with `skillsVersion: "0.3.0"`). If it says that the tools, the skills or the project are behind, or refuses the option, follow `mpstudio skill motionpad-game updating.md`. An older project is never changed silently: `mpstudio upgrade <dir>` runs without `--apply` first, and the person sees the plan.
+These skills are version 0.4.0. Before anything else, run `mpstudio doctor --skills-version 0.4.0` (in a game project folder, or with the folder as `mpstudio doctor <dir> --skills-version 0.4.0`; over MCP, the `doctor` tool with `skillsVersion: "0.4.0"`). If it says that the tools, the skills or the project are behind, or refuses the option, follow `mpstudio skill motionpad-game updating.md`. An older project is never changed silently: `mpstudio upgrade <dir>` runs without `--apply` first, and the person sees the plan.
 
 ## Two ways through
 
@@ -63,7 +63,7 @@ The person, or you, picks one for the game at hand; neither starter is the defau
 1. Concept. Ask at most three questions: how many people at once, whether the mat is the board or a controller for a scene, whether it is played in rounds or goes on as a longer journey (the length is theirs; never cut a story down to a short round). **No idea yet?** Ask for a picture or a moment they have in mind. Then offer three directions that differ in what the feet do, how the mat is shared and the mood, not only in theme, with at least one that is not in `mpstudio skill mat-game-design genres.md`. They pick, mix or refuse. Skip this when the person knows what they want.
 2. Techniques. The list is long on purpose; choose a small subset.
 3. Genre. `check` and `export` refuse a game without one: one or two ids from `mpstudio tags --group kind`. The other tags come at step 9.
-4. Build loop. If the game has menus, `mpstudio skill mat-game-design menus.md` says who operates them (the kits ship a menu module). Keep game rules in a plain module with no DOM or engine calls, so they can be tested with scripted events (`mpstudio skill technique-picker scripted-events.md`). Once it plays, give it a look of its own: `mpstudio skill game-look`. Grey boxes are fine until then.
+4. Build loop. If the game has menus, `mpstudio skill mat-game-design menus.md` says who operates them (the kits ship a menu module). Keep game rules in a plain module with no DOM or engine calls, so they can be tested with scripted events (`mpstudio skill technique-picker scripted-events.md`). Once it plays, give it a look of its own: `mpstudio skill game-look`. Grey boxes are fine until then. The kits' game can also show itself with nobody on the mat: keep that working as you change it (`mpstudio skill motionpad-game attract.md`).
 5. Before saying "done", show the person the screenshot `playtest` saved, describe it, and say what you could not verify.
 
 ## When the person says
@@ -75,6 +75,8 @@ The person, or you, picks one for the game at hand; neither starter is the defau
 - "save the best score / progress": `mpstudio skill motionpad-game saving.md`.
 - "it is ugly", "make it feel like ...": `mpstudio skill game-look`.
 - "I already have a game": `mpstudio skill adapt-game`.
+- "show people how it plays", "record it": `mpstudio skill export-game preview-video.md`. The preview has a button that keeps the last 10 seconds of the person's own play. "make a trailer", "cut it", "with a title": `mpstudio skill export-game preview-cut.md`.
+- "let it play by itself", "show it without a player": `mpstudio skill motionpad-game attract.md`, for a new game and for one that is already made.
 - "export it": follow `export-game`.
 
 ## Honest limits to state

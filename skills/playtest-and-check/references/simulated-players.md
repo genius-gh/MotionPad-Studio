@@ -39,6 +39,8 @@ window.__probe = () => ({ state, score, next: rules.helpfulSteps(), shown: hud.p
 - Every entry is a step to be made, never one of several to choose from: on a menu, name the step that goes on. Entries of one player due at the same moment are made together. A player has two feet: of three such entries the first two are made.
 - At most 16 entries. One that is not right (another player's tile, the centre, an unknown field) is left out, and the output says why.
 - **Godot:** `MP.publish` carries only plain values, so publish the list as text, `MP.publish({ "next": JSON.stringify(steps) })`, and let `__probe` in `shell/boot.js` return `next: state.next, shown: state.shown`.
+- The kits report `next` for the game they start with: replace it with your game's own. The kits do not report `shown`.
+- `next` also moves a game that shows itself with nobody on the mat (`mpstudio skill motionpad-game attract.md`): `sharp` is the player in it.
 
 ## Reading it
 

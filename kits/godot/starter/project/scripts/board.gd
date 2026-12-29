@@ -5,6 +5,10 @@ extends Node2D
 ## Play is not a menu: every player's steps count there. Replace the drawing, keep the habits: input
 ## only through MP, state mirrored with MP.publish, MP.ready_to_play() once the first frame exists.
 
+## The picture is drawn for this size. A screen of another shape shows more, at the sides or above and
+## below (window/stretch/aspect "expand"): _centre keeps the picture in its middle, and what has to
+## reach its edges is drawn on _screen().
+const STAGE := Vector2(1920.0, 1080.0)
 const SIZE := 200.0
 const GAP := 24.0
 const FLASH_MS := 350.0
@@ -22,6 +26,7 @@ const OPTION_W := 1000.0
 const OPTION_H := 120.0
 const OPTION_TOP := 400.0
 const HINT_PX := 40
+const HINT_H := 90.0
 const OPTION_STEP := 150.0
 
 var _rules := Rules.new(1)
@@ -55,13 +60,26 @@ func _ready() -> void:
 	_menu.groups = MP.groups_by_player()
 	_menu.lang = _menu_lang()
 	_menu.host_captain(MP.captain())
-	MP.set_route("menu")
+	_centre()
+	get_viewport().size_changed.connect(_centre)
+	if MP.attract():
+		_start_round(ROUNDS_MS["short"])
+	else:
+		MP.set_route("menu")
 	Save.changed.connect(queue_redraw)
 	MP.stepped.connect(_on_stepped)
 	MP.released.connect(_on_released)
 	MP.host_paused.connect(_on_paused)
 	MP.host_resumed.connect(_on_resumed)
 	MP.captain_changed.connect(_on_captain_changed)
+
+
+func _centre() -> void:
+	position = (get_viewport_rect().size - STAGE) / 2.0
+
+
+func _screen() -> Rect2:
+	return Rect2(-position, get_viewport_rect().size)
 
 
 func _show(next: String) -> void:
@@ -73,14 +91,17 @@ func _show(next: String) -> void:
 	_menu.set_page(PAGES[next]["options"])
 
 
+func _start_round(ms: float) -> void:
+	_round_ms = ms
+	_rules.start(ms)
+	_show("play")
+
+
 func _choose(id: String) -> void:
 	if _page == "title":
-		_round_ms = ROUNDS_MS[id]
-		_rules.start(_round_ms)
-		_show("play")
+		_start_round(ROUNDS_MS[id])
 	elif id == "again":
-		_rules.start(_round_ms)
-		_show("play")
+		_start_round(_round_ms)
 	else:
 		_rules.reset()
 		_show("title")
@@ -155,8 +176,12 @@ func _process(delta: float) -> void:
 	if _page != "play":
 		_act(_menu.tick(delta * 1000.0))
 	elif _rules.mode == "over":
-		Save.round_finished(_rules.score)
-		_show("results")
+		# A game that shows itself goes on, one short round after another.
+		if MP.attract():
+			_start_round(_round_ms)
+		else:
+			Save.round_finished(_rules.score)
+			_show("results")
 	_publish()
 	queue_redraw()
 	if not _announced:
@@ -167,7 +192,21 @@ func _process(delta: float) -> void:
 
 
 func _publish() -> void:
-	MP.publish({ "state": _page, "score": _rules.score, "captain": _menu.captain })
+	MP.publish({ "state": _page, "score": _rules.score, "captain": _menu.captain, "next": JSON.stringify(_next_steps()) })
+
+
+## The steps that would help now, for who plays by them: the simulated players of `playtest --play`,
+## and the one on the mat while the game shows itself. As text, because only plain values cross.
+func _next_steps() -> Array:
+	if _page == "results":
+		return []
+	if _page == "play":
+		return [{ "cell": _rules.target }]
+	if _menu.captain < 0:
+		return MP.seated_players().map(func(p: int) -> Dictionary: return { "player": p })
+	var roles := _menu.roles()
+	var keys: Array = [roles["confirm"]] if roles.has("confirm") else [roles["prev"], roles["next"]]
+	return keys.map(func(key: String) -> Dictionary: return { "player": _menu.captain, "key": key })
 
 
 func _option_rect(i: int) -> Rect2:
@@ -205,7 +244,8 @@ func _draw() -> void:
 func _draw_menu() -> void:
 	var font := ThemeDB.fallback_font
 	var ink := Color(0.95, 0.96, 0.98)
-	draw_rect(Rect2(0.0, 0.0, 1920.0, 1080.0), Color(0.043, 0.051, 0.078, 0.8))
+	var screen := _screen()
+	draw_rect(screen, Color(0.043, 0.051, 0.078, 0.8))
 	var heading: String = str(ProjectSettings.get_setting("application/config/name")) if _page == "title" else "Round over"
 	var subtitle: String = str(PAGES[_page]["subtitle"])
 	if _page == "results":
@@ -228,19 +268,21 @@ func _draw_menu() -> void:
 			_draw_badge(p)
 	if _menu.changed() and _menu.captain >= 0:
 		draw_string(font, Vector2(0.0, 700.0), "Captain is now %d" % _menu.marker(_menu.captain)["number"], HORIZONTAL_ALIGNMENT_CENTER, 1920.0, 44, Color("#ffd23f"))
-	draw_rect(Rect2(0.0, 990.0, 1920.0, 90.0), Color("#05070d"))
-	draw_rect(Rect2(0.0, 990.0, 1920.0, 4.0), Color("#3a4668"))
+	var bar := Rect2(screen.position.x, screen.end.y - HINT_H, screen.size.x, HINT_H)
+	draw_rect(bar, Color("#05070d"))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x, 4.0)), Color("#3a4668"))
 	if _menu.hold_progress() > 0.0:
-		draw_rect(Rect2(0.0, 990.0, 1920.0 * _menu.hold_progress(), 8.0), Color("#ff5d73"))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * _menu.hold_progress(), 8.0)), Color("#ff5d73"))
+	var line := bar.position.y + 62.0
 	if _menu.idle_hint():
-		draw_string(font, Vector2(0.0, 1052.0), _menu.idle_text(), HORIZONTAL_ALIGNMENT_CENTER, 1920.0, 40, ink)
+		draw_string(font, Vector2(0.0, line), _menu.idle_text(), HORIZONTAL_ALIGNMENT_CENTER, 1920.0, 40, ink)
 	else:
-		_draw_hint(_menu.hint_items(), seat, ink)
+		_draw_hint(_menu.hint_items(), line, seat, ink)
 
 
 ## Each entry is the captain's own tiles with the one to step lit, then its word; the entries sit
-## side by side, centred. An entry the glyph cannot place is words only.
-func _draw_hint(items: Array[Dictionary], lit: Color, ink: Color) -> void:
+## side by side, centred, with their words on `line`. An entry the glyph cannot place is words only.
+func _draw_hint(items: Array[Dictionary], line: float, lit: Color, ink: Color) -> void:
 	var font := ThemeDB.fallback_font
 	const ENTRY_GAP := 36.0
 	var total := 0.0
@@ -260,7 +302,7 @@ func _draw_hint(items: Array[Dictionary], lit: Color, ink: Color) -> void:
 			word = items[i]["text"]
 		else:
 			var tile := _tile(g)
-			var middle := 1052.0 - (font.get_ascent(HINT_PX) - font.get_descent(HINT_PX)) / 2.0
+			var middle := line - (font.get_ascent(HINT_PX) - font.get_descent(HINT_PX)) / 2.0
 			var top := middle - float(g["rows"]) * tile / 2.0
 			var turn := float(g.get("turn", 0.0))
 			if g["home"] != null:
@@ -273,7 +315,7 @@ func _draw_hint(items: Array[Dictionary], lit: Color, ink: Color) -> void:
 				else:
 					_glyph_tile(r, turn, Color(1, 1, 1, 0.5), false)
 			x += float(g["cols"]) * tile + 12.0
-		draw_string(font, Vector2(x, 1052.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_PX, ink)
+		draw_string(font, Vector2(x, line), word, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_PX, ink)
 		x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_PX).x + ENTRY_GAP
 
 

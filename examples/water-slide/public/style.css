@@ -76,6 +76,8 @@ body { font-family: var(--font); font-weight: 800; color: var(--ink); }
 #cardhint { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font-size: 40px; opacity: 0.95; transition: opacity 0.6s; }
 #cardhint.done { opacity: 0; }
 #hud:not([data-mode="play"]) #cardhint { display: none; }
+/* The game shows itself: nobody chooses a course or has to be told how to push. */
+#hud.attract #pick, #hud.attract #cardhint { display: none; }
 /* Waits for the "Go!" of the countdown to finish, and steps aside while a tip uses the same rows. */
 #hud[data-mode="play"] #cardhint { animation: cardhint-in 0.3s ease-out 0.9s backwards; }
 @keyframes cardhint-in { from { opacity: 0; } }

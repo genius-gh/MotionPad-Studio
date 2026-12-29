@@ -233,6 +233,15 @@ func captain() -> int:
 	return -1
 
 
+## True when the host wants the game to show itself with nobody on the mat. An older runtime has no
+## such member, which reads as null here.
+func attract() -> bool:
+	if _mp == null:
+		return false
+	var on: Variant = _mp.attract
+	return on is bool and on
+
+
 ## Tell the player app whether the game is in a menu ("menu") or in play ("game"): in a menu it
 ## merges the chatter of a foot on a worn mat.
 func set_route(route: String) -> void:

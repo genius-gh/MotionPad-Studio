@@ -136,10 +136,54 @@
     if (typeof boot.language === 'string' && LANGUAGE_TAG.test(boot.language)) language = boot.language
   }
   var sensorOn = !hosted && !!boot && typeof boot === 'object' && boot.sensor === true
+  // The game shows itself with nobody on the mat (motionpad-attract.js steps): nothing of it is
+  // saved, and nothing that a player saved is shown.
+  var attract = !!boot && typeof boot === 'object' && boot.attract === true
   // A preview that keeps saved data on this computer names a path of the game's own origin; the
   // runtime posts each storage request there. A host app has its transport and never uses this.
-  var storageUrl = hosted || !boot || typeof boot !== 'object' ? null : storagePath(boot.storage)
+  var storageUrl = hosted || attract || !boot || typeof boot !== 'object' ? null : storagePath(boot.storage)
   if (storageUrl !== null) storageOn = true
+  if (attract) {
+    blankOut('localStorage')
+    blankOut('sessionStorage')
+  }
+
+  // The real one is never read here: in some frames merely reading it throws. A browser that does
+  // not let it be replaced keeps its own, and the game starts all the same.
+  function blankOut(name) {
+    try {
+      Object.defineProperty(W, name, { value: blankStorage(), enumerable: true, configurable: true })
+    } catch (error) { /* as above */ }
+  }
+
+  // What a page expects of a Storage, kept in memory: the methods, and every key as a property too.
+  function blankStorage() {
+    var data = new Map()
+    var members = {
+      get length() { return data.size },
+      key: function (n) {
+        var name = Array.from(data.keys())[n >>> 0]
+        return name === undefined ? null : name
+      },
+      getItem: function (key) { return data.has(String(key)) ? data.get(String(key)) : null },
+      setItem: function (key, value) { data.set(String(key), String(value)) },
+      removeItem: function (key) { data.delete(String(key)) },
+      clear: function () { data.clear() },
+    }
+    return new Proxy(Object.create(members), {
+      get: function (target, key) { return key in target ? target[key] : data.get(key) },
+      set: function (target, key, value) {
+        if (!(key in target)) data.set(key, String(value))
+        return true
+      },
+      has: function (target, key) { return key in target || data.has(key) },
+      deleteProperty: function (target, key) { data.delete(key); return true },
+      ownKeys: function () { return Array.from(data.keys()) },
+      getOwnPropertyDescriptor: function (target, key) {
+        return data.has(key) ? { value: data.get(key), writable: true, enumerable: true, configurable: true } : undefined
+      },
+    })
+  }
 
   function storagePath(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null
@@ -299,7 +343,7 @@
         if (!starting) captainChanged(led)
         setLanguage(m.language)
         // Only a host with a transport answers a config; keyboard mode has storage only from the preview's boot.
-        if (hosted && typeof m.storage === 'boolean') storageOn = m.storage
+        if (hosted && !attract && typeof m.storage === 'boolean') storageOn = m.storage
         return
       case 'language':
         setLanguage(m.language)
@@ -617,7 +661,8 @@
 
   var api = {
     apiVersion: 1,
-    runtimeVersion: '1.4.0',
+    runtimeVersion: '1.5.0',
+    attract: attract,
     on: function (type, fn) {
       if (TYPES.indexOf(type) < 0) throw new TypeError('MotionPad.on: unknown event ' + type)
       if (typeof fn !== 'function') throw new TypeError('MotionPad.on: listener is not a function')
@@ -661,6 +706,14 @@
   Object.defineProperty(api, 'language', { get: function () { return language }, enumerable: true })
   Object.freeze(api)
   Object.defineProperty(W, 'MotionPad', { value: api, enumerable: true, writable: false, configurable: false })
+
+  // For motionpad-attract.js, which has to know whether the game still loads or shows a menu. No game reads it.
+  if (attract) {
+    Object.defineProperty(W, '__mpAttractGame', {
+      value: Object.freeze({ get ready() { return readySent }, get route() { return route } }),
+      enumerable: false, writable: false, configurable: false,
+    })
+  }
 
   // Android gives the host a reply channel only after the page has posted once, so the first
   // sync goes out now rather than waiting for the game.

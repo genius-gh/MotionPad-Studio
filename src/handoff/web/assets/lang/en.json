@@ -158,6 +158,20 @@
     "done.key.backed": "A backup of this key is recorded. You can make another one.",
     "done.protect": "Set a passphrase",
     "done.backup": "Back up the key",
+    "done.video": "Preview video",
+    "done.step.video": "Your game has a preview video. On MotionPad Plaza it is a file of its own: when you list the game, upload it apart from the game file: ",
+    "done.step.video.many": "Some of your games have a preview video. On MotionPad Plaza it is a file of its own: when you list a game, upload its video apart from the game file: ",
+    "done.video.none": "If you like, add a preview video of about 10 seconds. Ask your agent to open the preview, play, and press the button that keeps the last 10 seconds; or let your agent record one. This game file stays as it is.",
+    "done.video.refused": "The game file is fine, but preview-video.mp4 cannot be used as it is, so it was not put beside it:",
+    "done.video.failed": "The game file is fine, but the preview video could not be put beside it. It is still in your project as preview-video.mp4.",
+    "done.video.why.E_VIDEO_TOO_BIG": "It is over 4 MB.",
+    "done.video.why.E_VIDEO_LENGTH": "It is shorter than 5 or longer than 15 seconds.",
+    "done.video.why.E_VIDEO_SHAPE": "It is not 16:9 across, between 854x480 and 1280x720.",
+    "done.video.why.E_VIDEO_FRAME_RATE": "It has more than 30 pictures a second.",
+    "done.video.why.E_VIDEO_LOCATION": "It says where it was recorded, as phones write it into a video. Save it again without the location.",
+    "done.video.why.E_VIDEO_BLACK": "It is black from beginning to end.",
+    "done.video.why.E_VIDEO_STILL": "Nothing moves in it.",
+    "done.video.why.other": "The file is not of the kind that every phone plays. Your agent can say what to change, or record a new one.",
     "done.close": "Close"
   }
 }

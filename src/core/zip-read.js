@@ -34,8 +34,9 @@ const reject = (code, detail) => { throw new Reject(code, detail) }
 
 /**
  * Reads a whole package. Returns
- *   { ok: true, manifest, manifestBytes, publicKey, originKey, fingerprint, files: Map<path, Buffer>, padSetup }
- * (padSetup: the parsed pad-setup.json the manifest names, or null)
+ *   { ok: true, manifest, manifestBytes, publicKey, originKey, fingerprint, files: Map<path, Buffer>, padSetup, attract }
+ * (padSetup: the parsed pad-setup.json the manifest names, or null; attract: whether the game says that it
+ * can show itself, for which only `true` counts: no other value makes a package wrong)
  * or { ok: false, code, detail }. Never throws for any input bytes.
  * options.limits: limits lower than the built-in ones (see resolveLimits); an invalid object throws
  * before any byte is read. The result of a read carries `limits`, the values it applied.
@@ -115,6 +116,7 @@ function readOrThrow(buf, limits) {
     fingerprint: fingerprint(sig.publicKey),
     files,
     padSetup,
+    attract: manifest.attract === true,
     limits,
   }
 }

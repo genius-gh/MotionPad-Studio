@@ -217,6 +217,12 @@ export class Scorer {
     this.counts = { perfect: 0, good: 0, miss: 0, early: 0, late: 0 }
   }
 
+  /** The run begins at song time `ms`: the notes before it are neither judged nor counted. */
+  beginAt(ms) {
+    for (let i = 0; i < this.notes.length && this.notes[i].ms < ms; i++) this.state[i] = 3
+    this.advance()
+  }
+
   /** A step on `cell` at song time `ms`. Returns { note, grade, delta, points } or null. */
   onDown(cell, ms) {
     const notes = this.notes

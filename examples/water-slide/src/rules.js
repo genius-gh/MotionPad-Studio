@@ -145,7 +145,8 @@ export function createRules({ seats = [], courses = COURSES, options = {} } = {}
     emit({ type: 'mode', mode })
   }
 
-  function startCourse(index) {
+  /** from: a run that is under way already, this many metres down the slide, with no page before it and no countdown. */
+  function startCourse(index, { from = null } = {}) {
     st.courseIndex = index
     st.course = courses[index]
     st.starsTotal = starTotal(st.course)
@@ -163,6 +164,11 @@ export function createRules({ seats = [], courses = COURSES, options = {} } = {}
     st.introShort = introSeen
     setMode('intro')
     emit({ type: 'course', index })
+    if (from === null) return
+    st.s = from
+    st.v = currentAt(st.course, from)
+    pushState.forEach(p => { p.active = simMs })
+    setMode('play')
   }
 
   function registerBump(kind) {

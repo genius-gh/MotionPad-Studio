@@ -208,6 +208,42 @@ func helpful_dir(p: Hopper) -> int:
 	return best
 
 
+## True when slab i still stands while somebody `hops` hops away gets there and hops on, at the rate of
+## a person's feet.
+func _holds(i: int, hops: int) -> bool:
+	var need := roundi((hops + 2) * LavaConfig.TPS / LavaConfig.FOOT_STEPS_PER_S)
+	match state[i]:
+		LavaConfig.Slab.SOLID:
+			return sched_at[i] < 0 or sched_at[i] - tick + sched_warn[i] > need
+		LavaConfig.Slab.CRACK:
+			return timer[i] > need
+	return false
+
+
+## The first hop, as a Dir, of the shortest way to the nearest gem, round the holes and over slabs that
+## crack but hold long enough; where there is no such way, helpful_dir. For the demonstration: a row
+## that cracks cuts the board in two, and helpful_dir, which looks one hop far, waits there for seconds.
+func path_dir(p: Hopper) -> int:
+	var here := p.cell(n)
+	var first := {here: -1}
+	var hops := {here: 0}
+	var queue: Array[int] = [here]
+	while not queue.is_empty():
+		var at: int = queue.pop_front()
+		if at != here and gem_at(at) >= 0:
+			return first[at]
+		for dir in 4:
+			var x: int = at % n + LavaConfig.DX[dir]
+			var y: int = at / n + LavaConfig.DY[dir]
+			var to := y * n + x
+			if x < 0 or y < 0 or x >= n or y >= n or first.has(to) or not _holds(to, hops[at] + 1):
+				continue
+			first[to] = dir if at == here else first[at]
+			hops[to] = hops[at] + 1
+			queue.append(to)
+	return helpful_dir(p)
+
+
 ## Hops to the nearest gem over a board without holes; more than any board has when there is none.
 func _gem_distance(x: int, y: int) -> int:
 	var d := 99

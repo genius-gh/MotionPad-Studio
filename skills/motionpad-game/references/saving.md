@@ -39,6 +39,7 @@ Values are anything `JSON.stringify` can write. Keys match `^[A-Za-z0-9_.-]{1,64
 - Never block the game on a save. Start with the defaults, load in the background, and update the menu when the record arrives. Do not wait for a write to finish before the next screen. A failed save is not an error for the player: use the fallback or drop it quietly.
 - Save at natural moments, such as the end of a round or a part of the story, or when a setting changes, and only when something changed. Not every frame, not on every step.
 - Test the reading code with damaged input (rule tests, `mpstudio skill technique-picker scripted-events.md`).
+- A game that shows itself with nobody on the mat (`attract.md`) neither reads nor writes a save. The code below needs nothing for it; IndexedDB, cookies and Godot's `user://` do.
 - Do not put personal data in a save. Names and anything like them do not belong there.
 
 ## JavaScript (web games)

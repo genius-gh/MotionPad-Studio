@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { canPlaySound, checkerInfo, playtest } from '../src/core/check.js'
 import { runDoctor } from '../src/core/doctor.js'
-import { CODES, consolidate, explainError, foldEchoes, makeFinding, sanitizeText, tagLayout } from '../src/core/findings.js'
+import { CODES, consolidate, explainError, foldEchoes, lacksTouch, makeFinding, sanitizeText, tagLayout } from '../src/core/findings.js'
 import { coverFinding, titleProblem, versionProblem } from '../src/core/package.js'
 import { metadataFindings } from '../src/core/project-check.js'
 import { folderSource, startGameServer } from '../src/core/server.js'
@@ -53,6 +53,27 @@ test('an echo with no matching violation is kept, never dropped', () => {
   const lone = makeFinding('E_UNCAUGHT', 'uncaught: Failed to fetch')
   echoes.set(lone, { fetch: true })
   assert.deepEqual(foldEchoes([lone], echoes), [lone])
+})
+
+// What Chrome 159 says for each call without a touch; attract-frame.test.mjs has the browser say most of them.
+test('what the browser refuses for want of a touch is told from what a game says and throws itself', () => {
+  for (const [text, name] of [
+    ["play() failed because the user didn't interact with the document first. https://goo.gl/xX8pDD", 'NotAllowedError'],
+    ["Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216."],
+    ["Blocked attempt to show a 'beforeunload' confirmation panel for a frame that never had a user gesture since its load. https://www.chromestatus.com/feature/5082396709879808"],
+    ["Failed to execute 'requestFullscreen' on 'Element': API can only be initiated by a user gesture."],
+    ['Permissions check failed', 'TypeError'],
+    ['A user gesture is required to request Pointer Lock.', 'NotAllowedError'],
+    ["Failed to execute 'share' on 'Navigator': Must be handling a user gesture to perform a share request.", 'NotAllowedError'],
+    ["Failed to execute 'requestWindow' on 'DocumentPictureInPicture': Document PiP requires user activation", 'NotAllowedError'],
+    ["Failed to execute 'showPicker' on 'HTMLInputElement': HTMLInputElement::showPicker() requires user activation.", 'NotAllowedError'],
+    ["no music: NotAllowedError: play() failed because the user didn't interact with the document first. https://goo.gl/xX8pDD"],
+  ]) assert.ok(lacksTouch(text, name), text)
+  for (const [text, name] of [
+    ["Cannot read properties of undefined (reading 'play')", 'TypeError'], ['The play() request was interrupted by a call to pause().', 'AbortError'], ['mine', 'NotAllowedError'],
+    ["Failed to execute 'writeText' on 'Clipboard': Write permission denied.", 'NotAllowedError'], ['round 2 requires user activation', 'Error'], ['the menu waits for a user gesture'],
+    ["the sound is broken: play() failed because the user didn't interact with the document first.", 'Error'],
+  ]) assert.ok(!lacksTouch(text, name), text)
 })
 
 test('a single-layout game carries no layouts list', () => {

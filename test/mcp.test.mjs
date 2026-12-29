@@ -27,7 +27,7 @@ test('lists the tools with schemas; export and pair are among them, the four key
   try {
     const { tools } = await client.listTools()
     const names = tools.map(t => t.name)
-    assert.deepEqual([...names].sort(), ['build', 'check', 'create', 'dashboard', 'doctor', 'export', 'export_many', 'handoff_status', 'history', 'init', 'key_backup', 'key_protect', 'key_replace', 'key_restore', 'key_show', 'key_unprotect', 'keygen', 'listing', 'pair', 'perf_report', 'playtest', 'preview', 'review', 'skill', 'status', 'tags', 'upgrade'])
+    assert.deepEqual([...names].sort(), ['build', 'check', 'create', 'dashboard', 'doctor', 'export', 'export_many', 'handoff_status', 'history', 'init', 'key_backup', 'key_protect', 'key_replace', 'key_restore', 'key_show', 'key_unprotect', 'keygen', 'listing', 'pair', 'perf_report', 'playtest', 'preview', 'review', 'skill', 'status', 'tags', 'upgrade', 'video'])
     const withoutProject = ['skill', 'handoff_status', 'key_show', 'keygen', 'key_protect', 'key_unprotect', 'key_backup', 'key_restore', 'key_replace']
     for (const t of tools) {
       assert.equal(t.inputSchema.type, 'object')

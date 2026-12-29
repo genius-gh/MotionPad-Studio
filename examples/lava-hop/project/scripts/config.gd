@@ -60,6 +60,12 @@ const RESUME_TICKS := 180
 const TITLE_LOCK_TICKS := 24
 const SELECT_IDLE_TICKS := 5400
 
+## A round of the demonstration (LavaSession.attract): the level, how far on its pressure begins, and the
+## seed, whose first rounds seldom cut the hopper off from the gems.
+const ATTRACT_LEVEL := Level.NORMAL
+const ATTRACT_RAMP := 0.35
+const ATTRACT_SEED := 87
+
 
 ## The warning a slab always gets is at least this long: one foot step plus a reaction.
 static func min_warn_s() -> float:

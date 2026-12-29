@@ -128,6 +128,24 @@ export function patchRuntime(runtime) {
   return { js, warnings }
 }
 
+// The engine's sound worklets send the page one message for every audio block, about 375 a second from
+// the mixer and as many from each sound that is playing. WebKit keeps a small record of every message
+// that reaches a page's script until a full collection, which can be many minutes away on an iPhone,
+// so the page grows meanwhile. Fewer messages make get_playback_position() coarse, which a rhythm game
+// may live by, so only a game that asks for it with build.fewerSoundMessages gets this.
+const POSITION_MESSAGE = "this.port.postMessage({ type: 'position', data: this.position });"
+const POSITION_TENTHS = `if (currentTime >= (this.reportAt ?? 0)) { this.reportAt = currentTime + 0.1; ${POSITION_MESSAGE} }`
+const READ_MESSAGE = "this.port.postMessage({ 'cmd': 'read', 'data': chunk });"
+// Every fourth block, or sooner when the project's own latency leaves the mixer a buffer too short to wait that long.
+const READ_FOURTHS = "this.played = (this.played ?? 0) + chunk; if (this.played >= Math.min(4 * chunk, this.output.buffer.length / 4)) { this.port.postMessage({ 'cmd': 'read', 'data': this.played }); this.played = 0; }"
+const SOUND_MESSAGES = [['index.audio.position.worklet.js', POSITION_MESSAGE, POSITION_TENTHS], ['index.audio.worklet.js', READ_MESSAGE, READ_FOURTHS]]
+
+/** The engine's sound worklet `name` with fewer messages, or null when the code it changes is not there exactly once. */
+export function fewerSoundMessages(name, js) {
+  const [, find, put] = SOUND_MESSAGES.find(([file]) => file === name)
+  return once(js, find) ? js.replace(find, () => put) : null
+}
+
 /**
  * config: from readProjectConfig, with config.build.type === "godot". Fields of build:
  *   project  the Godot project folder (default "project")
@@ -137,6 +155,8 @@ export function patchRuntime(runtime) {
  *   tests    scripts run after prepare; one that fails stops the build
  *   static   a folder copied into the output as it is (cover, licence texts)
  *   engineLicenses  output path for the engine's licence text, written by a script of the core
+ *   fewerSoundMessages  true: the engine's sound worklets send far fewer messages, and
+ *            get_playback_position() moves only ten times a second (default false)
  * Returns { built, files, warnings }. The output folder is replaced only after the export worked.
  */
 export async function buildGodotProject(config) {
@@ -148,6 +168,7 @@ export async function buildGodotProject(config) {
   const dist = join(root, relative(resolve(config.projectDir), resolve(config.distDir)))
   if (dist === root || relative(root, dist).startsWith('..')) throw new Error(`"dist" must be a folder inside the project (got ${config.distDir})`)
   await assertOwned(dist, config.dist ?? 'dist')
+  if (![undefined, true, false].includes(spec.fewerSoundMessages)) throw new Error('game.json: build.fewerSoundMessages must be true or false')
   if (!(await isDir(project))) throw new Error(`game.json: build.project ${spec.project ?? 'project'} is not a folder`)
   for (const name of ['index.html', 'boot.js']) {
     if (!(await stat(join(shell, name)).then(s => s.isFile(), () => false))) throw new Error(`the shell folder needs ${name} (${shell})`)
@@ -179,6 +200,13 @@ export async function buildGodotProject(config) {
     const patched = patchRuntime(runtime)
     warnings.push(...patched.warnings)
     if (patched.js !== runtime) await writeFile(join(dist, 'index.js'), patched.js)
+    if (spec.fewerSoundMessages) {
+      for (const [name] of SOUND_MESSAGES) {
+        const js = fewerSoundMessages(name, await readFile(join(dist, name), 'utf8'))
+        if (js === null) warnings.push(`the Godot web runtime does not have the code in ${name} that build.fewerSoundMessages changes exactly once (another Godot version); it sends as many messages as without it (check memory on a phone)`)
+        else await writeFile(join(dist, name), js)
+      }
+    }
     await cp(join(shell, 'index.html'), join(dist, 'index.html'))
     const boot = await readFile(join(shell, 'boot.js'), 'utf8')
     if (!boot.includes(CONFIG_MARK)) throw new Error(`${join(shell, 'boot.js')} must contain ${CONFIG_MARK} where the engine configuration goes`)

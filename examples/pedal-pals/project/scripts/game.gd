@@ -37,7 +37,7 @@ func _ready() -> void:
 	var count := 0
 	for seat in seated:
 		count = maxi(count, seat + 1)
-	flow = Flow.new(count, int(Time.get_ticks_usec() & 0xffffff), seated, MP.groups_by_player())
+	flow = Flow.new(count, int(Time.get_ticks_usec() & 0xffffff), seated, MP.groups_by_player(), MP.attract())
 	_use_language(MP.language())
 	MP.language_changed.connect(_use_language)
 	flow.host_captain(MP.captain())
@@ -176,6 +176,8 @@ func _process(delta: float) -> void:
 		total += r.strokes
 	MP.publish({ "state": String(Flow.S.keys()[flow.state]).to_lower(), "strokes": total, "track": flow.track_id(),
 		"choice": flow.choice, "time": snappedf(flow.sim.time, 0.1), "captain": flow.menu.captain })
+	if flow.attract:
+		MP.publish({ "score": flow.distance() })
 	_tell_steps()
 	_frames += 1
 	if _frames == 3 and not _announced:

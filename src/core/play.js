@@ -58,6 +58,7 @@ const WATCH = `(() => {
 // Runs in the page: the probe once, its two lists apart from the rest, on the page's own clock.
 const READ = ({ most, listMost }) => {
   const out = { page: performance.timeOrigin, at: performance.timeOrigin + performance.now(), frames: window.__mpsgFrames, lost: window.__mpsgLost }
+  if (window.__mpAttract) out.attract = window.__mpAttract
   if (typeof window.__probe !== 'function') return { ...out, absent: true }
   try {
     const value = window.__probe()
@@ -120,11 +121,15 @@ export function pickPictures(taken, most, roundAt = Infinity) {
 /** The follower's pictures for pickPictures: whether the screen says what `shown` says can only be seen in those with a prompt. */
 export const promptsFirst = (taken) => taken.map(picture => ({ ...picture, fresh: picture.cells !== undefined && picture.cells !== 'nothing' }))
 
-/** One player on a page of its own, from the load to the end. */
-async function runPage(browser, served, { kind, seats, layoutId, players, seed, ms }) {
+/**
+ * One player on a page of its own, from the load to the end. film: for a video of the play
+ * (video-record.js) and in place of the pictures: { screen, language, attract (the game shows itself), before(context), begin(page, read),
+ * sample({ at, frames, value, state, steps, attract (readAttract's answer) }), busy (somebody else steps, the player waits), over (all is recorded) }.
+ */
+async function runPage(browser, served, { kind, seats, layoutId, players, seed, ms, film }) {
   const errors = []
   const run = { player: kind, steps: 0, stepsBySeat: seats.map(() => 0), errors, problems: { next: [], shown: [] }, pictures: [], notes: [], ended: 'time', lostAt: null }
-  const context = await browser.newContext(contextOptions({ screen: SCREEN }))
+  const context = await browser.newContext(contextOptions({ screen: SCREEN, ...film && { screen: film.screen, language: film.language } }))
   let began = null
   const since = () => (began === null ? 0 : Math.round(clock() - began))
   const saw = (_code, message) => {
@@ -139,7 +144,7 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
     add: saw,
     addEcho: saw,
     onHostLine: (text) => { if (text === '{"t":"ready"}') readies++; if (text === '{"t":"exit"}') left = true },
-    before: (c) => c.addInitScript(WATCH),
+    before: async (c) => { await c.addInitScript(WATCH); await film?.before(c) },
   })
   let crashed = false
   page.on('crash', () => { crashed = true })
@@ -192,7 +197,7 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
     if (sample.chars) unread.add(`window.__probe() returned ${sample.chars} characters, too many to read`)
     if (!sample.lost) run.lostAt = null
     else run.lostAt ??= since()
-    return { at: sample.at + offset, page: sample.page, frames: sample.frames, failed: sample.threw !== undefined, value: sample.text === undefined ? undefined : JSON.parse(sample.text) }
+    return { at: sample.at + offset, page: sample.page, frames: sample.frames, failed: sample.threw !== undefined, attract: sample.attract ?? null, value: sample.text === undefined ? undefined : JSON.parse(sample.text) }
   }
 
   let taking = false
@@ -208,7 +213,7 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
    * something out, the picture is taken once more.
    */
   const picture = async (fresh = false) => {
-    if (taking || run.pictures.length >= MOST_PICTURES) return
+    if (film || taking || run.pictures.length >= MOST_PICTURES) return
     taking = true
     const until = clock() + PICTURE_MS
     const left = () => Math.max(1, until - clock())
@@ -268,7 +273,7 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
   }
 
   try {
-    await page.goto(gameAddress(served, { layoutId, players }), { waitUntil: 'load', timeout: READY_MS })
+    await page.goto(gameAddress(served, { layoutId, players, language: film?.language, attract: film?.attract }), { waitUntil: 'load', timeout: READY_MS })
     if (!(await waitFor(() => readies > 0, READY_MS))) return { ...run, ended: 'never ready' }
     const ready = clock()
     // The quiet time begins with the first answer. A slow computer may take seconds to give it, and before it nothing is known of what the game reports.
@@ -304,15 +309,19 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
     let freshAt = null
     let fresh = 0
     let reloads = readies
+    film?.begin(page, async () => { const { text } = await page.evaluate(READ, { most: READ_CHARS, listMost: LIST_CHARS }); return text === undefined ? {} : { value: JSON.parse(text) } })
+    // When the player began to step: the choices of one that looks at nothing are counted from here.
+    let free = film?.busy ? null : 0
     for (;;) {
       const tick = clock()
       const at = tick - began
-      if (at >= ms) break
+      if (at >= ms || film?.over) break
       if (crashed) { run.ended = 'crashed'; break }
       if (page.isClosed()) { run.ended = 'stopped'; break }
       if (left) { run.ended = 'left'; break }
       if (tick - answered > SILENT_MS) { run.ended = 'silent'; break }
-      while (schedule.length && schedule[0].at < at + 200) { const next = schedule.shift(); step({ ...next, at: began + next.at }) }
+      if (free === null && !film.busy) free = at
+      while (free !== null && schedule.length && schedule[0].at < at - free + 200) { const next = schedule.shift(); step({ ...next, at: began + free + next.at }) }
       const sample = await read()
       if (sample) {
         if (framesAt.last?.page !== sample.page) framesAt.first = sample
@@ -320,8 +329,9 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
         if (readies !== reloads) { reloads = readies; for (const key of CELL_KEYS) await page.keyboard.up(key).catch(() => {}) }
         story.add(sample.at - began, { value: sample.value, ...lists })
         if (sample.value !== undefined && stateOf(sample.value) !== state) { state = stateOf(sample.value); freshAt = clock() + SETTLE_MS }
+        film?.sample({ at: sample.at, frames: sample.frames, value: sample.value, state, steps: run.steps, attract: sample.attract })
         // A reading that failed is no news; an empty list is.
-        if (reader && !sample.failed) for (const decided of reader.see(lists[reads]?.steps ?? [], sample.at)) step(decided, unnamed(decided))
+        if (reader && free !== null && !sample.failed) for (const decided of reader.see(lists[reads]?.steps ?? [], sample.at)) step(decided, unnamed(decided))
       }
       if (freshAt !== null && !taking && clock() >= freshAt) { freshAt = null; if (fresh++ < MOST_PICTURES / 2) void picture(true) }
       else if (since() >= (ms * shots) / 7) { shots++; void picture() }
@@ -353,7 +363,7 @@ async function runPage(browser, served, { kind, seats, layoutId, players, seed, 
  * One player. Six pages of a big game that load at once can be too much for the browser (seen with
  * a 40 MB engine: one page got a broken download), so a page that never gets ready is tried once more.
  */
-async function runOne(...how) {
+export async function runOne(...how) {
   const run = await runPage(...how)
   if (run.ended !== 'never ready') return run
   const again = await runPage(...how)
@@ -384,16 +394,18 @@ export async function playRuns(served, { who, seats, layoutId, players, seconds,
     clearTimeout(limit)
     await closeBrowser(browser, held)
   }
+  return { runs, findings: notRun(runs, browser) }
+}
+
+/** The findings for runs that could not be made in `browser`. */
+export function notRun(runs, browser) {
   const of = (ended) => runs.filter(run => run.ended === ended)
   const names = (list) => list.map(run => run.player).join(', ')
   const [never, mute, stopped] = [of('never ready'), of('no answer'), of('stopped')]
   const first = never.flatMap(run => run.errors)[0]
-  return {
-    runs,
-    findings: [
-      ...(never.length ? [makeFinding('E_READY_TIMEOUT', `the game never called MotionPad.ready() for ${names(never)}${first ? `; the first error was: ${first.message}` : ''}`, { key: 'ready' })] : []),
-      ...(mute.length ? [makeFinding('E_PLAYTEST_TIMEOUT', `the page said that it was ready and then did not answer for ${READY_MS / 1000} s, on this computer at this time, for ${names(mute)}: nothing is known of how the game went for them`, { key: 'mute', next: 'Run it again with fewer players at a time (`--who`, over MCP `who`), or when this computer has less to do. When one player alone gets no answer either, look for an endless loop right after MotionPad.ready() or in window.__probe().' })] : []),
-      ...(stopped.length ? [stoppedFinding(browser, `the browser session of ${names(stopped)} stopped early`, { key: 'stopped' })] : []),
-    ],
-  }
+  return [
+    ...(never.length ? [makeFinding('E_READY_TIMEOUT', `the game never called MotionPad.ready() for ${names(never)}${first ? `; the first error was: ${first.message}` : ''}`, { key: 'ready' })] : []),
+    ...(mute.length ? [makeFinding('E_PLAYTEST_TIMEOUT', `the page said that it was ready and then did not answer for ${READY_MS / 1000} s, on this computer at this time, for ${names(mute)}: nothing is known of how the game went for them`, { key: 'mute', next: 'Run it again with fewer players at a time (`--who`, over MCP `who`), or when this computer has less to do. When one player alone gets no answer either, look for an endless loop right after MotionPad.ready() or in window.__probe().' })] : []),
+    ...(stopped.length ? [stoppedFinding(browser, `the browser session of ${names(stopped)} stopped early`, { key: 'stopped' })] : []),
+  ]
 }

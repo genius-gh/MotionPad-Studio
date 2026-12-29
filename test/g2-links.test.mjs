@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { buildProject, stopEsbuild } from '../src/core/build.js'
-import { readProjectConfig } from '../src/core/package.js'
-import { playtestProject } from '../src/core/project-check.js'
-import { FOLDER_LINKS, linkFolder, linkTitle, noLinks } from './link-kit.mjs'
+import { recordAuto } from '../src/core/export-video.js'
+import { collectPackage, readProjectConfig } from '../src/core/package.js'
+import { checkTarget, playtestProject } from '../src/core/project-check.js'
+import { FOLDER_LINKS, lead, linkFolder, links, linkTitle, noLinks } from './link-kit.mjs'
+import { showGame } from './video-games.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
 test.after(() => stopEsbuild())
@@ -63,4 +65,40 @@ for (const kind of FOLDER_LINKS) test(linkTitle('playtest does not write into a 
   await assert.rejects(playtestProject(dir), (error) => error.studioCode === 'E_SYMLINK')
   assert.deepEqual(readdirSync(ext), [])
   assert.equal(existsSync(join(ext, 'report.json')), false)
+})
+
+test('the recording that an export keeps is not written through a link', { skip: noLinks }, async () => {
+  const dir = showGame()
+  const folder = join(dir, '.mpstudio', 'auto-video')
+  const written = lead(folder, ['.gitignore', 'recorded-by-export.mp4', 'recorded-by-export.json'])
+  const said = []
+  await recordAuto(dir, await collectPackage(await readProjectConfig(dir)), { log: (line) => said.push(line), record: async () => ({ mp4: Buffer.from('film'), findings: [] }) })
+  assert.deepEqual([written(), links(folder)], [[], []])
+  assert.equal(readFileSync(join(folder, '.gitignore'), 'utf8'), '*\n')
+  assert.ok(!said.some(line => /could not be kept/.test(line)), said.join('\n'))
+})
+
+for (const kind of FOLDER_LINKS) test(linkTitle('a folder of its own that is a link: the recording is used and not kept, and what is said of it and of the check folder says so', kind), { skip: noLinks }, async () => {
+  const dir = showGame()
+  const ext = temp('outside')
+  mkdirSync(join(dir, '.mpstudio'))
+  for (const name of ['auto-video', 'check']) linkFolder(ext, join(dir, '.mpstudio', name), kind)
+  const said = []
+  const made = await recordAuto(dir, await collectPackage(await readProjectConfig(dir)), { log: (line) => said.push(line), record: async () => ({ mp4: Buffer.from('film'), findings: [] }) })
+  assert.equal(made.bytes.toString(), 'film')
+  assert.match(said.at(-1), /auto-video is a symbolic link; nothing is written through it$/)
+  await assert.rejects(checkTarget(dir), /check is a symbolic link; the check results are not written through it$/)
+  assert.deepEqual(readdirSync(ext), [])
+})
+
+for (const kind of FOLDER_LINKS) test(linkTitle('a folder in the check folder that is a link is refused before anything is written', kind), { skip: noLinks }, async () => {
+  for (const name of ['shots', 'session', join('session', 'shots')]) {
+    const dir = project()
+    const ext = temp('outside')
+    const at = join(dir, '.mpstudio', 'check', name)
+    mkdirSync(join(at, '..'), { recursive: true })
+    linkFolder(ext, at, kind)
+    await assert.rejects(checkTarget(dir), (error) => error.studioCode === 'E_SYMLINK' && error.message.includes(name), name)
+    assert.deepEqual(readdirSync(ext), [])
+  }
 })

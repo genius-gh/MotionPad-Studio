@@ -6,15 +6,18 @@ import { join } from 'node:path'
 import { CLI, cleanEnv } from './helpers.mjs'
 
 /**
- * Each player has one lit tile; a step on it scores and lights another. rule: 'aim' (only the lit
- * tile scores, a wrong one costs a point), 'mash' (every step scores) or 'title' (no step ever leaves
- * the title). shown: 'lit' (says and draws the lit tile), 'wrong' (says and draws another one),
- * 'nothing' (says that it draws none), 'copy' (says the lit tile and draws none) or null (is not
- * reported). next: false to leave it out. crashAt: the score at which a step throws and the page
- * stops drawing. seconds: when the round ends; 0 never. probe: the body of another __probe, which may
- * call `usual()`. script: more of the game.
+ * Each player has one lit tile and scores a point on it. Every step, right or wrong, draws anew
+ * which one is lit, so stepping without looking is right half the time, also from one tile to the
+ * other and back, which is what a slow computer leaves of quick steps. rule: 'aim' (only the lit
+ * tile scores, a wrong one costs `cost` points), 'mash' (every step scores) or 'title' (no step ever
+ * leaves the title). cost: with 2, steps made without looking lose more than they win and end near
+ * nothing, however many there were; with 0 the game pays for them. shown: 'lit' (says and draws the
+ * lit tile), 'wrong' (says and draws another one), 'nothing' (says that it draws none), 'copy' (says
+ * the lit tile and draws none) or null (is not reported). next: false to leave it out. crashAt: the
+ * score at which a step throws and the page stops drawing. seconds: when the round ends; 0 never.
+ * probe: the body of another __probe, which may call `usual()`. script: more of the game.
  */
-export function lights({ rule = 'aim', shown = 'lit', next = true, crashAt = 0, seconds = 0, pad = { layouts: ['pairs4'], players: { min: 1, max: 4 } }, probe = 'return usual()', script = '' } = {}) {
+export function lights({ rule = 'aim', cost = 2, shown = 'lit', next = true, crashAt = 0, seconds = 0, pad = { layouts: ['pairs4'], players: { min: 1, max: 4 } }, probe = 'return usual()', script = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mpstudio-play-'))
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'lights', title: 'Lights', version: '0.1.0', entry: 'index.html', languages: ['en'], tags: ['arcade'], pad }))
@@ -24,14 +27,16 @@ let state = 'title', score = 0, began = 0, dead = false, n = 0
 const seats = MotionPad.players.map((p) => p.cells)
 const lit = seats.map((cells) => cells[0])
 const other = (p) => seats[p].find((cell) => cell !== lit[p])
+let luck = 1
+const again = () => { luck = (luck * 16807) % 2147483647; return luck % 1000 < 500 }
 MotionPad.on('down', (e) => {
   if (dead || e.player === null) return
   if (state === 'title') { if (${JSON.stringify(rule)} !== 'title') { state = 'play'; began = MotionPad.now() } return }
   if (state !== 'play') return
   const good = e.cell === lit[e.player]
   if (${JSON.stringify(rule)} === 'mash' || good) score++
-  else score = Math.max(0, score - 1)
-  if (good) lit[e.player] = other(e.player)
+  else score = Math.max(0, score - ${cost})
+  if (!again()) lit[e.player] = other(e.player)
   if (${crashAt} && score >= ${crashAt}) { dead = true; throw new Error('boom') }
 })
 const steps = (tile) => state === 'title' ? seats.map((_, player) => ({ player })) : state === 'play' ? seats.map((_, player) => ({ player, cell: tile(player) })) : []

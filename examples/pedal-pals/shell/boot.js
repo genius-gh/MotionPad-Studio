@@ -71,8 +71,17 @@
     },
   })
   Object.defineProperty(window, '__gameState', { value: state })
+  // A demonstration is judged by the state and a score, which the game reports only there; while it
+  // loads it names no steps at all, or the time would count against it.
+  var showsItself = !!window.MotionPad && window.MotionPad.attract === true
   Object.defineProperty(window, '__probe', {
-    value: function () { return { state: state.state, strokes: state.strokes, track: state.track, choice: state.choice, time: state.time, next: state.next, shown: state.shown } },
+    value: function () {
+      var value = { state: state.state, strokes: state.strokes, track: state.track, choice: state.choice, time: state.time, next: state.next, shown: state.shown }
+      if (!showsItself) return value
+      value.score = state.score || 0
+      if (state.state === 'loading') delete value.next
+      return value
+    },
   })
 
   function fail(error) {

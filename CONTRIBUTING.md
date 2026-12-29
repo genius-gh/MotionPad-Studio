@@ -26,7 +26,7 @@ Every file in `test/` that ends in `.test.mjs` must be named in exactly one of t
 - `cover-export.test.mjs`: checks and exports a game with a square, heavy cover and one with no cover, signed, through the headless browser checks (about a minute).
 - `first-check.test.mjs`: follows the next steps `create` prints, for every kit, to the end of the first check; needs the npm registry and Godot (a few minutes).
 - `examples.test.mjs`: builds the example games, runs their own rule tests and, when Godot is installed, exports lava-hop (pedal-pals gets only its sound-script test); needs the npm registry and Godot.
-- `kits.test.mjs`: creates, builds and checks every kit, including the Godot export; needs the npm registry and Godot.
+- `kits.test.mjs`: creates, builds and checks every kit, including the Godot export; needs the npm registry and Godot (about six minutes).
 - `project.test.mjs`: whole-session browser runs of generated projects (several minutes).
 - `session-gaps.test.mjs`: tones played in short sound sessions, one for each way sound can go unmeasured, and whole checks of games that are heard or not (about four minutes).
 - `session-sound.test.mjs`: short sound sessions of small games, one for each way sound reaches a speaker or could slip past the recording, and a sample-by-sample comparison (about two minutes).
@@ -46,6 +46,11 @@ Every file in `test/` that ends in `.test.mjs` must be named in exactly one of t
 - `no-shell-scripts.test.mjs`: on Windows, runs the three scripts a person double-clicks, with a whole check and a signed export (a few minutes); skips elsewhere.
 - `g2-export.test.mjs`: signed export with the headless browser checks, run on a project whose game.json changes between the first read and the checks (about a minute).
 - `keys.test.mjs`: key creation, passphrase and backup with the slow key derivation (about two minutes).
+- `attract-frame.test.mjs`: games that show themselves in the frame of another site, without sound or focus, in a real browser: small ones, neon-grid and, when Godot is installed, lava-hop; needs the npm registry and Godot (about three minutes).
+- `record-page.test.mjs`: plays in the preview's recording page in a real browser, keeps the last seconds as a video and measures what is in it (about two minutes).
+- `export-video.test.mjs`: signed exports of one game with a preview video, without one and with one that cannot be used, through the command line and MCP (about fifteen minutes).
+- `video-cut.test.mjs`: records clips of small games, cuts videos from them with scripts and reads from the pixels and the sound which moment stands where (about three minutes).
+- `video-record.test.mjs`: records short preview videos of small games with sound in the browser and measures what is in them, then checks and exports a game that has one (about six minutes).
 - `tags-listing-history.test.mjs`: export history after real signed exports, with the slow key derivation (about a minute and a half).
 - `desktop-bundle.test.mjs`: packs the bundle for the Claude desktop app with its dependencies, then makes, checks and exports a game with it as the app would; needs the npm registry (about a minute).
 - `desktop-entry.test.mjs`: installs the package as `docs/mcp.md` says for the ChatGPT desktop app, then makes, checks and exports a game through that entry; needs the npm registry (about a minute).

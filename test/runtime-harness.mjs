@@ -1,12 +1,14 @@
-// Loads runtime/motionpad.js into a vm context with a fake clock, fake timers and a fake
-// transport, so event vectors run in Node.
+// Loads motionpad.js into a vm context with a fake clock, fake timers and a fake transport, so event
+// vectors run in Node.
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { RUNTIME_FILE } from '../src/core/server.js'
 
-export const RUNTIME_SOURCE = readFileSync(new URL('../contracts/motionpad-web/motionpad.js', import.meta.url), 'utf8')
+/** The runtime Studio serves. */
+export const RUNTIME_SOURCE = readFileSync(RUNTIME_FILE, 'utf8')
 
-/** mode: 'android' | 'ios' | 'keyboard'. startMs: the page clock at injection. source: another runtime, or the script a server answered. */
-export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, timeOrigin, source = RUNTIME_SOURCE } = {}) {
+/** mode: 'android' | 'ios' | 'keyboard'. startMs: the page clock at injection. source: another runtime, or the script a server answered. page: more of what the window holds. */
+export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, timeOrigin, source = RUNTIME_SOURCE, page = {} } = {}) {
   let clock = startMs
   let timerId = 0
   const timers = new Map()
@@ -30,6 +32,7 @@ export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, ti
   }
   const eventSources = []
   w.EventSource = function (url) { this.url = url; eventSources.push(this) }
+  Object.defineProperties(w, Object.getOwnPropertyDescriptors(page))
   w.window = w
   if (boot) w.__mpBoot = boot
   if (mode === 'android') w.__mpHost = { postMessage: (s) => sent.push(JSON.parse(s)) }
@@ -63,9 +66,10 @@ export function loadRuntime({ mode = 'keyboard', startMs = 1000, fetch, boot, ti
     for (const fn of windowListeners[type] ?? []) fn({ code, repeat: false, ctrlKey: false, metaKey: false, altKey: false, ...extra })
   }
 
-  function blur() {
-    for (const fn of windowListeners.blur ?? []) fn({})
-  }
+  const fire = (type) => { for (const fn of windowListeners[type] ?? []) fn({}) }
+  const blur = () => fire('blur')
+  /** Another script of the same page. */
+  const run = (text, filename) => vm.runInContext(text, context, { filename })
 
-  return { eventSources, window: w, MotionPad: w.MotionPad, sent, reported, debug, advance, deliver, key, blur, now: () => clock }
+  return { eventSources, window: w, MotionPad: w.MotionPad, sent, reported, debug, advance, deliver, key, blur, fire, run, timers, now: () => clock }
 }

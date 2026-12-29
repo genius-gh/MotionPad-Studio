@@ -113,7 +113,7 @@ test('encrypted backup round trip, sidecar, and the old plaintext format warns',
   await assert.rejects(importAuthorKey(other, backup, { backupPassphrase: BACKUP_PASS }), /already exists/)
 
   const damaged = join(temp('bk'), 'damaged.json')
-  writeFileSync(damaged, text.replace(/"ct": "./, '"ct": "_'))
+  writeFileSync(damaged, text.replace(/"ct": "(.)/, (_, first) => `"ct": "${first === '_' ? 'A' : '_'}`))
   await assert.rejects(importAuthorKey(keyFolder(), damaged, { backupPassphrase: BACKUP_PASS }), { code: 'KEY_BACKUP_UNREADABLE' })
 
   const old = join(temp('bk'), 'old.pem')

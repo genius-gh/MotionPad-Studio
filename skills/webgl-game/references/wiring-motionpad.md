@@ -19,6 +19,7 @@ The runtime is injected before your first script. Never ship your own copy and n
 | `MotionPad.language` | the app's display language as a BCP 47 tag, or `null` ("Language" below) |
 | `MotionPad.captain` | the captain the app names, a player index (0 is one) or `null`; apps already out lack it ("The captain" below) |
 | `MotionPad.storage` | saved data ("Saving" below) |
+| `MotionPad.attract` | `true` while the game shows itself with nobody on the mat; apps already out lack it, so ask `MotionPad.attract === true` (`mpstudio skill motionpad-game attract.md`) |
 | `MotionPad.apiVersion` | integer; use feature detection, not version strings |
 
 ## Events

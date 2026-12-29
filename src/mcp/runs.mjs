@@ -27,7 +27,7 @@ export function createRuns({ answerMs = ANSWER_MS } = {}) {
     find: (test) => [...runs.values()].find(test),
     get(id, { tool, about }) {
       const run = runs.get(id)
-      if (run?.tool !== tool || run.about !== about) throw new StudioError(`there is no such run of ${tool} for this project: it was never started here, or it ended long ago`, 'E_ARGS')
+      if (run?.tool !== tool || run.about !== about) throw new StudioError(`there is no such run of ${tool} for this project: it was never started here, or it ended long ago`, 'E_ARGS', `Call ${tool} again without run: that starts a new one.`)
       return run
     },
     /**

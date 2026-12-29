@@ -49,11 +49,12 @@ export function keyCommand(sub, folder, { shown = false } = {}) {
 
 /**
  * What an export leaves for the person to do: the one list the terminal, --json, MCP and the done page
- * show. { backup?, backupCommand?, pair, pairCommand, upload }: backup only while no backup of the key
- * that signed is recorded. files: the names as the reader sees them (one, or several).
+ * show. { backup?, backupCommand?, pair, pairCommand, upload, video? }: backup only while no backup of the key
+ * that signed is recorded. files: the names as the reader sees them (one, or several); videos: the names of
+ * the preview videos beside them, where an empty list says that no game has one.
  * interactive: for a person at a terminal, who may see folders.
  */
-export function leftToDo({ info, folder, files, interactive = false }) {
+export function leftToDo({ info, folder, files, videos, interactive = false }) {
   const many = files.length !== 1
   const pairCommand = `${MPSTUDIO} pair ${many ? '<file>' : quoted(files[0])}`
   const byTool = interactive ? '' : isDefaultKeyFolder(folder) ? ' (or the key_backup tool)' : ' (after an export through MCP, the key_backup tool)'
@@ -63,14 +64,21 @@ export function leftToDo({ info, folder, files, interactive = false }) {
     pair: `Try ${many ? 'them on a phone with a compatible app, one at a time' : 'it on a phone with a compatible app'}: \`${pairCommand}\`${interactive && !many ? '' : ', run in the folder that holds the file,'} shows a code to scan.`,
     pairCommand,
     upload: `Upload ${many ? 'the files' : files[0]} yourself on a compatible publishing service, such as ${SERVICE.name} (${SERVICE.url}), after signing in there. Studio never uploads anything.`,
+    ...(videos?.length ? { video: `Upload ${videos.join(', ')} there too, ${videos.length === 1 ? 'the preview video of the game' : 'the preview videos, each with its own game'}: on ${SERVICE.name} it is a file of its own, apart from the package, when the game is listed.` } : {}),
+    ...(videos?.length === 0 ? { video: `If you like, add a preview video of about 10 seconds, which shows ${many ? 'a' : 'the'} game being played: \`${MPSTUDIO} preview . --open\` opens the game with a button that keeps the last 10 seconds of a person's play, and \`${MPSTUDIO} video .\` records a simulated player. It is uploaded apart from the package, so nothing has to be exported again for it.` } : {}),
   }
 }
 
 /** That list as lines, in the order to do it. */
-export const nextLines = (next) => [next.backup, next.pair, next.upload].filter(Boolean)
+export const nextLines = (next) => [next.backup, next.pair, next.upload, next.video].filter(Boolean)
 
 /** The key's facts after an export. The package is written by then, so a folder that cannot be read any more stops nothing. */
 const infoAfter = (folder) => authorKeyInfo(folder).catch(() => ({ present: false, readable: false, protected: false, backup: null }))
+
+/** The video beside a package, with its name as the reader sees it. */
+const videoShown = ({ state, path, size, codes, auto }, shown) => ({ state, ...(path ? { file: shown(path), bytes: size } : {}), ...(codes ? { codes } : {}), ...(auto ? { auto } : {}) })
+/** For leftToDo: the videos that were put beside packages, or none of them (undefined) while one that is there needs a change first. */
+const videosOf = (videos) => { const files = videos.flatMap(v => v.file ?? []); return files.length || videos.every(v => v.state === 'none') ? files : undefined }
 
 /** What the done page needs of it. */
 const doneLeft = ({ backupCommand, pairCommand }) => ({ backupCommand, pairCommand })
@@ -183,7 +191,7 @@ async function freeName(path) {
 }
 
 /**
- * exportFlow({ projectDir, keyFolder, stateFolder, out, overwrite, interactive, terminalPrompts,
+ * exportFlow({ projectDir, keyFolder, stateFolder, out, overwrite, autoVideo, interactive, terminalPrompts,
  *   onWaiting, log, openBrowser, timeoutMs, env, startPage })
  *
  * Unattended (interactive false, the default): a missing author key is created without a
@@ -195,14 +203,15 @@ async function freeName(path) {
  *
  * Resolves to
  *   { ok: true, file, bytes, sha256, fingerprint, keyCreated, notices: string[],
- *     next: { backup?, backupCommand?, pair, pairCommand, upload } (leftToDo), pageOpened, pageState?, details? }
+ *     video: { state: 'none' | 'copied' | 'refused' | 'failed', file?, bytes?, codes?, auto? }, the preview video beside the package, auto: true when the export recorded it,
+ *     next: { backup?, backupCommand?, pair, pairCommand, upload, video? } (leftToDo), pageOpened, pageState?, details? }
  * or { ok: false, reason: 'cancelled' | 'timeout' | 'stopped', message, notices }
  * 'cancelled': the person cancelled on the page (or typed the passphrase wrong three times);
  * 'timeout': nobody answered the page in time; 'stopped': the export itself stopped (the check
  * failed, the project changed, the key changed after the summary, ...), message says why.
  * Other failures (no such project, key folder inside a repository, ...) are thrown.
  */
-export async function exportFlow({ projectDir, keyFolder, stateFolder, out, overwrite = false, interactive = false, terminalPrompts, onWaiting, log = () => {}, openBrowser = true, timeoutMs, env = process.env, startPage, makeKey = createAuthorKey } = {}) {
+export async function exportFlow({ projectDir, keyFolder, stateFolder, out, overwrite = false, autoVideo = true, interactive = false, terminalPrompts, onWaiting, log = () => {}, openBrowser = true, timeoutMs, env = process.env, startPage, makeKey = createAuthorKey } = {}) {
   const root = resolve(projectDir)
   const folder = keyDir(keyFolder)
   const mask = (text) => sanitizeText(String(text).split(folder).join('<key folder>'), [root])
@@ -257,6 +266,7 @@ export async function exportFlow({ projectDir, keyFolder, stateFolder, out, over
       stateFolder,
       out: target,
       overwrite,
+      autoVideo,
       log: say,
       confirm: prompts.confirm,
       askPassphrase: prompts.askPassphrase,
@@ -275,10 +285,12 @@ export async function exportFlow({ projectDir, keyFolder, stateFolder, out, over
     return { ok: false, reason: REASONS.stopped, message: interactive ? plain(r.reason, Infinity) : r.reason === 'cancelled' ? 'stopped: the key that opened was not the one shown in the summary; nothing was signed' : mask(r.reason), notices: all, ...(r.errors ? { errors: interactive ? r.errors : r.errors.map(mask) } : {}) }
   }
 
+  const shown = (path) => (interactive ? path : relativeInProject(path, root) ?? basename(path))
   const file = relativeInProject(r.path, root) ?? basename(r.path)
+  const video = videoShown(r.video, shown)
   const info = await infoAfter(folder)
-  const next = leftToDo({ info, folder, files: [interactive ? r.path : file], interactive })
-  const done = { kind: 'done', file, sizeBytes: r.size, canPair: false, ...doneLeft(next) }
+  const next = leftToDo({ info, folder, files: [shown(r.path)], videos: videosOf([video]), interactive })
+  const done = { kind: 'done', file, sizeBytes: r.size, canPair: false, video, ...doneLeft(next) }
   const keyActions = interactive || inCI(env) ? [] : doneKeyActions(info)
   let after = null
   if (keyActions.length && (page || keyCreated)) {
@@ -307,6 +319,7 @@ export async function exportFlow({ projectDir, keyFolder, stateFolder, out, over
     fingerprint: r.fingerprint,
     keyCreated,
     notices: all,
+    video,
     next,
     pageOpened: page?.opened === true,
     ...(page?.page ? { pageState: page.page.state } : {}),
@@ -316,7 +329,7 @@ export async function exportFlow({ projectDir, keyFolder, stateFolder, out, over
 }
 
 /**
- * exportManyFlow({ projectDirs, outDir, keyFolder, stateFolder, interactive, terminalPrompts, onWaiting,
+ * exportManyFlow({ projectDirs, outDir, keyFolder, stateFolder, autoVideo, interactive, terminalPrompts, onWaiting,
  *   log, openBrowser, timeoutMs, env, startPage })
  * Several games signed with one opening of the key (exportMany). Each game is written as <id>.mpsg in
  * outDir, or in its own project folder without outDir; an existing file is never replaced. The key must
@@ -329,7 +342,7 @@ export async function exportFlow({ projectDir, keyFolder, stateFolder, out, over
  *   written) or, when nothing was signed, { ok: false, reason, message, failed?: [{ project, message, errors? }], notices }.
  * Unattended results name files inside their project (or by name only) and no folders.
  */
-export async function exportManyFlow({ projectDirs, outDir, keyFolder, stateFolder, interactive = false, terminalPrompts, onWaiting, log = () => {}, openBrowser = true, timeoutMs, env = process.env, startPage } = {}) {
+export async function exportManyFlow({ projectDirs, outDir, keyFolder, stateFolder, autoVideo = true, interactive = false, terminalPrompts, onWaiting, log = () => {}, openBrowser = true, timeoutMs, env = process.env, startPage } = {}) {
   if (!Array.isArray(projectDirs) || projectDirs.length === 0) throw new StudioError('name at least one project folder', 'E_ARGS')
   checkBatchSize(projectDirs.length)
   const roots = projectDirs.map((d) => resolve(d))
@@ -355,7 +368,7 @@ export async function exportManyFlow({ projectDirs, outDir, keyFolder, stateFold
 
   let r
   try {
-    r = await exportMany({ projects, keyFolder: folder, stateFolder, log: say, confirm: prompts.confirm, askPassphrase: prompts.askPassphrase, confirmNoBackup: prompts.confirmNoBackup })
+    r = await exportMany({ projects, keyFolder: folder, stateFolder, autoVideo, log: say, confirm: prompts.confirm, askPassphrase: prompts.askPassphrase, confirmNoBackup: prompts.confirmNoBackup })
   } catch (error) {
     await prompts.page?.()?.close()
     const reason = codeToReason(error)
@@ -370,12 +383,12 @@ export async function exportManyFlow({ projectDirs, outDir, keyFolder, stateFold
     return { ok: false, reason: REASONS.stopped, message: !interactive && r.reason === 'cancelled' ? 'stopped: the key that opened was not the one shown in the summary; nothing was signed' : show(r.reason), ...(failed.length ? { failed } : {}), notices: all }
   }
   const games = r.results.map((g, i) => (g.ok
-    ? { ok: true, file: nameOf(g.path, roots[i]), bytes: g.size, sha256: g.sha256, fingerprint: g.fingerprint, notices: g.notices.map(show), ...(interactive ? { details: { originKey: g.originKey, reportPath: g.reportPath } } : {}) }
+    ? { ok: true, file: nameOf(g.path, roots[i]), bytes: g.size, sha256: g.sha256, fingerprint: g.fingerprint, notices: g.notices.map(show), video: videoShown(g.video, (path) => nameOf(path, roots[i])), ...(interactive ? { details: { originKey: g.originKey, reportPath: g.reportPath } } : {}) }
     : { ok: false, file: basename(projects[i].out ?? roots[i]), message: show(g.reason) }))
   const signed = games.filter((g) => g.ok)
-  const next = signed.length ? leftToDo({ info: await infoAfter(folder), folder, files: signed.map((g) => g.file), interactive }) : null
+  const next = signed.length ? leftToDo({ info: await infoAfter(folder), folder, files: signed.map((g) => g.file), videos: videosOf(signed.map((g) => g.video)), interactive }) : null
   if (page) {
-    page.settle({ kind: 'done', file: '', files: signed.map((g) => ({ file: g.file, sizeBytes: g.bytes })), ...(next ? doneLeft(next) : {}) })
+    page.settle({ kind: 'done', file: '', files: signed.map((g) => ({ file: g.file, sizeBytes: g.bytes, video: g.video })), ...(next ? doneLeft(next) : {}) })
     await Promise.race([page.closed, wait(2500)])
   }
   const written = games.every((g) => g.ok)

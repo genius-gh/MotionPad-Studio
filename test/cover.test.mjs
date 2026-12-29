@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { COVER_BYTES, coverAdvice, imageSize } from '../src/core/cover.js'
+import { COVER_BYTES, coverAdvice, imageSize, PLAZA_COVER_BYTES } from '../src/core/cover.js'
 import { CODES } from '../src/core/findings.js'
 import { collectPackage, coverFinding, readProjectConfig } from '../src/core/package.js'
 
@@ -81,6 +81,17 @@ test('a cover up to 300 KB is quiet, one byte more is not', () => {
   assert.equal(f.code, 'W_COVER_LARGE')
   assert.match(f.message, /c\.png is 301 KB; .*under 300 KB/)
   assert.deepEqual(codes('c.png', png(1200, 1200, COVER_BYTES + 1)), ['W_COVER_RATIO', 'W_COVER_LARGE'])
+})
+
+test('a cover over 5 MB is the same warning and also says that MotionPad Plaza refuses it; exactly 5 MB is only large', () => {
+  assert.equal(PLAZA_COVER_BYTES, 5 * 1024 * 1024)
+  const [most] = advice('c.png', png(1920, 1080, PLAZA_COVER_BYTES))
+  assert.equal(most.code, 'W_COVER_LARGE')
+  assert.doesNotMatch(most.message + most.next, /Plaza/)
+  const over = advice('c.png', png(1920, 1080, PLAZA_COVER_BYTES + 1))
+  assert.deepEqual(over.map(f => [f.code, f.severity]), [['W_COVER_LARGE', 'warning']])
+  assert.match(over[0].message, /c\.png is 5121 KB; .*MotionPad Plaza refuses a package whose cover is over 5 MB \(5242880 bytes\)/)
+  assert.match(over[0].next, /^Make it smaller before you upload the game to MotionPad Plaza\. Save it as WebP .* The game exports as it is\.$/)
 })
 
 test('no cover is one warning; a cover the errors already speak about gets no advice on top', () => {

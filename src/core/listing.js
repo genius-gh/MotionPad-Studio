@@ -28,7 +28,8 @@ function textSizes(bytes) {
 
 /**
  * Creates listing.json when the project has none (unless create is false) and reports it.
- * Returns { file, exists, created, findings, texts, rating, legacyDraft }.
+ * Returns { file, exists, created, findings, texts, rating, legacyDraft }, and draft, what the file
+ * would start with, when there is none.
  */
 export async function listingReport(projectDir, { create = true } = {}) {
   const config = await readProjectConfig(projectDir)
@@ -52,6 +53,7 @@ export async function listingReport(projectDir, { create = true } = {}) {
   return {
     file: LISTING_NAME,
     exists: source.present,
+    ...(source.present ? {} : { draft: listingTemplate(config) }),
     created,
     findings,
     texts: source.present ? textSizes(source.bytes) : [],

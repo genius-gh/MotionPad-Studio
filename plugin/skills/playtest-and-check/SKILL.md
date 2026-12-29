@@ -68,6 +68,7 @@ It is evidence for a question ("can mashing win?", "does the screen ask for the 
 - **Policy in a real browser**, the one the player app applies: any violation, request outside the game, permission request, navigation away, download, popup, service worker, WebSocket, dialog, file chooser, `console.error` or uncaught exception is an error.
 - **Readiness:** `MotionPad.ready()` within 10 seconds of load.
 - **Can it be played at all:** a warning when no step changes anything (`W_STEPS_CHANGE_NOTHING`), only the centre tile takes the game on (`W_HOST_CENTRE_ONLY`) or nothing is drawn (`W_PAGE_BLANK`).
+- **A game that shows itself**, only with `"attract": true` in `game.json`: that it goes to its play with nobody there, goes on and begins again after a round, without sound and focus. What to do when it does not: `mpstudio skill motionpad-game attract.md`.
 - **Players and layouts:** `game.json`'s `players` is a list of 1 and/or 2, the real range is `pad.players`; the game is run once per declared layout.
 - **Sound:** each file is measured against the high-frequency rule (`game-audio`).
 - **As an app runs it, and at a phone's and a tablet's size:** `references/host-mode.md`.
@@ -101,7 +102,7 @@ In a one-shot or headless run (such as `claude -p` or `codex exec`), do not leav
 
 ## When it says PASS
 
-Show the person the pictures, say what is not verified (no real mat, no phone), then hand on to `export-game`: run `export`; if it prints `waiting-for-person` (MCP: `state: "waiting-for-person"`), tell the person what the page asks and wait for them to say they are done; afterwards tell them where the `.mpsg` file is and the two ways on (they upload it themselves, or `mpstudio pair <file>` and a phone scan).
+Show the person the pictures, say what is not verified (no real mat, no phone), offer to make a preview video for the listing (`mpstudio skill export-game preview-video.md`; `check` has no part in it), then hand on to `export-game`: run `export`; if it prints `waiting-for-person` (MCP: `state: "waiting-for-person"`), tell the person what the page asks and wait for them to say they are done; afterwards tell them where the `.mpsg` file is and the two ways on (they upload it themselves, or `mpstudio pair <file>` and a phone scan).
 
 ## Not in this skill
 

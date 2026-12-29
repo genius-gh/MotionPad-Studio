@@ -60,6 +60,12 @@ I already have a web game in <folder>. Work on a copy. Run `mpstudio doctor`, re
 Check the game, fix what fails, and export a signed package. If a step needs me (a passphrase or a QR code), open the page and tell me what to do there. When it is done, tell me where the file is and how to get it onto my phone.
 ```
 
+**5. Let a game show itself** (Studio installed)
+
+```text
+This folder is a MotionPad mat game. Let it show itself: with nobody on the mat it starts by itself, is played well and begins again, so that people can see how it plays. Run `mpstudio doctor` first; if Studio is older than 0.4.0, stop and tell me how to update it. Then read `mpstudio skill motionpad-game attract.md` and follow it. For a person who plays, nothing may change. At the end show me pictures of it playing, give me an address where I can watch it, and tell me what you changed. Do not upload anything.
+```
+
 Along the way, say what you want in your own words. Some examples and what they lead to:
 
 | You say | What happens |
@@ -69,6 +75,8 @@ Along the way, say what you want in your own words. Some examples and what they 
 | "Add a title screen and a level select we can step through." | Menus run by the captain (the one the player app names, else the first to step), also touchable; the kits ship the menu module. |
 | "Add music." | `game-audio` prepares sound that clears the mat; `check --session-audio` measures everything the game plays. |
 | "Is it ready?" | `check` runs a static scan, a headless session per mat layout and the sound measurement, and the agent quotes PASS or each finding with what to do. |
+| "Show people how it plays." | Play in the preview and press "Keep the last 10 seconds", or let `video` record a simulated player; your agent can also cut a small trailer out of several clips. The preview video lands next to `game.json`; `export` puts it beside the package, and you upload it apart from it. |
+| "Let it play by itself, so that people can watch." | The game gets a mode in which it skips its menus and begins again by itself, while Studio's player steps on the tiles it names (`motionpad-game`, `attract.md`); a new game from a kit has it already. `export` records the preview video from it when you have made none. |
 | "Export it." | `export` builds, checks and signs `<id>.mpsg`. If it says `waiting-for-person`, the agent tells you what the page asks and waits. |
 | "Let me try it on my phone." | `pair` opens a scan page; an Android phone with MotionPad Play scans it and downloads the package once. |
 | "I do not code. Where do things stand?" | `dashboard` opens a read-only page with the project, the mat, results and tutorials. |
@@ -196,6 +204,7 @@ An agent can also start the key steps (`key protect`, `key unprotect`, `key back
 | `preview` · `playtest` | Play in a browser; one headless session with screenshots (`--shots` for chosen states). |
 | `check` · `verify` · `review` | The whole gate; read a package with the importer's rules; read a review report file. |
 | `status` · `doctor` · `tags` · `listing` · `history` | Where the project stands; this computer; the tag list; the listing texts packed with the game (`listing.json`); recorded exports. |
+| `video` | A preview video for the listing: a simulated player's game, your own 10 seconds with the button in the preview, or a cut of several clips with titles. |
 | `export` · `pair` | Signed package; offer it once to a phone. A page opens when a person is needed. |
 | `keygen` · `key` | The author key. `key backup`, `protect`, `unprotect`, `export`, `import` ask in a terminal, or open a page when an agent runs them. |
 | `dashboard` · `mcp` | The read-only page; the stdio MCP server. |

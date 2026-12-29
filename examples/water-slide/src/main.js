@@ -11,6 +11,8 @@ import { HTML_LANG, createText, fontOf, pickLanguage } from './strings.js'
 import { createView } from './view.js'
 
 const MP = window.MotionPad
+// The game shows itself with nobody on the mat: a web site's demonstration, the preview video.
+const attract = MP.attract === true
 const params = new URLSearchParams(location.search)
 // The app's display language when the host gives one; a browser without a host has its own.
 let lang = pickLanguage(MP.language ?? navigator.language)
@@ -34,6 +36,7 @@ const fixedScale = Number(params.get('scale'))
 const view = createView(document.getElementById('view'), { scale: fixedScale > 0 ? fixedScale : 0.75, reducedMotion })
 const layout = ['cross2', 'pairs4'].includes(MP.layout) ? MP.layout : 'pairs4'
 const hud = createHud(document.getElementById('hud'), t, { layout })
+document.getElementById('hud').classList.toggle('attract', attract)
 const sound = new Sound()
 const seatsNow = () => MP.players.map(p => ({ player: p.player, group: p.group ?? p.player, cells: [...p.cells] }))
 const rules = createRules({ seats: seatsNow() })
@@ -43,6 +46,7 @@ const flow = createFlow({
   layout,
   players: seatsNow(),
   lang,
+  attract,
   hooks: {
     setRoute: (route) => MP.setRoute(route),
     leave: () => MP.exit(),
@@ -78,7 +82,7 @@ let lastSeatCount = st.seats.length
 const clockNow = () => MP.now()
 
 function tip(key, now, { once = false, gap = 9000, ms = 4200 } = {}) {
-  if (!tipFits(st) || (once && shown[key])) return
+  if (attract || !tipFits(st) || (once && shown[key])) return
   if (now - (shown[`t${key}`] ?? -1e9) < 24000 || now - tipAt < gap) return
   shown[key] = true
   shown[`t${key}`] = now
@@ -171,7 +175,8 @@ function watchSeats(now) {
 }
 
 window.__probe = () => ({
-  next: nextSteps(st, flow),
+  // Until its first run begins a demonstration names no steps at all, or the time would count against it.
+  next: attract && st.mode === 'title' ? undefined : nextSteps(st, flow),
   shown: shownSteps(st, flow, hud.el.tip.classList.contains('show') ? tipKey : null),
   state: st.mode,
   layout,
@@ -185,19 +190,22 @@ window.__probe = () => ({
   collected: st.collected, calls: view.info().render.calls, triangles: view.info().render.triangles, scale: view.renderScale,
 })
 
-// Adaptive resolution: drop the render scale when frames run long, never below a floor.
+// Adaptive resolution: drop the render scale when frames run long, never below a floor. True when it
+// changed, which leaves the canvas empty until it is drawn again.
 const frames = { sum: 0, n: 0, last: null, lock: 0, ms: [] }
 function adapt(dtMs) {
-  if (fixedScale > 0) return
+  if (fixedScale > 0) return false
   frames.sum += dtMs
   frames.n++
-  if (frames.n < 90) return
+  if (frames.n < 90) return false
   const avg = frames.sum / frames.n
   frames.sum = 0
   frames.n = 0
-  if (frames.lock > 0) { frames.lock--; return }
+  if (frames.lock > 0) { frames.lock--; return false }
+  const before = view.renderScale
   if (avg > 22 && view.renderScale > 0.5) { view.setRenderScale(view.renderScale - 0.1); frames.lock = 1 }
   else if (avg < 13 && view.renderScale < 0.9) { view.setRenderScale(view.renderScale + 0.05); frames.lock = 3 }
+  return view.renderScale !== before
 }
 
 let lastFrame = null
@@ -219,14 +227,14 @@ function frame(nowPage) {
   const ui = { ticks: flow.menu.ticks, captain: flow.menu.captain, marker: flow.menu.showMarker }
   hud.update(st, ui)
   menuView.update(flow.menu, {
-    show: flow.page !== null,
+    show: flow.page !== null && !attract,
     kind: flow.page,
     labels: menuLabels(),
     startLabel: t('introStart'),
     captainNow: (n) => t('captainNow').replace('{n}', n),
   })
   view.render()
-  adapt(dtMs)
+  if (adapt(dtMs)) view.render()
   requestAnimationFrame(frame)
 }
 
@@ -246,6 +254,7 @@ async function boot() {
   hud.setLoad(1)
   await Promise.all([...SOUND_FILES, MUSIC_FILE].map(f => sound.decode(f)))
   sound.startMusic()
+  if (attract) flow.show()
 }
 
 boot()

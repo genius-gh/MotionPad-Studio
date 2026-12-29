@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { b64url, fingerprint, generateKey, originKey, publicKeyFromRaw, rawPublicKey, sigHeader, signManifest, verifyManifestSig } from '../src/core/keys.js'
+import { explainError } from '../src/core/findings.js'
 import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
+import { RUNTIME_FILE } from '../src/core/server.js'
 import { CODES, HOSTS_HAVE_RUNTIME, RUNTIME_VERSION } from '../src/core/spec.js'
 import { readPackage } from '../src/core/zip-read.js'
 import { fixtureFiles, makeFixtures } from './make-fixtures.mjs'
@@ -251,9 +253,38 @@ test('export refuses a "minRuntime" newer than the runtime every app already out
   }
 })
 
+test('attract: `true` in game.json goes into the manifest, a project without it exports the manifest it always did, and anything else is a wrong game.json', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mpstudio-attract-'))
+  mkdirSync(join(dir, 'dist'))
+  writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><title>t</title>')
+  const write = (extra) => writeFileSync(join(dir, 'game.json'), JSON.stringify({ id: 'shows', title: 'S', version: '1.0.0', entry: 'index.html', tags: ['arcade'], ...extra }))
+  write({})
+  const without = (await collectPackage(await readProjectConfig(dir))).manifest
+  assert.ok(!Object.hasOwn(without, 'attract'))
+  write({ attract: true })
+  const { manifest, data } = await collectPackage(await readProjectConfig(dir))
+  assert.equal(manifest.attract, true)
+  assert.deepEqual({ ...manifest, attract: undefined }, { ...without, attract: undefined }, 'nothing else changes, minPlay and formatVersion neither')
+  assert.equal(readPackage(buildPackage(manifest, data, generateKey())).attract, true)
+  // A package is not refused for it, as for no field the reader does not know: it just does not say that it can.
+  for (const other of [undefined, false, 'true', 1]) {
+    const r = readPackage(buildPackage({ ...without, ...(other === undefined ? {} : { attract: other }) }, data, generateKey()))
+    assert.deepEqual([r.ok, r.attract], [true, false], JSON.stringify(other))
+  }
+  for (const wrong of [false, null, 'true', 1, {}, []]) {
+    write({ attract: wrong })
+    await assert.rejects(readProjectConfig(dir), (error) => {
+      const { code, message } = explainError(error)
+      assert.deepEqual([code, message.includes(JSON.stringify(wrong))], ['E_PROJECT_CONFIG', true], message)
+      assert.match(message, /^game\.json: "attract" must be true, or left out/)
+      return true
+    }, JSON.stringify(wrong))
+  }
+})
+
 test('the reader judges minRuntime against the runtime it ships', () => {
-  const runtime = readFileSync(new URL('../contracts/motionpad-web/motionpad.js', import.meta.url), 'utf8')
+  const runtime = readFileSync(RUNTIME_FILE, 'utf8')
   const shipped = /runtimeVersion: '(\d+\.\d+\.\d+)'/.exec(runtime)
-  assert.ok(shipped, 'runtimeVersion not found in contracts/motionpad-web/motionpad.js')
+  assert.ok(shipped, `runtimeVersion not found in ${RUNTIME_FILE}`)
   assert.equal(RUNTIME_VERSION, shipped[1])
 })

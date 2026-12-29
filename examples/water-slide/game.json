@@ -1,7 +1,7 @@
 {
   "id": "water-slide",
   "title": "滑水道 Water Slide",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "tags": [
     "arcade",
     "coop",
@@ -17,6 +17,7 @@
   "players": [
     2
   ],
+  "attract": true,
   "orientation": "landscape",
   "logicalSize": {
     "width": 1920,

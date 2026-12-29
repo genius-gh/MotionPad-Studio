@@ -314,11 +314,13 @@ export function createScene({ gl, vis, fx, S: strings, game }) {
   }
 
   function prompts(s, cam) {
+    // Under the players' own prompts, which stand at 330 and 440.
+    const mid = 330 + 110 * game.nPlayers
     eachPrompt(s, game.nPlayers, (kind, i) => {
-      if (kind === 'team') bubble(W / 2, 400, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
-      else if (kind === 'revive') bubble(W / 2, 400, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
-      else if (kind === 'plate') bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), 400, 760, S.plate, [], [0.6, 0.9, 1])
-      else if (kind === 'shield') bubble(W / 2, 400, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
+      if (kind === 'team') bubble(W / 2, mid, 860, S.team, ['ui_attack'], [1, 0.9, 0.5])
+      else if (kind === 'revive') bubble(W / 2, mid, 760, S.revive, ['ui_heart'], [1, 0.5, 0.6])
+      else if (kind === 'plate') bubble(Math.max(400, Math.min(W - 400, s.plate.x - cam)), mid, 760, S.plate, [], [0.6, 0.9, 1])
+      else if (kind === 'shield') bubble(W / 2, mid, 800, S.shield, ['ui_attack'], [0.6, 0.9, 1])
       else {
         const x = Math.max(300, Math.min(W - 300, s.players[i].x - cam))
         bubble(x, 330 + i * 110, kind === 'walk' ? 560 : 520, S[kind], SEAT_PROMPT[kind], SEAT_RGB[game.look(i)])

@@ -60,7 +60,7 @@ After each change run `playtest` with the same `--shots` file and look: is the o
 
 ## 7. Only now, suggestions
 
-Text size, rests, menus run by feet, tile pictures, a second player, sound, a look. Offer them with a reason each; they may take none. Text size: `mpstudio skill technique-picker techniques/legibility-safe-area.md`. Rests: `techniques/fatigue-pacing.md` there. Menus: `mpstudio skill mat-game-design menus.md`. Do not touch the look unless they ask (`mpstudio skill game-look`).
+Text size, rests, menus run by feet, tile pictures, a second player, sound, a look, a game that shows itself with nobody on the mat (`mpstudio skill motionpad-game attract.md`). Offer them with a reason each; they may take none. Text size: `mpstudio skill technique-picker techniques/legibility-safe-area.md`. Rests: `techniques/fatigue-pacing.md` there. Menus: `mpstudio skill mat-game-design menus.md`. Do not touch the look unless they ask (`mpstudio skill game-look`).
 
 Then carry on with `mpstudio skill playtest-and-check` and `mpstudio skill export-game`.
 

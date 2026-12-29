@@ -8,7 +8,11 @@
   "files": [
     {
       "path": "motionpad-web/motionpad.js",
-      "sha256": "ea0d75c91c80bb5fc68fd1806c8cd169742209ff5a50c2656d2515a0aec71e18"
+      "sha256": "eaf6f084ca07596863ad5cfcf5c8ceec6a8762ccd133acbefd3a16187fc14af5"
+    },
+    {
+      "path": "motionpad-web/motionpad-attract.js",
+      "sha256": "6f17ad413da1d53035c0ce2532bca4605ce779e4187fe965f6e0b6f66d6a4685"
     },
     {
       "path": "motionpad-web/vectors/pad.json",
@@ -16,7 +20,7 @@
     },
     {
       "path": "motionpad-web/vectors/runtime-events.json",
-      "sha256": "5f40f2cf20111770ab7238d2eac51754162043dba8d9d74865dff9378d01a994"
+      "sha256": "45df7905239a27ccc4c28effe7b1a5af46cfaa76a4c2832fd81cc0a018a109cf"
     }
   ]
 }

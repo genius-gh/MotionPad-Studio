@@ -13,7 +13,7 @@ const commands = (text) => [...text.matchAll(/`(mpstudio[^`]*)`/g)].map(m => m[1
 
 test('the four READMEs have the same prompts, numbered in order, with the same commands', () => {
   const english = prompts(FILES[0])
-  assert.deepEqual(english.map(p => p.n), [1, 2, 3, 4])
+  assert.deepEqual(english.map(p => p.n), [1, 2, 3, 4, 5])
   for (const file of FILES.slice(1)) assert.deepEqual(prompts(file).map(p => [p.n, commands(p.text)]), english.map(p => [p.n, commands(p.text)]), file)
 })
 
@@ -22,7 +22,9 @@ test('one prompt is for a person who already has a game, and every skill a promp
     const bring = prompts(file).filter(p => p.text.includes('mpstudio skill adapt-game'))
     assert.equal(bring.length, 1, file)
     assert.match(bring[0].text, /<[^>]+>/, `${file}: the folder is for the person to fill in`)
-    for (const p of prompts(file)) for (const [, name] of p.text.matchAll(/mpstudio skill ([a-z-]+)/g)) assert.ok(existsSync(join(STUDIO_ROOT, 'skills', name, 'SKILL.md')), `${file}: ${name}`)
+    for (const p of prompts(file)) {
+      for (const [, name, page] of p.text.matchAll(/mpstudio skill ([a-z-]+)(?: ([a-z-]+\.md))?/g)) assert.ok(existsSync(join(STUDIO_ROOT, 'skills', name, page ? `references/${page}` : 'SKILL.md')), `${file}: ${name} ${page ?? ''}`)
+    }
   }
 })
 

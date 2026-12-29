@@ -1,0 +1,48 @@
+/* The preview's page with the game in it and the button that keeps the last seconds (record-page.js).
+   Nothing of Studio lies over the game: the video is cut out of this page where the game's frame is. */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f4ee;
+  --ink: #1b1b19;
+  --soft: #5d574a;
+  --line: #d9d2c3;
+  --card: #fff;
+  --good: #1f7a4d;
+  --bad: #b3261e;
+  --accent: #2457e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16171b; --ink: #ecebe6; --soft: #b3ada1; --line: #3a3d45; --card: #202228; --good: #6fd3a0; --bad: #ff9d94; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; font-family: system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+button { font: inherit; font-weight: 700; padding: 0.45rem 1rem; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: inherit; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+a { color: inherit; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.8rem; min-height: 3.4rem; padding: 0.4rem 1rem; border-bottom: 1px solid var(--line); }
+.bar .hint { margin: 0; flex: 1 1 16rem; font-size: 0.92rem; line-height: 1.35; color: var(--soft); }
+/* As wide whatever it says: a bar that takes another line in the middle of a round would move the game. */
+.bar .count { flex: 0 0 12.5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* The largest 16:9 that fits, so the video shows what the person sees. */
+.stage { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; background: #0d0f13; }
+.game { display: block; border: 0; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000; }
+
+dialog { width: min(56rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.1rem 1.3rem 1.3rem; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgba(10, 12, 16, 0.72); }
+dialog h1 { margin: 0 0 0.7rem; font-size: 1.3rem; }
+dialog p, dialog li { line-height: 1.55; }
+dialog p { margin: 0.6rem 0 0; }
+dialog ul { margin: 0.5rem 0 0; padding-inline-start: 1.2rem; }
+dialog .soft { color: var(--soft); font-size: 0.92rem; }
+dialog .good { color: var(--good); }
+dialog .bad { color: var(--bad); }
+/* The video leaves room for the words and the buttons below it, whatever the height of the window is. */
+dialog video { display: block; width: auto; max-width: 100%; max-height: calc(100dvh - 19rem); min-height: 8rem; margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
+dialog .tick { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.7rem; width: fit-content; }
+dialog .tick input { width: 1.1rem; height: 1.1rem; }
+dialog .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1rem; }
+dialog code { overflow-wrap: anywhere; }

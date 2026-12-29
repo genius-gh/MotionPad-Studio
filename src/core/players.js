@@ -164,5 +164,7 @@ export function createReader(kind, { seed, seats }) {
         return [...timed(player, own.filter(step => step.inMs !== undefined), at), ...now(player, own.filter(step => step.inMs === undefined), at)]
       })
     },
+    /** Every foot was taken off the mat from outside: the page lost the keys, or the game was paused. */
+    lifted() { for (const person of people) person.foot = feet() },
   }
 }

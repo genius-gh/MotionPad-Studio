@@ -222,6 +222,12 @@ func captain() -> int:
 	return -1
 
 
+## True while the game shows itself with nobody on the mat ("attract" in game.json). An older runtime
+## has no such member, which reads as null.
+func attract() -> bool:
+	return _mp != null and _mp.attract == true
+
+
 ## Tell the player app whether the game is in a menu ("menu") or in play ("game").
 func set_route(route: String) -> void:
 	if _mp != null:

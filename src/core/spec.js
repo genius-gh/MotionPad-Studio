@@ -4,7 +4,8 @@ export const FORMAT = 'motionpad-studio-game'
 // 2 only for a package that needs a newer Play than the first (minPlay, pad-setup.js); raised once.
 export const FORMAT_VERSIONS = [1, 2]
 export const API_VERSIONS = [1]
-export const RUNTIME_VERSION = '1.4.0'
+// The runtime Studio serves, contracts/motionpad-web/motionpad.js, which says the same number.
+export const RUNTIME_VERSION = '1.5.0'
 // The newest runtime (major.minor) that every player app already out carries, so the highest
 // "minRuntime" a game may ask for: an app refuses a package that asks for more than it has. Raise it
 // only when no app with an older runtime is in use.

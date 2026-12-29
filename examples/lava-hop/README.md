@@ -60,6 +60,8 @@ On a phone the main thread spent much of each frame waiting on WebGL (about a th
 
 On a Galaxy A35 (Android, the game played by a script): the game before this work, built with this Studio, ran at about 48.7 frames a second with 18.5 ms of work a frame (10 minutes); this version runs at 59.8 with 9.5 ms (30 minutes). That gain is the game's; 60 is the screen's ceiling, so the time a frame shows it better than the frame rate. Memory stays flat in both, and that is mainly the build's: `mpstudio build` makes Godot's web runtime reuse the numbers of deleted WebGL objects, which it otherwise counts up from one number that never goes back, with tables behind them that grow while the game runs. Built without that change, the game before this work grew about 9 MiB a minute; with it, between -0.3 and +1.5 MiB a minute (10 minutes); this version, -0.1 MiB a minute over 30 minutes.
 
+With nobody on the mat the game can show itself (`"attract"` in `game.json`; add `?attract=1` to the preview's address): one player hops through one round of the 6x6 board after another, without title, menus or results.
+
 ## What is where
 
 | Path | What |

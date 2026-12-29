@@ -9,6 +9,7 @@ import { plain } from '../core/terminal.js'
 import { startBundler, stopBundler } from './bundler.mjs'
 import { endChildrenWithUs } from './children.mjs'
 import { createTools, errorText, validateArgs } from './tools.mjs'
+import { inToolsAll } from './words.mjs'
 
 const INSTRUCTIONS = 'MotionPad Studio: make floor-mat web games and export them as signed packages. These tools run on the person\'s own computer: what a tool does, never ask the person to do with a command or a script. projectDir is a game\'s name inside the games folder this server was started for ("my-game"), or its full path on this computer. Start with the tool skill, name "motionpad-game". Run build, then check, until it says PASS; show the person the screenshot; then export. An answer with state "working" has a run id: call the same tool again with it. A step that needs a person (a passphrase, a phone scan) answers waiting-for-person: tell the person what tellThePerson says, wait until they say they are done, then call handoff_status. The page lives only while this server runs: if the session ends first, the step is started again. Never ask for or handle a passphrase. Studio never uploads: the person publishes the exported file themselves. Adding or removing the passphrase of the author key, backing it up, restoring it and replacing it (key_protect, key_unprotect, key_backup, key_restore, key_replace) open a page where the person finishes the step; you get only the result.'
 
@@ -48,11 +49,11 @@ export function createMotionPadServer({ root, disabled = [], answerMs } = {}) {
     const tool = byName.get(request.params.name)
     // Every failure an agent sees has the one shape of errorResult: a code, a sanitised message, a next step.
     const failure = (error, command = String(request.params.name).slice(0, 40)) => {
-      const r = errorResult(error, { command, roots: [state.root] })
+      const r = inToolsAll(errorResult(error, { command, roots: [state.root] }))
       return { isError: true, content: [{ type: 'text', text: errorText(r) }], structuredContent: r }
     }
     if (!tool && CALLED_HERE.has(request.params.name)) return failure(new StudioError(`there is no tool ${String(request.params.name).slice(0, 40)}: the tool is called ${CALLED_HERE.get(request.params.name)}; nothing was changed or opened`, 'E_ARGS'))
-    if (!tool) return failure(new StudioError('unknown or disabled tool', 'E_ARGS'))
+    if (!tool) return failure(new StudioError('unknown or disabled tool', 'E_ARGS', `Call one of these tools: ${[...byName.keys()].join(', ')}.`))
     const token = request.params._meta?.progressToken
     let step = 0
     const progress = (message) => {
@@ -64,10 +65,11 @@ export function createMotionPadServer({ root, disabled = [], answerMs } = {}) {
       const args = request.params.arguments ?? {}
       validateArgs(tool.inputSchema, args)
       const result = await tool.run(args, { progress, inTurn, signal: extra.signal })
+      const words = (value) => (result.verbatim ? value : inToolsAll(value))
       // Where there is structuredContent, Codex gives its model nothing else (no picture, no text) and
       // Claude Code leaves the text out: an answer with a picture says everything in its text.
-      const content = [{ type: 'text', text: result.text }, ...(result.image ? [{ type: 'image', ...result.image }] : [])]
-      return { content, ...(result.image ? {} : { structuredContent: result.structured }), ...(result.isError ? { isError: true } : {}) }
+      const content = [{ type: 'text', text: words(result.text) }, ...(result.image ? [{ type: 'image', ...result.image }] : [])]
+      return { content, ...(result.image || result.structured === undefined ? {} : { structuredContent: words(result.structured) }), ...(result.isError ? { isError: true } : {}) }
     } catch (error) {
       return failure(error, tool.name)
     }

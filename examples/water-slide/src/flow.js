@@ -7,13 +7,17 @@ import { createMenu, presetSeats, seatGroups } from './menu.js'
 export const COURSE_IDS = Object.freeze(['course0', 'course1', 'course2'])
 export const RESULT_IDS = Object.freeze(['again', 'next', 'title'])
 const MENU_MODES = new Set(['title', 'results', 'summary'])
+/** A run of the demonstration: which course, how far down it begins (just before the first stars), and how long its finish shows. */
+export const ATTRACT = Object.freeze({ course: 2, from: 22, finishS: 3 })
 
 /**
  * rules: the object from createRules. layout / players: MotionPad.layout and MotionPad.players.
  * captain: a player index when the host names one, otherwise the first seated stepper leads.
  * hooks: { setRoute(route), leave(), wave(player), captain(event) }, all optional.
+ * attract: the game shows itself with nobody on the mat: show() begins, and one run follows another
+ * without a menu, a page or results in between.
  */
-export function createFlow({ rules, layout, players, captain = null, lang = 'en', hooks = {}, timings = {} }) {
+export function createFlow({ rules, layout, players, captain = null, lang = 'en', hooks = {}, timings = {}, attract = false }) {
   const seats = []
   const groups = []
   const fill = (list) => { seats.length = 0; seats.push(...presetSeats(layout, list)); groups.length = 0; groups.push(...seatGroups(list)) }
@@ -66,10 +70,16 @@ export function createFlow({ rules, layout, players, captain = null, lang = 'en'
     } else if (st.mode === 'summary') rules.toTitle()
   }
 
+  function show() {
+    rules.openCourse(ATTRACT.course, { from: ATTRACT.from })
+    sync()
+  }
+
   sync()
 
   return {
     menu,
+    show,
     get page() { return readyPage() ? 'ready' : MENU_MODES.has(st.mode) ? st.mode : null },
     get locked() { return MENU_MODES.has(st.mode) && st.modeT < lockFor() },
     /** A MotionPad down or up event. Menus take it from the captain; a run takes every step as a push. */
@@ -81,6 +91,7 @@ export function createFlow({ rules, layout, players, captain = null, lang = 'en'
     /** Advance to game time t (ms): the rules, then the menu by the time the rules really advanced. */
     tick(t) {
       rules.tick(t)
+      if (attract && st.mode === 'finish' && st.modeT >= ATTRACT.finishS) show()
       const now = rules.clockMs()
       const moved = st.paused || lastClock === null ? 0 : Math.min(now - lastClock, 250)
       lastClock = now

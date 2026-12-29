@@ -9,6 +9,7 @@
   "players": [1, 2],
   "orientation": "landscape",
   "logicalSize": { "width": 1920, "height": 1080 },
+  "attract": true,
   "dist": "dist",
   "build": {
     "type": "godot",

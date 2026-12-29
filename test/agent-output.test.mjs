@@ -113,7 +113,7 @@ test('listing through MCP reports and never creates listing.json or LISTING.md; 
     const review = await call(client, 'review', { projectDir: dir, file: 'report.json' })
     assert.equal(review.isError, true)
     assert.equal(review.structuredContent.error.code, 'E_ARGS')
-    assert.match(review.structuredContent.error.message, /--root/)
+    assert.match(review.structuredContent.error.next, /"--root"/)
   } finally { await close() }
   const other = cleanProject()
   const again = await connect({ root: dir })

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // mpstudio: the command line of MotionPad Studio. A thin shell over src/core.
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
@@ -27,6 +28,7 @@ import { minPlayFindings, projectStatus } from '../core/project-check.js'
 import { overviewText, playtestExtra } from '../core/evidence.js'
 import { pictureLines, playProject, playResult } from '../core/play-project.js'
 import { readShots } from '../core/shots.js'
+import { cutProject, judgeVideo, recordProject, VIDEO_FILE, VIDEO_PLAYERS, videoLines, videoResult } from '../core/video-project.js'
 import { gamePageNote, watchPage } from '../core/server.js'
 import { limitsLine, resolveLimits } from '../core/spec.js'
 import { buildAndCheck, buildAndPlaytest, buildIfProject, installKitLibraries, startPreview } from '../core/workflow.js'
@@ -51,11 +53,23 @@ usage:
   mpstudio create <dir> [--kit webgl-2d|webgl-3d|godot] [--id <id>] [--title <title>] [--no-install] [--mcp]   (then runs init on the new folder; --mcp as for init)
   mpstudio build <projectDir>
   mpstudio preview <projectDir> [--port <n>] [--no-build] [--open] [--sensor [--host <address>]]
+    (--open shows the game in your browser under a bar with a button that keeps the last 10 seconds of your play as preview-video.mp4; in Chrome)
   mpstudio preview <projectDir> --stop                                (stops a preview of that project running elsewhere, such as in an agent's background shell)
   mpstudio playtest <projectDir> [--out <dir>] [--shots <file.json>] [--layout <id>]
   mpstudio playtest <projectDir> --play [--who idle,random,masher,typical,sharp,follower] [--players <n>] [--seconds <n>] [--seed <n>] [--layout <id>] [--out <dir>]
     (simulated players on the game: what happens to it under each, as a small table and a film strip. Evidence, never a pass or a fail)
+  mpstudio video <projectDir> [--from <state>] [--after <seconds>] [--seconds <n>] [--who ${VIDEO_PLAYERS.join('|')}] [--shots <file.json>] [--no-sound] [--language <tag>] [--players <n>] [--seed <n>] [--layout <id>] [--json]
+    (records about 10 seconds of play with the game's sound as preview-video.mp4 next to game.json, for the listing and never for the package,
+    and judges it. A simulated player plays, or the steps of a shots file, where { "shot": "video" } says when to begin. A game with
+    "attract": true in game.json shows itself instead, from its first point on, unless --who, --seed, --shots or --clip is given)
+  mpstudio video <projectDir> --clip <name> [--at <seconds>,<seconds>...] [--seconds <n>] [the other flags as above]
+    (keeps pieces of one game as preview-video/<name>-1.mp4, -2 and so on, to cut a video from; preview-video.mp4 stays as it is)
+  mpstudio video <projectDir> --cut <script.js> [--json]               (makes preview-video.mp4 out of such clips, as the script says: mpstudio skill export-game preview-cut.md)
+  mpstudio video <file.mp4> [--json]                                   (judges a preview video, whoever made it)
   mpstudio check <projectDir|file.mpsg> [--out <dir>] [--session-audio [--shots <file.json>]] [--limits <file.json>] [--limit <name>=<n>]
+    (a game with "attract": true in game.json is also watched showing itself, until a round has begun again or for two minutes of play:
+    a round has begun again when the score, after at least 5 s above where the play began, falls back there all at once;
+    without a score, when the state in which the play began comes back after at least 5 s of others)
   mpstudio status <projectDir>
   mpstudio review <file> [--json]                                      (reads a review report file inside the current folder; read-only, offline)
   mpstudio perf-report <file> [--json]                                 (reads a performance report a compatible app wrote on a phone, inside the current folder; read-only, offline)
@@ -66,11 +80,13 @@ usage:
   mpstudio dashboard [projectDir] [--key-dir <dir>] [--no-open]         (a read-only page for your project and tutorials, on this computer only; opens in the browser)
   mpstudio clean <projectDir> [--saves]                                (removes dist/, .mpstudio/ and Godot caches; with --saves only what the game saved in the preview, kept on this computer outside the project)
   mpstudio upgrade <projectDir> [--apply] [--json]                     (compares the project's kit files with this Studio's kit and rewrites tag list version 2 tags in game.json; writes only with --apply)
-  mpstudio export <projectDir> [-o <file.mpsg>] [--overwrite] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
-  mpstudio export <projectDir> <projectDir>... [--out-dir <dir>] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
+  mpstudio export <projectDir> [-o <file.mpsg>] [--overwrite] [--no-auto-video] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
+  mpstudio export <projectDir> <projectDir>... [--out-dir <dir>] [--no-auto-video] [--key-dir <dir>] [--no-open] [--wait <seconds>] [--json]
     several games (or one with --out-dir) signed with one opening of the key: every game is checked first, one summary
     lists them all, the passphrase is asked once (on a page without a terminal), then the key is closed. Each is written
     as <id>.mpsg in --out-dir, or in its own project folder; an existing file stops it before anything is built.
+    A preview-video.mp4 next to game.json is put beside the package. For a game with "attract": true and none, about 10 seconds
+    of the game showing itself are recorded and put there, again only when the game has changed; --no-auto-video records none.
   mpstudio pair <file.mpsg> [--port <n>] [--host <address>] [--no-open] [--wait <seconds>]   (alias: serve)
   mpstudio keygen [--key-dir <dir>] [--force] [--no-open] [--wait <seconds>]   (without a terminal the key gets no passphrase; --force without a terminal opens a page)
   mpstudio key show|backup|protect|unprotect|export <file>|import <file> [--key-dir <dir>] [--force] [--no-open] [--wait <seconds>]
@@ -78,7 +94,7 @@ usage:
     protect, unprotect, export and import ask in the terminal when a person runs them there; without a terminal (an agent's shell)
     they open a page instead (export as backup, import as a restore whose file is chosen on the page). keygen --force too.
   mpstudio verify <file.mpsg> [--limits <file.json>] [--limit <name>=<n>]
-  (build, playtest, check, verify, review, perf-report, doctor, upgrade, tags, listing, history and, without a terminal, export take --json: one JSON document on stdout, nothing else)
+  (build, playtest, video, check, verify, review, perf-report, doctor, upgrade, tags, listing, history and, without a terminal, export take --json: one JSON document on stdout, nothing else)
   With CI set they refuse at once whatever would wait for a person on a page; export still works with a key that has no passphrase.
   Without a terminal (an agent's shell) export, pair, preview --sensor and the key commands never ask on the terminal. When a person is needed
   (a passphrase, a scan, an address to pick, a confirmation) they open a local page, print one line first, "waiting-for-person: <what>; ...: <address>",
@@ -103,6 +119,14 @@ const OPTIONS = {
   players: { type: 'string' },
   seconds: { type: 'string' },
   seed: { type: 'string' },
+  from: { type: 'string' },
+  after: { type: 'string' },
+  'no-sound': { type: 'boolean' },
+  'no-auto-video': { type: 'boolean' },
+  language: { type: 'string' },
+  clip: { type: 'string' },
+  at: { type: 'string' },
+  cut: { type: 'string' },
   limits: { type: 'string' },
   limit: { type: 'string', multiple: true },
   id: { type: 'string' },
@@ -266,8 +290,9 @@ async function cmdPreview(dir, values) {
   say(`serving ${plain(opened.distDir, Infinity)}`)
   if (addresses.length === 1 && addresses[0].players === 1) say(`open ${addresses[0].url}`)
   else for (const a of addresses) say(`open ${a.url}   (${a.layout}: up to ${a.players} players; players=<n> for fewer)`)
+  if (addresses[0].record) say(`record: ${addresses[0].record}   (the same game under a bar with a button that keeps the last 10 seconds of play as ${VIDEO_FILE}; needs Chrome on this computer)`)
   if (values.open) {
-    const { opened: started } = await openInBrowser(addresses[0].url, { openBrowser: browserWanted(values) })
+    const { opened: started } = await openInBrowser(addresses[0].record ?? addresses[0].url, { openBrowser: browserWanted(values) })
     say(started ? `opened ${addresses[0].layout === 'single' ? 'the game' : `the ${addresses[0].layout} layout`} in your browser` : 'the browser was not started; open the address above')
   }
   const projectDir = resolve(dir)
@@ -333,13 +358,15 @@ async function cmdPerfReport(file, values) {
   return 0
 }
 
+function numberFlag(values, name) {
+  if (values[name] === undefined) return undefined
+  if (!/^\d{1,10}$/.test(values[name])) throw new StudioError(`--${name} expects a whole number`, 'E_ARGS')
+  return Number(values[name])
+}
+
 // The flags of `playtest --play`, as playProject takes them.
 function playArgs(values) {
-  const number = (name) => {
-    if (values[name] === undefined) return undefined
-    if (!/^\d{1,10}$/.test(values[name])) throw new StudioError(`--${name} expects a whole number`, 'E_ARGS')
-    return Number(values[name])
-  }
+  const number = (name) => numberFlag(values, name)
   return { who: values.who?.split(',').map(name => name.trim()), layoutId: values.layout, players: number('players'), seconds: number('seconds'), seed: number('seed'), outDir: values.out ? resolve(values.out) : undefined }
 }
 
@@ -374,6 +401,31 @@ async function cmdPlaytest(dir, values) {
   if (r.overview) say(`overview: ${r.overview.file} (${overviewText(r.overview)} in one)`)
   say(r.errors.length ? `FAIL (${r.errors.length} error(s))` : 'PASS')
   return r.errors.length ? 1 : 0
+}
+
+async function cmdVideo(target, values) {
+  if (!existsSync(target)) throw new StudioError(`there is no file or folder ${target}`, 'E_PROJECT_MISSING', 'Give a game project folder to record it, or an .mp4 file to judge it.')
+  let r
+  if (!statSync(target).isDirectory()) {
+    r = await judgeVideo(target, { outDir: mkdtempSync(join(tmpdir(), 'mpstudio-video-')) })
+  } else {
+    const number = (name) => numberFlag(values, name)
+    if (values.at !== undefined && !/^\d{1,3}(,\d{1,3})*$/.test(values.at)) throw new StudioError('--at expects whole seconds with commas between them, such as 3,20,38', 'E_ARGS')
+    const asked = { who: values.who, from: values.from, after: number('after'), at: values.at?.split(',').map(Number), clip: values.clip, seconds: number('seconds'), sound: values['no-sound'] ? false : undefined, language: values.language, layoutId: values.layout, players: number('players'), seed: number('seed'), shots: values.shots }
+    if (values.cut !== undefined) {
+      const stray = Object.keys(asked).find(name => asked[name] !== undefined)
+      if (stray) throw new StudioError(`--${{ layoutId: 'layout', sound: 'no-sound' }[stray] ?? stray} is for recording, and --cut makes the video from clips that are there: give one of them`, 'E_ARGS')
+      if (!values.json) say(`drawing the pictures of ${values.cut}`)
+      r = await cutProject(target, values.cut)
+    } else {
+      if (values.shots) asked.shots = await readShots(resolve(values.shots))
+      await buildIfProject(target)
+      r = await recordProject(target, { ...asked, onStart: ({ who, attract, seconds, clip, after }) => { if (!values.json) say(`${attract ? 'the game shows itself' : `${who ?? 'the shots file'} plays`}; ${clip === undefined ? `${seconds} s are recorded` : `${[after].flat().length > 1 ? `${after.length} clips` : 'clips'} of ${seconds} s are kept`}`) } })
+    }
+  }
+  if (values.json) emit(videoResult(r))
+  else for (const line of videoLines(r)) say(line)
+  return r.findings.some(f => f.severity === 'error') ? 1 : 0
 }
 
 async function cmdDoctor(dir, values) {
@@ -494,6 +546,7 @@ async function cmdExport(dirs, values) {
     keyFolder: values['key-dir'],
     out: values.out,
     overwrite: values.overwrite === true,
+    autoVideo: values['no-auto-video'] !== true,
     interactive,
     onWaiting: announce,
     openBrowser: browserWanted(values),
@@ -567,6 +620,7 @@ async function cmdExportMany(dirs, values) {
     projectDirs: dirs.map((d) => resolve(d)),
     outDir: values['out-dir'],
     keyFolder: values['key-dir'],
+    autoVideo: values['no-auto-video'] !== true,
     interactive,
     onWaiting: announce,
     openBrowser: browserWanted(values),
@@ -782,6 +836,7 @@ async function main() {
     case 'build': return cmdBuild(target, values)
     case 'preview': return cmdPreview(target, values)
     case 'playtest': return cmdPlaytest(target, values)
+    case 'video': return cmdVideo(target, values)
     case 'check': return cmdCheck(target, values)
     case 'review': return cmdReview(target, values)
     case 'perf-report': return cmdPerfReport(target, values)

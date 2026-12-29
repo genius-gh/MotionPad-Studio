@@ -31,6 +31,8 @@ node ../../src/cli/mpstudio.mjs preview .    # or `mpstudio preview .` after `np
 
 Open the printed address. Keys Q W E / A S D / Z X C are cells 1 to 9 (S, the centre, does nothing in play). Step on any cell to start; on the results screen step on any other cell to play again, or hold the front-left cell (Q) for two seconds to leave. The menus also take a touch or a click: anywhere on the title and the how-to, the two buttons on the results. Play itself takes steps only.
 
+With nobody on the mat the game can show itself (`"attract"` in `game.json`; add `?attract=1` to the preview's address): once everything is loaded it plays the last bars of the second section and the whole third one, and begins again without a title, a how-to or results.
+
 ## Build, check, export
 
 ```sh

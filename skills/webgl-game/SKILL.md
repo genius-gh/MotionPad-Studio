@@ -67,7 +67,7 @@ requestAnimationFrame(now => { frame(now); MP.ready() })
 Notes:
 
 - `MP.ready()` once, after the first screen is drawn. Without it `check` fails after ten seconds.
-- `window.__probe()` returns `{ state, score }`; `check` and `playtest` read it before and after the scripted steps to see that the game reacts. With `next` and `shown` in it simulated players can play the game: `mpstudio skill playtest-and-check simulated-players.md`.
+- `window.__probe()` returns `{ state, score }`; `check` and `playtest` read it before and after the scripted steps to see that the game reacts. With `next` and `shown` in it simulated players can play the game: `mpstudio skill playtest-and-check simulated-players.md`. With `next` the game can also show itself with nobody on the mat, as both kits do: `mpstudio skill motionpad-game attract.md`.
 - Judge steps with `e.t` (on the `MP.now()` clock), not the frame time.
 - Events, layouts, language and saving: `references/wiring-motionpad.md`.
 

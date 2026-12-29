@@ -4,7 +4,7 @@
 import { ATTACK, CAMERA, DT, GROUND_Y, PLAYER, REVIVE, SCORE, STAGE, TICK_MS, W } from './params.js'
 import { createMenu } from './menu.js'
 import { mulberry32 } from './rng.js'
-import { STAGE_COUNT, clearOfGaps, stageDef, standable } from './levels.js'
+import { STAGE_COUNT, clearOfGaps, gapNear, stageDef, standable } from './levels.js'
 import { addItem, collectItems, spawnGroupUnits, updateEnemies, updateItems, updateOrbs, updateShocks, hitTargets, vanishAll, spawnBoss } from './enemies.js'
 import { helperThink } from './ai.js'
 
@@ -30,7 +30,7 @@ function makePlayer(id, helper) {
     id, helper, x: 0, y: GROUND_Y, px: 0, py: GROUND_Y, vx: 0, vy: 0, face: 1, onGround: true,
     held: { left: false, right: false, attack: false }, rel: { left: 0, right: 0 },
     coyote: 0, jumpBuf: 0, atkBuf: 0, cd: 0, atk: null, hp: PLAYER.startHp, inv: 0, freeze: 0, hurt: 0,
-    down: false, downT: 0, revive: 0, power: 0, safeX: 0, fallT: 0, strand: 0, idle: 0, landed: 0, cheer: false,
+    down: false, downT: 0, revive: 0, power: 0, safeX: 0, fellInto: new Set(), atEdge: false, over: 0, fallT: 0, strand: 0, idle: 0, landed: 0, cheer: false,
     anim: 'idle', animT: 0, lastHitTick: -999,
   }
 }
@@ -40,11 +40,13 @@ function makePlayer(id, helper) {
  * knows the human seats, so the helper cannot be captain and no crown is shown for one person.
  */
 // groups[i]: the mat group player i stands on; it decides the hero's number, colour and shape.
-export function createGame({ players = 1, seed = 1, startStage = 0, lang = 'en', groups = [] } = {}) {
+// attract: the game shows itself with nobody on the mat. A run opens without the stage's name across
+// the picture, and a new one follows the last stage in place of the results.
+export function createGame({ players = 1, seed = 1, startStage = 0, lang = 'en', groups = [], attract = false } = {}) {
   const nPlayers = players >= 2 ? 2 : 1
   const lookOf = (i) => (i < nPlayers ? (groups[i] ?? i) : 1 - (groups[0] ?? 0))
   const g = {
-    nPlayers, seed, startStage, events: [], rng: mulberry32(seed), look: lookOf,
+    nPlayers, seed, startStage, attract, events: [], rng: mulberry32(seed), look: lookOf,
     menu: createMenu({ seats: Array.from({ length: nPlayers }, () => [...SEAT_KEYS]), groups: Array.from({ length: nPlayers }, (_, i) => groups[i] ?? i), options: [OPTION_START], lang }),
     s: null,
   }
@@ -112,6 +114,7 @@ function startRun(g) {
   g.s.score = 0
   g.s.stageResults = []
   loadStage(g, g.startStage)
+  if (g.attract) g.s.phase = 'play'
   g.emit('runStart')
 }
 
@@ -143,7 +146,7 @@ function loadStage(g, index) {
     p.onGround = true
     p.hp = Math.max(p.hp, PLAYER.stageStartHp)
     p.down = false; p.inv = 90; p.atk = null; p.cd = 0; p.freeze = 0; p.jumpBuf = 0; p.atkBuf = 0; p.cheer = false
-    p.power = 0; p.safeX = p.x; p.fallT = 0; p.strand = 0
+    p.power = 0; p.safeX = p.x; p.fellInto = new Set(); p.atEdge = false; p.over = 0; p.fallT = 0; p.strand = 0
     p.face = 1
     if (!alive) p.hp = 0
   })
@@ -253,7 +256,7 @@ function tick(g) {
     for (const p of s.players) updateCheer(g, p)
     updateItems(g)
     updateCamera(g)
-    if (s.phaseT >= STAGE.clearTicks) nextStage(g)
+    if (s.phaseT >= (g.attract ? STAGE.attractClearTicks : STAGE.clearTicks)) nextStage(g)
   }
   if (s.phase === 'intro' && s.phaseT >= STAGE.introTicks) { s.phase = 'play'; s.phaseT = 0 }
 }
@@ -304,7 +307,8 @@ function updatePlayer(g, p) {
 
   const left = p.held.left || p.rel.left > 0
   const right = p.held.right || p.rel.right > 0
-  const intent = left && right ? 0 : left ? -1 : right ? 1 : 0
+  if (p.onGround) p.over = 0
+  const intent = left && right ? 0 : left ? -1 : right ? 1 : p.over
   if (intent !== 0 || p.held.attack || p.jumpBuf > 0) p.idle = 0; else p.idle++
   if (intent !== 0 && !p.atk) p.face = intent
   if (intent !== 0 && g.s.stageIndex === 0 && !p.helper && Math.abs(p.x - startX(p.id)) > 60) s.tut.walk[p.id] = true
@@ -324,6 +328,8 @@ function updatePlayer(g, p) {
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
     p.vy = -PLAYER.jumpSpeed
+    // From the edge they wait at, a jump alone goes over: the prompt asks for nothing else.
+    p.over = p.atEdge ? p.face : 0
     p.onGround = false
     p.coyote = 0
     p.jumpBuf = 0
@@ -335,6 +341,7 @@ function updatePlayer(g, p) {
   const prevY = p.y
   p.x += p.vx * DT
   p.y += p.vy * DT
+  waitAtEdge(p)
 
   // The gate is a wall from the left until it opens.
   if (s.plate && !s.plate.open && p.x > s.plate.gateX - 46 && p.px <= s.plate.gateX - 46 + 2) { p.x = s.plate.gateX - 46; p.vx = Math.min(0, p.vx) }
@@ -364,9 +371,30 @@ function updatePlayer(g, p) {
   animate(p)
 }
 
+/**
+ * A hero who has fallen into a gap does not walk into it again: they stop at its edge, where the jump
+ * prompt comes up, until they jump. Else a walk tile that is held, or stepped again and again, takes
+ * them in every time they come back. A blow still throws them in.
+ */
+function waitAtEdge(p) {
+  p.atEdge = false
+  if (!p.onGround || p.y < GROUND_Y || p.hurt > 0) return
+  for (const gap of p.fellInto) {
+    const side = p.px < (gap.x0 + gap.x1) / 2 ? 1 : -1
+    const edge = side > 0 ? gap.x0 - PLAYER.edgeRoom : gap.x1 + PLAYER.edgeRoom
+    if ((p.x - edge) * side < 0) continue
+    // Who came down nearer to the gap than that stays where they are.
+    p.x = side > 0 ? Math.max(edge, Math.min(p.px, p.x)) : Math.min(edge, Math.max(p.px, p.x))
+    if (p.vx * side > 0) p.vx = 0
+    p.atEdge = true
+  }
+}
+
 function fall(g, p) {
   const s = g.s
   const def = s.def
+  const gap = gapNear(def, p.x)
+  if (gap) p.fellInto.add(gap)
   if (!p.helper) { s.stats.falls++; s.score = Math.max(0, s.score - SCORE.fallCost) }
   g.emit('fall', { p: p.id, x: p.x })
   p.x = p.safeX
@@ -667,6 +695,7 @@ function finishStage(g, guided) {
 function nextStage(g) {
   const s = g.s
   if (s.stageIndex + 1 < STAGE_COUNT) { loadStage(g, s.stageIndex + 1); return }
+  if (g.attract) { startRun(g); return }
   s.mode = 'results'
   s.phaseT = 0
   const sc = s.score

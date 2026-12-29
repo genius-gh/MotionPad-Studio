@@ -1,7 +1,8 @@
 extends Node
 ## Autoload `Save`: the best score survives a restart. The host's MotionPad.storage is used when
 ## it is there, user:// (browser storage for this game) when not. Nothing waits for it: the game
-## starts with the defaults and the menu updates when the stored record arrives.
+## starts with the defaults and the menu updates when the stored record arrives. While the game shows
+## itself ("attract" in game.json) the player's record is neither read nor written.
 
 signal changed
 
@@ -15,6 +16,8 @@ var _callbacks: Array[JavaScriptObject] = []
 
 
 func _ready() -> void:
+	if _shows_itself():
+		return
 	var store: Variant = _host_storage()
 	if store == null:
 		_loaded(SaveRecord.read_file(FILE))
@@ -27,7 +30,7 @@ func round_finished(score: int) -> void:
 	var next := SaveRecord.after_round(record, score)
 	improved = next["improved"]
 	record = SaveRecord.parse(next)
-	if not improved:
+	if not improved or _shows_itself():
 		return
 	var store: Variant = _host_storage()
 	if store == null:
@@ -44,6 +47,14 @@ func _loaded(found: Dictionary) -> void:
 	if found["best"] > record["best"]:
 		record = found
 	changed.emit()
+
+
+# The host closes MotionPad.storage by itself then, but user:// stays open.
+func _shows_itself() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var mp: Variant = JavaScriptBridge.get_interface("MotionPad")
+	return mp != null and mp.attract == true
 
 
 func _host_storage() -> Variant:

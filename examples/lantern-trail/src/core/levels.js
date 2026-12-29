@@ -82,6 +82,9 @@ export function gapAt(def, x) {
   return null
 }
 
+/** The gap whose middle is nearest to x: the one a hero who fell there went into. */
+export const gapNear = (def, x) => def.gaps.reduce((a, b) => (a && Math.abs(a.x0 + a.x1 - 2 * x) <= Math.abs(b.x0 + b.x1 - 2 * x) ? a : b), null)
+
 /** True when a body of half width `hw` centred on x has ground under either foot. */
 export function standable(def, x, hw = 26) {
   return !gapAt(def, x - hw) || !gapAt(def, x + hw)

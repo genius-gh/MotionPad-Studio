@@ -29,9 +29,12 @@ document.documentElement.lang = lang
 const seats = presetSeats(MP.layout, MP.players).filter((names) => names.length)
 const groupOf = seatGroups(MP.players)
 const count = Math.min(2, Math.max(1, seats.length))
+// The game shows itself with nobody on the mat (a web site's demonstration, the preview video): the
+// last stage, the one with every foe and the boss, over and over.
+const attract = MP.attract === true
 // ?stage=N starts at stage N (0 to 2): a development hook for screenshots and playtests.
-const startStage = Math.max(0, Math.min(2, Number(query.get('stage')) || 0))
-const game = createGame({ players: count, seed: Number(query.get('seed')) || 20261210, startStage, lang: T.menuLang, groups: groupOf.slice(0, count) })
+const startStage = attract ? 2 : Math.max(0, Math.min(2, Number(query.get('stage')) || 0))
+const game = createGame({ attract, players: count, seed: Number(query.get('seed')) || 20261210, startStage, lang: T.menuLang, groups: groupOf.slice(0, count) })
 
 const gl = createGL(canvas, W, H)
 // held[seat][position name]: what the plus-shaped picture lights.
@@ -123,6 +126,10 @@ async function start() {
   // On a phone the audio context may start suspended and nobody touches the screen on a mat:
   // asking for it now lets the title music play before the first step.
   audio.unlock()
+  if (attract) {
+    await audio.ready()
+    game.startRun()
+  }
   frame(performance.now())
   MP.ready()
 }
@@ -216,6 +223,8 @@ window.__probe = () => {
   const s = game.snapshot()
   // Until the first picture there is nothing to read and nothing to step for.
   const quiet = paused || !scene
-  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10, lang, next: nextSteps(game, quiet), shown: shownSteps(game, quiet) }
+  // Before its run begins a demonstration names no steps at all, or the time would count against it.
+  const next = attract && s.mode !== 'stage' ? undefined : nextSteps(game, quiet)
+  return { state: `${s.mode}/${s.stage}/${s.phase}`, score: s.score, hp: s.players.map((p) => p.hp), frameMs: Math.round(frameMs * 10) / 10, lang, next, shown: shownSteps(game, quiet) }
 }
 window.__game = game

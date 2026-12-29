@@ -50,7 +50,8 @@
 //   { kind: 'done', file, sizeBytes?, canPair?: boolean, files?: [{ file, sizeBytes }], keyActions?: ('protect'|'backup')[], pairCommand?, backupCommand? }
 //       the page writes the next steps in its own language, with the commands given; backupCommand is given while
 //       no backup of the key is recorded; the state adds SERVICE as service; canPair adds the button that answers 'pair';
-//       files lists several written games; keyActions adds a button per key page the person may go on to
+//       video says what became of the preview video beside the package ({ state, file?, bytes?, codes? }, src/core/export.js);
+//       files lists several written games, each with its own video; keyActions adds a button per key page the person may go on to
 //       (and a close button). A key action continues the page as options.continues does: done resolves
 //       { outcome: 'answered', action } and the caller moves on with next(); close ends the page showing
 //       the done model without its buttons
@@ -101,6 +102,7 @@ const STEPS = ['form', 'confirm', 'done', 'blocked']
 /** The publishing service the next steps name as one a game can go to. Nothing here contacts it: the page only links it. */
 export const SERVICE = Object.freeze({ name: 'MotionPad Plaza', url: 'https://motionpad-plaza.genius-gh.com/' })
 const DONE_KEY_ACTIONS = ['protect', 'backup']
+const VIDEO_STATES = ['none', 'copied', 'refused', 'failed']
 // What a key page may send, by task and step: p = a passphrase, f = a backup file's text, c = a typed confirmation, b = a tick.
 const FIELDS = {
   'protect/form': { current: 'p', next: 'p', again: 'p' },
@@ -204,6 +206,13 @@ function normaliseKey(model) {
   }
 }
 
+/** { video } of a done model, or nothing when it has none. */
+function videoOf(model) {
+  const v = model?.video
+  if (!VIDEO_STATES.includes(v?.state)) return {}
+  return { video: { state: v.state, ...(v.state === 'copied' ? { file: text(v.file), sizeBytes: whole(v.bytes) } : {}), ...(v.state === 'refused' ? { codes: lines(v.codes, 16) } : {}) } }
+}
+
 /** The caller's model, reduced to the fields the page may see; throws on a model that is not one of the kinds. */
 function normalise(model) {
   if (!model || !KINDS.includes(model.kind)) throw new Error(`handoff model kind must be one of ${KINDS.join(', ')}`)
@@ -217,8 +226,8 @@ function normalise(model) {
   if (model.kind === 'key') return normaliseKey(model)
   if (model.kind === 'done') {
     const keyActions = DONE_KEY_ACTIONS.filter((a) => Array.isArray(model.keyActions) && model.keyActions.includes(a))
-    const files = Array.isArray(model.files) ? model.files.slice(0, MAX_BATCH_GAMES).map((f) => ({ file: text(f?.file), sizeBytes: whole(f?.sizeBytes) })) : null
-    return { kind: 'done', file: text(model.file), sizeBytes: whole(model.sizeBytes), canPair: model.canPair === true, pairCommand: optional(model.pairCommand, 300), backupCommand: optional(model.backupCommand, 300), service: SERVICE, ...(files ? { files } : {}), ...(keyActions.length ? { keyActions } : {}) }
+    const files = Array.isArray(model.files) ? model.files.slice(0, MAX_BATCH_GAMES).map((f) => ({ file: text(f?.file), sizeBytes: whole(f?.sizeBytes), ...videoOf(f) })) : null
+    return { kind: 'done', file: text(model.file), sizeBytes: whole(model.sizeBytes), ...videoOf(model), canPair: model.canPair === true, pairCommand: optional(model.pairCommand, 300), backupCommand: optional(model.backupCommand, 300), service: SERVICE, ...(files ? { files } : {}), ...(keyActions.length ? { keyActions } : {}) }
   }
   if (!STATUSES.includes(model.status)) throw new Error(`scan status must be one of ${STATUSES.join(', ')}`)
   const url = text(model.url, 2000)

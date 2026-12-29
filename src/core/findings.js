@@ -59,6 +59,11 @@ const CATALOGUE = [
   ['E_PROBE_THREW', 'runtime', 'window.__probe() threw', 'Make __probe return a plain object such as { state, score } without touching undefined values.'],
   ['E_SHOTS_STEP', 'runtime', 'A shots step waited for a state the game never reached', 'Compare the step with what window.__probe() returns in a playtest, and fix the step or the game state it waits for.'],
   ['E_SHOTS_FILE', 'runtime', 'The shots file is not one Studio reads (the message names the step)', `Write it like this one, which is correct: ${SHOTS_EXAMPLE} Each step is one of those kinds; a tile is a cell or { "player": 0, "key": "left" }, and the names and values in waitFor are the ones the game's own window.__probe() returns.`],
+  // a game that says it can show itself ("attract" in game.json)
+  ['E_ATTRACT_NO_NEXT', 'runtime', 'The game says that it can show itself, but names no tile to step on: no `next` in window.__probe() within 20 s after the page had loaded', 'Report `next` in window.__probe() on every screen from the moment the game has loaded: the steps that would help now, an empty list where nothing would (`mpstudio skill playtest-and-check simulated-players.md`). Or take "attract" out of game.json: a game need not show itself.'],
+  ['E_ATTRACT_STUCK', 'runtime', 'The game says that it can show itself, but stopped: for 8 s neither `score` nor `state` in window.__probe() changed', 'Where `MotionPad.attract === true`, let the game go on with nobody there: no title, menu or lesson, a new round by itself after the last one, and no waiting for a touch, for the focus or for sound, which a web site does not give it. Report a `score` that moves as the play does, at the latest every 5 s. Or take "attract" out of game.json.'],
+  ['E_ATTRACT_NOT_PLAYING', 'runtime', 'The game says that it can show itself, but never got to its play', 'Where `MotionPad.attract === true`, go straight to the play once the game has loaded: call MotionPad.ready() and then MotionPad.setRoute("game"), and let a step change `score` or `state` in window.__probe(). Or take "attract" out of game.json.'],
+  ['W_ATTRACT_SAVES', 'runtime', 'While it showed itself the game saved something in a place that a host does not keep apart: IndexedDB, a cookie or the Cache API', 'Save nothing where `MotionPad.attract === true`. MotionPad.storage, localStorage and sessionStorage need nothing: they are empty and forgotten then.'],
   ['E_PLAYTEST_TIMEOUT', 'runtime', 'The session took longer than its time limit', 'Look for an endless loop, a huge load or a stuck loading screen; run `playtest` again alone.'],
   ['E_PLAYTEST_STOPPED', 'runtime', 'The browser session stopped early', 'Run `playtest` again alone; if it repeats, look for a crash in the game start-up.'],
   ['E_BROWSER_MISSING', 'runtime', 'No browser could be started', 'Install Google Chrome, or set MPSTUDIO_BROWSER to the path of a Chrome or Chromium executable; `mpstudio doctor` shows what was found. If the message names EPERM or EACCES, the environment (often an agent sandbox) does not allow starting programs.'],
@@ -138,6 +143,27 @@ const CATALOGUE = [
   ['W_PERF_SCRIPT_SLOW', 'perf', 'The game\'s own code takes more than 8 ms per frame on the phone', 'Profile the game loop in a browser with CPU throttling: move work out of the frame (precompute, cache, pool objects instead of allocating), and update only what changed.'],
   ['W_PERF_LONG_FRAMES', 'perf', 'More than one frame a minute took over 50 ms (a visible stutter)', 'Look for work that runs now and then: loading or decoding during play, garbage from per-frame allocations, shader compilation on first use; do it before play starts.'],
   ['W_PERF_MEMORY_RISING', 'perf', 'Memory kept rising during play', 'Look for something that grows every round and is never released: listeners, nodes, textures or sounds created again on restart; reuse them or free them.'],
+  // the preview video of a game
+  ['E_VIDEO_FILE', 'video', 'The preview video is no MP4 that can be read, is cut off, or is not put together as an MP4 has to be', 'Give the .mp4 file itself, whole. When it is whole and plays, save it again from the program it comes from, or run `ffmpeg -i in.mp4 -c copy -movflags +faststart out.mp4`, which puts it in order and changes neither picture nor sound. `mpstudio video <dir>` records the game and writes one that fits.'],
+  ['E_VIDEO_INDEX', 'video', 'The MP4 cannot start to play while it is downloaded: its index (moov) is not at the front, or it is written in fragments', 'Record it with `mpstudio video <dir>`, which writes it the right way, or save it again in the program it comes from with "fast start" (also called "web optimised" or "progressive download") turned on. The pictures need no new encoding for it. A publishing service refuses it as it is.'],
+  ['E_VIDEO_TRACKS', 'video', 'The video has more or fewer tracks than one picture track and at most one sound track', 'Save it again with one picture track and one sound track or none, without subtitles, timecode, chapters or data tracks.'],
+  ['E_VIDEO_PICTURE_CODEC', 'video', 'The pictures are not H.264 with 4:2:0 colour and 8 bits', 'Save it again as H.264 (AVC), 8 bit, yuv420p; HEVC, VP9, AV1, 10 bit and 4:4:4 do not play on every phone.'],
+  ['E_VIDEO_SOUND_CODEC', 'video', 'The sound is neither AAC-LC nor Opus', 'Save it again with AAC-LC sound (not HE-AAC), or without sound.'],
+  ['E_VIDEO_LENGTH', 'video', 'The video is shorter than 5 or longer than 15 seconds, or says different lengths in different places', 'Make it about 10 seconds long and choose the ones that show best how it feels to play.'],
+  ['E_VIDEO_SHAPE', 'video', 'The video is not 16:9 across between 854x480 and 1280x720 in square pixels, or is turned, mirrored or scaled by a note in the file', 'Save it at 1280x720, upright and with square pixels. Do not stretch it: cut a game of another shape, or leave black at the sides.'],
+  ['E_VIDEO_LOCATION', 'video', 'The video says where it was recorded', 'Take the place out, and a publishing service will not refuse the video for it: on an iPhone or a Mac share or export it with Location turned off under Options, or run `ffmpeg -i in.mp4 -map_metadata -1 -map_metadata:s -1 -c copy -movflags +faststart out.mp4`, which changes neither picture nor sound. A video that Studio records never has it.'],
+  ['E_VIDEO_FRAME_RATE', 'video', 'The video has more than 30 pictures a second', 'Save it again at 30 pictures a second.'],
+  ['E_VIDEO_TOO_BIG', 'video', 'The video is over 4 MB', 'Save it again with fewer bits a second (2 Mbit/s is enough for a game at 720p), or make it shorter.'],
+  ['E_VIDEO_BLACK', 'video', 'The video is black from beginning to end', 'Look at the game with `mpstudio playtest <dir>` first; then record it again from a moment when it shows something.'],
+  ['E_VIDEO_STILL', 'video', 'Nothing moves in the video', 'Record a moment of play: let somebody step (a simulated player, or the steps of a shots file) and begin when the round runs (`--from <state>`). For one picture that stands still there is the cover.'],
+  ['W_VIDEO_MENU', 'video', 'The video looks like a menu or a wait, not like play', 'Look at its pictures. To record play, begin later: `--from <state>` waits for a state of window.__probe(), `--after <seconds>` waits longer, and in a shots file the step { "shot": "video" } says where to begin. If this is the moment to show, ignore this.'],
+  ['W_VIDEO_FLASHING', 'video', 'A large part of the picture seems to flash more than three times a second (a rough measure)', 'Watch the video with this in mind. Fast flashing can cause seizures, a review refuses it, and the video plays without being asked: choose another moment, and make the effect in the game slower or smaller.'],
+  ['W_VIDEO_SILENT', 'video', 'The video has nothing to be heard in it', 'If the game has sound, begin at a moment when it plays; if it has none, or on purpose, leave the sound out (`--no-sound`), so that nobody is offered sound where there is none.'],
+  ['W_VIDEO_CHOPPY', 'video', 'The game drew few pictures a second while it was recorded, so the video is not smooth', 'Record it again with nothing else heavy on this computer. If it stays like this, the game is slow here: draw less, or record it on a faster computer.'],
+  ['E_VIDEO_PLAY', 'video', 'The moment to record never came, or the game stopped before all of it was recorded', 'Read the states of the game in the answer and give one of them (`--from <state>`), or play up to the moment with a shots file (`--shots <file.json>`), and look at the way there with `mpstudio playtest <dir> --shots <file.json>` first.'],
+  ['E_VIDEO_CUT', 'video', 'The script of the cut could not be drawn to its end', 'Correct what the message says, in the line it names, and make the video again; the one you had is still there. What a script may use: `mpstudio skill export-game preview-cut.md`.'],
+  ['E_VIDEO_WRITE', 'video', 'The preview video, or a clip for one, could not be written into the project', 'Do what the message says, then do it again. What was there before is still there.'],
+  ['E_VIDEO_BROWSER', 'video', 'The browser cannot make an H.264 video', 'Install Google Chrome: Chromium builds without the H.264 encoder cannot record a preview.'],
   // commands and environment
   ['E_PROJECT_MISSING', 'project', 'The project folder or file does not exist', 'Pass the folder that holds game.json; `mpstudio create <dir>` makes a new project there.'],
   ['E_PROJECT_CONFIG', 'project', 'game.json is missing or not valid', 'Run the command inside the project folder, or fix the field the message names.'],
@@ -194,6 +220,8 @@ export function tagLayout(findings, layout) {
   return findings
 }
 
+// Chrome's own sentences. The last one is all that a refused full screen says.
+const NO_TOUCH = /because (?:the )?user (?:didn't interact with the document|hasn't tapped on the frame)|(?:Must be handling|can only be initiated by|that never had) a user gesture|A user gesture is required to request|^(?:\w+: )?Failed to execute '[^']+' on '[^']+': .*requires user activation|Permissions check failed/
 const FETCH_FAILURE = /^(?:TypeError: )?(?:Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed)$/
 const hasCode = (list, ...codes) => list.some(f => codes.includes(f.code))
 
@@ -240,6 +268,13 @@ export function cspFromConsole(text) {
 }
 
 export const isFetchFailure = (text) => FETCH_FAILURE.test(text.trim())
+
+/**
+ * Whether Chrome refused something because nobody has touched the page yet: sound, vibration, the full screen, the
+ * pointer. text: a line of the console, where a game may tell it with words of its own, or the message of an exception,
+ * and then name: the exception's. One that the game made itself is an Error of its own and never counts.
+ */
+export const lacksTouch = (text, name) => name !== 'Error' && NO_TOUCH.test(text)
 
 /**
  * The same root cause once. Findings with the same code and key become one, listing the layouts
@@ -295,7 +330,7 @@ export function categoryCounts(findings) {
 
 export const CATEGORY_TITLES = Object.freeze({
   files: 'Files and names', size: 'Size', security: 'Security policy', browser: 'Browser capabilities', runtime: 'Session and exceptions',
-  sound: 'Sound', text: 'Player-facing text', host: 'Host mode and screen sizes', pad: 'Mat layout', review: 'Review report', perf: 'Performance on a phone', metadata: 'Cover, version and title', package: 'Package', project: 'Project and commands',
+  sound: 'Sound', text: 'Player-facing text', host: 'Host mode and screen sizes', pad: 'Mat layout', review: 'Review report', perf: 'Performance on a phone', video: 'Preview video', metadata: 'Cover, version and title', package: 'Package', project: 'Project and commands',
 })
 
 /**
@@ -425,6 +460,7 @@ const EXTRA_KEYS = Object.freeze({
   verify: ['package', 'reason'],
   review: ['review'],
   'perf-report': ['perf'],
+  video: ['video', 'clips'],
 })
 
 /** The result a thrown error becomes in a machine result: one schema with the success results. */

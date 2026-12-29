@@ -266,7 +266,7 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var origin := (Vector2(1920, 1080) - Vector2(3 * SIZE + 2 * GAP, 3 * SIZE + 2 * GAP)) / 2.0
+	var origin := (get_viewport_rect().size - Vector2(3 * SIZE + 2 * GAP, 3 * SIZE + 2 * GAP)) / 2.0
 	for cell in range(1, 10):
 		var pos := origin + Vector2(float((cell - 1) % 3), float(floori((cell - 1) / 3.0))) * (SIZE + GAP)
 		var glow := clampf(1.0 - float(Time.get_ticks_msec() - int(_lit.get(cell, -100000))) / 400.0, 0.0, 1.0)
@@ -309,6 +309,18 @@ func choose_language(tag: String) -> String:
 ```
 
 Then write every label again and call `queue_redraw()` on every node that draws words (`gotchas.md`, "Drawing"). The menu module has words in four languages: give it `MatMenu.pick_lang(...)` of the language chosen (`_menu.lang`), which is English for any it does not have. The language must be in the game's own font. Where to load and save progress: the kit's `Save` autoload and `mpstudio skill motionpad-game saving.md`.
+
+## A game that shows itself
+
+`MP.attract()` is `true` while the game plays with nobody on the mat (`mpstudio skill motionpad-game attract.md` says what the game does then, and why). In `scripts/motionpad.gd`:
+
+```gdscript
+## An older runtime has no such member, which reads as null.
+func attract() -> bool:
+	return _mp != null and _mp.attract == true
+```
+
+The kit asks it in two scripts: `board.gd` starts a round instead of the title, and the next one instead of the results; `save.gd` neither reads nor writes, because `user://` is the browser's own storage, which stays open. `save.gd` asks `window.MotionPad` itself, as it does for the storage. The player in the page steps on what `next` names: `MP.publish({ "next": JSON.stringify(steps) })`, and `shell/boot.js` returns `next: state.next` in `__probe`. The engine loads after the page's load event and the first `next` has to come within 20 seconds of it: keep the first scene light.
 
 ## Layouts
 

@@ -21,6 +21,9 @@ var host_seats := 1
 ## outright (no join, no wave, nothing drawn for that seat). Without a host (the bare page, the
 ## keyboard preview) there is no lobby, so the other seat can still join by stepping.
 var seats_final := false
+## The game shows itself with nobody on the mat (MotionPad.attract): one round after another, without
+## the title, the menus, the countdown and the results.
+var attract := false
 var joined := [true, false]
 var joined_by_step := [false, false]
 ## The board in use: a self-playing demo behind title and select, the round from the countdown on.
@@ -46,7 +49,7 @@ var _host_captain := -1
 
 ## `p_groups` is the mat group of each seated player (MP.groups_by_player()); the number, colour and
 ## shape of a player follow it, while the player index keeps deciding steps and rules.
-func _init(p_host_seats := 1, p_seed := 20261210, p_seats_final := false, p_groups: Array[int] = []) -> void:
+func _init(p_host_seats := 1, p_seed := 20261210, p_seats_final := false, p_groups: Array[int] = [], p_attract := false) -> void:
 	host_seats = clampi(p_host_seats, 1, 2)
 	var first := p_groups[0] if p_groups.size() > 0 else 0
 	var second: int = p_groups[1] if p_groups.size() > 1 else (1 - first if first < 2 else 1)
@@ -56,7 +59,11 @@ func _init(p_host_seats := 1, p_seed := 20261210, p_seats_final := false, p_grou
 	joined[1] = host_seats >= 2
 	menu = MatMenu.new(MatMenu.preset_seats("cross2", _joined_seats(), looks), [], "choose", -1, {}, {}, LavaText.lang)
 	menu.groups = looks
-	_goto(Phase.TITLE)
+	attract = p_attract
+	if attract:
+		_show_round()
+	else:
+		_goto(Phase.TITLE)
 
 
 func take_events() -> Array:
@@ -124,6 +131,18 @@ func _goto(p: int) -> void:
 			new_best = score > best
 			best = maxi(best, score)
 	events.append({"t": "phase", "phase": p})
+
+
+## A round of the demonstration, under pressure from its first second.
+func _show_round() -> void:
+	level_id = LavaConfig.ATTRACT_LEVEL
+	rules = LavaRules.new(level_id, LavaConfig.ATTRACT_SEED + rounds * 7919, LavaConfig.ATTRACT_RAMP)
+	for seat in _joined_seats():
+		rules.add_player(seat)
+	_goto(Phase.PLAY)
+	# As in the middle of a round: the first gem and the first crack come at once.
+	rules.gem_timer = 1
+	rules.next_plan = LavaConfig.TPS
 
 
 func _demo() -> void:
@@ -352,7 +371,11 @@ func tick() -> void:
 					events.append({"t": "timeup"})
 				_timeup += 1
 				if _timeup >= LavaConfig.TIMEUP_TICKS:
-					_goto(Phase.RESULTS)
+					if attract:
+						rounds += 1
+						_show_round()
+					else:
+						_goto(Phase.RESULTS)
 			elif rules.all_away():
 				_all_away += 1
 				if _all_away >= LavaConfig.ALL_AWAY_TICKS:
@@ -389,7 +412,7 @@ func next_steps() -> Array[Dictionary]:
 				if p.mode == LavaConfig.Mode.AWAY:
 					out.append({"player": p.seat})
 				elif p.mode != LavaConfig.Mode.FALLING:
-					var dir := rules.helpful_dir(p)
+					var dir := rules.path_dir(p) if attract else rules.helpful_dir(p)
 					if dir >= 0:
 						out.append({"player": p.seat, "key": LavaConfig.DIR_KEY[dir]})
 	return out
@@ -406,8 +429,14 @@ func probe() -> Dictionary:
 		for p in rules.players:
 			pos.append("%d,%d:%d" % [p.x, p.y, p.mode])
 			hearts += p.hearts
+	# Both gems can lie where the hopper cannot get for longer than a demonstration may stand still:
+	# there its hops count as going on, too.
+	var hops := 0
+	if attract:
+		for p in rules.players:
+			hops += p.hops
 	return {
-		"state": phase_name(),
+		"state": "%s/%d" % [phase_name(), hops] if attract else phase_name(),
 		"score": rules.team_score() if rules != null and phase >= Phase.COUNTDOWN else 0,
 		"lives": hearts,
 		"players": joined_count(),

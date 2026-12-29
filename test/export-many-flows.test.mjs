@@ -144,7 +144,7 @@ test('through MCP: export_many signs two games with a key without a passphrase, 
     assert.deepEqual(r.structuredContent.result.games.map((g) => [g.ok, g.file]), [[true, 'eps.mpsg'], [true, 'zeta.mpsg']])
     assert.match(text, /^exported: eps\.mpsg$/m)
     // Said once for both games, and the same in the fields.
-    assert.deepEqual(text.split('\n').filter((l) => l.startsWith('next: ')).map((l) => l.split(' ')[1]), ['Back', 'Try', 'Upload'])
+    assert.deepEqual(text.split('\n').filter((l) => l.startsWith('next: ')).map((l) => l.split(' ')[1]), ['Back', 'Try', 'Upload', 'If'], 'the last one offers a preview video, which neither game has')
     assert.match(r.structuredContent.result.next.upload, /^Upload the files yourself .*MotionPad Plaza/)
     const again = await mcp.client.callTool({ name: 'export_many', arguments: { projectDirs: dirs } }, undefined, { timeout: 600000 })
     assert.equal(again.isError, true)

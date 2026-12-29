@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import http from 'node:http'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -70,14 +70,28 @@ export function requireTempKeyDirs(env, { stateFromKey = false } = {}) {
 
 const KEY_COMMANDS = new Set(['export', 'keygen', 'key'])
 
-export const run = (args, env = {}, input) => {
+export const run = (args, env = {}, input, { cwd } = {}) => {
   const full = cleanEnv(env)
   if (KEY_COMMANDS.has(args[0])) requireTempKeyDirs(full, { stateFromKey: true })
-  return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: full, input, timeout: 180000 })
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: full, input, cwd, timeout: 180000 })
 }
 
 const WINDOWS_CHROME = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map(base => join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'))
-export const chrome = !!process.env.MPSTUDIO_BROWSER || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/google/chrome/chrome', ...WINDOWS_CHROME].some(existsSync)
+const chromePath = process.env.MPSTUDIO_BROWSER || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/google/chrome/chrome', ...WINDOWS_CHROME].find(existsSync)
+export const chrome = !!chromePath
+
+/**
+ * A browser that writes down each of its starts: { env, starts() (how many there were since the last call),
+ * failAt(n) (the n-th start since then fails; 0 for none) }. Not on Windows, which starts no shell script as a program.
+ */
+export function countedBrowser() {
+  const dir = mkdtempSync(join(tmpdir(), 'mpstudio-counted-'))
+  const [program, log, fail] = ['browser', 'starts', 'fail'].map(name => join(dir, name))
+  writeFileSync(program, `#!/bin/sh\necho start >> "${log}"\n[ $(wc -l < "${log}") -eq $(cat "${fail}") ] && exit 1\nexec "${chromePath}" "$@"\n`, { mode: 0o755 })
+  writeFileSync(log, '')
+  writeFileSync(fail, '0')
+  return { env: { MPSTUDIO_BROWSER: program }, failAt: (n) => writeFileSync(fail, String(n)), starts: () => { const n = readFileSync(log, 'utf8').split('\n').length - 1; writeFileSync(log, ''); return n } }
+}
 
 /** One raw request to a handoff server; headers are exactly the ones given (plus the Host of the server unless `host` is set). */
 export function request(handoff, { method = 'GET', path = '/', headers = {}, body, host, token = false } = {}) {

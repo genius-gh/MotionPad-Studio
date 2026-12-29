@@ -5032,6 +5032,369 @@
      }
     }
    ]
+  },
+  {
+   "name": "attract: true in __mpBoot is there before the game's first line, and steps, seats and messages stay as they are without it",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "layout": {
+     "id": "cross2",
+     "groups": [
+      {
+       "cells": {
+        "front": 1,
+        "left": 7,
+        "right": 3,
+        "back": 9
+       }
+      },
+      {
+       "cells": {
+        "front": 2,
+        "left": 4,
+        "right": 6,
+        "back": 8
+       }
+      }
+     ]
+    },
+    "seats": [
+     0
+    ],
+    "attract": true
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": true,
+      "source": "keyboard",
+      "layout": "cross2"
+     }
+    },
+    {
+     "expectPlayers": [
+      {
+       "player": 0,
+       "group": 0,
+       "cells": [
+        1,
+        7,
+        3,
+        9
+       ]
+      }
+     ]
+    },
+    {
+     "key": [
+      "keydown",
+      "KeyZ",
+      {}
+     ]
+    },
+    {
+     "expectHeld": [
+      [
+       "left",
+       true,
+       0
+      ]
+     ]
+    },
+    {
+     "advance": 120
+    },
+    {
+     "key": [
+      "keyup",
+      "KeyZ",
+      {}
+     ]
+    },
+    {
+     "expectEvents": [
+      {
+       "type": "down",
+       "player": 0,
+       "key": "left",
+       "cell": 7,
+       "strength": 1,
+       "t": 1000,
+       "seq": 1
+      },
+      {
+       "type": "up",
+       "player": 0,
+       "key": "left",
+       "cell": 7,
+       "t": 1120,
+       "seq": 2
+      }
+     ]
+    },
+    {
+     "expectSent": []
+    }
+   ]
+  },
+  {
+   "name": "attract: false without __mpBoot",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: false in __mpBoot is not on, and storage stays as the boot says",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": false,
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false,
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: 1 in __mpBoot is not on, and storage stays as the boot says",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": 1,
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false,
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: the text true in __mpBoot is not on, and storage stays as the boot says",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": "true",
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false,
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: null in __mpBoot is not on, and storage stays as the boot says",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": null,
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false,
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: an object in __mpBoot is not on, and storage stays as the boot says",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": {},
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": false,
+      "storage.available": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "attract: keyboard mode has no storage even with a storage path in __mpBoot; every request rejects Unavailable",
+   "mode": "keyboard",
+   "startMs": 1000,
+   "boot": {
+    "attract": true,
+    "storage": {
+     "url": "/__motionpad/storage"
+    }
+   },
+   "steps": [
+    {
+     "expectProps": {
+      "attract": true,
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "get",
+      "best"
+     ],
+     "as": "get"
+    },
+    {
+     "storage": [
+      "set",
+      "best",
+      1
+     ],
+     "as": "set"
+    },
+    {
+     "storage": [
+      "remove",
+      "best"
+     ],
+     "as": "remove"
+    },
+    {
+     "storage": [
+      "keys"
+     ],
+     "as": "keys"
+    },
+    {
+     "storage": [
+      "clear"
+     ],
+     "as": "clear"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "get",
+       "ok": false,
+       "error": "Unavailable"
+      },
+      {
+       "as": "set",
+       "ok": false,
+       "error": "Unavailable"
+      },
+      {
+       "as": "remove",
+       "ok": false,
+       "error": "Unavailable"
+      },
+      {
+       "as": "keys",
+       "ok": false,
+       "error": "Unavailable"
+      },
+      {
+       "as": "clear",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    },
+    {
+     "storage": [
+      "get",
+      "not a key"
+     ],
+     "as": "bad"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "bad",
+       "ok": false,
+       "error": "InvalidKey"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "attract: a host's config cannot turn storage on, and nothing about storage is sent",
+   "mode": "android",
+   "startMs": 1000,
+   "boot": {
+    "attract": true
+   },
+   "steps": [
+    {
+     "expectSent": [
+      {
+       "t": "sync",
+       "n": 1,
+       "now": 1000
+      }
+     ]
+    },
+    {
+     "deliver": {
+      "t": "config",
+      "source": "mat",
+      "host": "test",
+      "storage": true
+     }
+    },
+    {
+     "expectProps": {
+      "attract": true,
+      "storage.available": false
+     }
+    },
+    {
+     "storage": [
+      "set",
+      "best",
+      1
+     ],
+     "as": "set"
+    },
+    {
+     "expectSettled": [
+      {
+       "as": "set",
+       "ok": false,
+       "error": "Unavailable"
+      }
+     ]
+    },
+    {
+     "expectSent": []
+    }
+   ]
   }
  ]
 }

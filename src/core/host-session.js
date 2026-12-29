@@ -7,6 +7,7 @@ import { closeBrowser, holdings, launchBrowser, launchFinding, stoppedFinding, w
 import { foldEchoes, makeFinding, tagLayout } from './findings.js'
 import { bootConfig } from './pad.js'
 import { movesAlone, progressOf } from './progress.js'
+import { writeWhole } from './whole-file.js'
 
 // An Android web view's user agent, without a device name: games that sniff for a phone see one.
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -262,7 +263,7 @@ async function hostSteps({ page, received, deliver, clock, layout, seats, outDir
 async function hostScreenshot(page, outDir, layout) {
   await mkdir(outDir, { recursive: true })
   const path = join(outDir, `screenshot-host-${layout.id}.png`)
-  await page.screenshot({ path })
+  await writeWhole(path, await page.screenshot())
   return path
 }
 
@@ -348,7 +349,7 @@ async function screenSteps({ page, received, screen, outDir, readyMs, c }) {
   }
   await mkdir(outDir, { recursive: true })
   const screenshot = join(outDir, `screenshot-${size}.png`)
-  await page.screenshot({ path: screenshot })
+  await writeWhole(screenshot, await page.screenshot())
   return { name: screen.name, width: screen.width, height: screen.height, fit, screenshot, extra, raw: c.done() }
 }
 

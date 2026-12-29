@@ -28,6 +28,12 @@ function sizeOf(data) {
   throw new Error('no frame')
 }
 
+// Points a step, and not points: a slow computer lets some players make fewer steps than others.
+const rateOf = (row) => scoreOf(row) / row.steps
+/** Whether a game told apart who aims from who does not, by what a step got them. */
+const paysForAim = (row) => rateOf(row('masher')) < rateOf(row('typical')) / 6 && rateOf(row('random')) < rateOf(row('typical')) / 2
+const rates = (row) => ['random', 'masher', 'typical'].map(name => `${name} ${scoreOf(row(name))} of ${row(name).steps}`).join(', ')
+
 describe('playtest --play', { concurrency: 2, skip }, () => {
   test('a game that asks for aim: each player does as it was made to, for every seat, and every form of the answer says who played', async () => {
     const { r, row, dir, status } = await played({}, '--players', '3')
@@ -42,10 +48,11 @@ describe('playtest --play', { concurrency: 2, skip }, () => {
       assert.equal(one.ended, 'time')
       assert.deepEqual(one.errors, [])
     }
-    const [random, masher, typical, sharp, follower] = ['random', 'masher', 'typical', 'sharp', 'follower'].map(name => scoreOf(row(name)))
-    assert.ok(masher < typical / 2 && random < typical / 2 && sharp > typical && follower > typical / 2, `${[random, masher, typical, sharp, follower]}`)
+    assert.ok(paysForAim(row), rates(row))
+    const [typical, sharp, follower] = ['typical', 'sharp', 'follower'].map(name => scoreOf(row(name)))
+    assert.ok(sharp > typical && follower > typical / 2, `${[typical, sharp, follower]}`)
     // Nearly every step of a sharp player lands on the lit tile, so the keys it presses are the tiles it means.
-    assert.ok(sharp > row('sharp').steps * 0.8, `${sharp} of ${row('sharp').steps}`)
+    assert.ok(rateOf(row('sharp')) > 0.8, `${sharp} of ${row('sharp').steps}`)
     const film = readFileSync(join(dir, r.play.film))
     assert.equal(r.play.film, '.mpstudio/check/play.jpg')
     assert.deepEqual([...film.subarray(0, 3)], JPEG)
@@ -166,5 +173,12 @@ describe('playtest --play', { concurrency: 2, skip }, () => {
     assert.deepEqual((await cleaned).removed, ['.mpstudio'])
     assert.ok(r.rows[0].steps > 5 && r.film && r.rows[0].pictures.length > 1)
     for (const { file } of r.rows[0].pictures) assert.ok(existsSync(file), file)
+  })
+
+  test('where steps made without looking pay, that is seen: such a game is not taken for the first one here', async () => {
+    for (const options of [{ cost: 0 }, { rule: 'mash' }]) {
+      const { row } = await played(options, '--players', '3', '--who', 'random,masher,typical')
+      assert.equal(paysForAim(row), false, rates(row))
+    }
   })
 })

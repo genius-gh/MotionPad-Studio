@@ -363,17 +363,26 @@
     steps.append(h('li', {}, t(many ? 'done.step.pair.many' : state.canPair ? 'done.step.pair.button' : 'done.step.pair'), ...(state.pairCommand && !state.canPair ? [h('code', { text: state.pairCommand })] : [])))
     steps.append(h('li', {}, many ? t('done.step.upload.many') : t('done.step.upload', { file: state.file }), h('a', { href: state.service.url, target: '_blank', rel: 'noopener noreferrer', text: state.service.name })))
     const named = (f) => h('code', { text: f.sizeBytes === null ? f.file : `${f.file} (${size(f.sizeBytes)})` })
+    const videos = (many ? state.files : [state]).flatMap((f) => (f.video?.state === 'copied' ? [f.video] : []))
+    if (videos.length) steps.append(h('li', {}, t(videos.length > 1 ? 'done.step.video.many' : 'done.step.video'), ...videos.flatMap((v, i) => [i ? ' ' : '', h('code', { text: v.file })])))
     const saved = many
-      ? h('dl', { class: 'facts' }, h('dt', { text: t('done.many.files') }), h('dd', {}, h('ul', { class: 'summary' }, ...state.files.map((f) => h('li', {}, named(f))))))
-      : h('dl', { class: 'facts' }, h('dt', { text: t('done.file') }), h('dd', {}, named(state)))
+      ? h('dl', { class: 'facts' }, h('dt', { text: t('done.many.files') }), h('dd', {}, h('ul', { class: 'summary' }, ...[...state.files, ...videos].map((f) => h('li', {}, named(f))))))
+      : h('dl', { class: 'facts' }, h('dt', { text: t('done.file') }), h('dd', {}, named(state)), ...videos.flatMap((v) => [h('dt', { text: t('done.video') }), h('dd', {}, named(v))]))
     fresh(
       h('h1', { text: t(many ? 'done.many.title' : 'done.title') }),
-      h('div', { class: 'card' }, saved),
-      h('div', { class: 'card' }, h('h2', { class: 'first', text: t('done.next') }), steps),
+      h('div', { class: 'card' }, saved, ...(many ? state.files : [state]).map((f) => videoTrouble(f, many))),
+      h('div', { class: 'card' }, h('h2', { class: 'first', text: t('done.next') }), steps, (many ? state.files : [state]).every((f) => f.video?.state === 'none') ? h('p', { class: 'muted', text: t('done.video.none') }) : null),
       state.canPair ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'primary', text: t('done.pair'), on: { click: () => post({ action: 'pair' }) } })) : null,
       keyOffer(state.keyActions, state.backupCommand === null))
     main.dataset.key = parts
     shown = 'done'
+  }
+
+  /** Why the preview video of a game is not beside its package, or null when there is nothing to say. */
+  function videoTrouble({ file, video }, many) {
+    if (video?.state !== 'refused' && video?.state !== 'failed') return null
+    const why = (video.codes ?? []).map((code) => t(lang.ui[`done.video.why.${code}`] ? `done.video.why.${code}` : 'done.video.why.other'))
+    return h('div', {}, h('p', { text: `${many ? `${file}: ` : ''}${t(`done.video.${video.state}`)}` }), why.length ? h('ul', { class: 'summary' }, ...why.map((text) => h('li', { text }))) : null)
   }
 
   // The key pages the person may go on to from a finished export; a choice continues on this page.

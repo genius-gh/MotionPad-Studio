@@ -2,7 +2,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { lstat, mkdir, readFile, stat } from 'node:fs/promises'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { normalizePad, padProblem, playersListProblem } from './pad.js'
 import { extensionOf, hasEnglish, languagesProblem } from './spec.js'
 import { coverFinding, devManifest, judgePadSetup, LISTING_NAME, listFiles, minRuntimeFinding, PAD_SETUP_NAME, PROJECT_FILE, readListingSource, readPadSetupSource, readProjectConfig, titleProblem, usesPadSetup, versionProblem } from './package.js'
@@ -32,16 +32,20 @@ export async function openProject(dir) {
 /** Where a project keeps what its checks write. */
 export const stateDir = (projectDir) => join(projectDir, '.mpstudio', 'check')
 
-/** Makes the folder a project keeps its check results in, refusing a link at `.mpstudio` or `check` so nothing is written outside the project. */
-async function prepareStateDir(projectDir) {
-  let at = projectDir
-  for (const part of ['.mpstudio', 'check']) {
-    at = join(at, part)
+// What a check or a playtest makes in that folder, each before what is in it.
+const CHECK_FOLDERS = ['shots', 'session', join('session', 'shots')]
+
+/** Makes the folder a project keeps its check results in, or another one of that kind. A link in the place of `.mpstudio`, of that folder or of one in it is refused, so nothing is written outside the project. */
+export async function prepareStateDir(projectDir, name = 'check') {
+  const dir = join(projectDir, '.mpstudio', name)
+  const inside = name === 'check' ? CHECK_FOLDERS.map(folder => join(dir, folder)) : []
+  for (const at of [dirname(dir), dir, ...inside]) {
     const info = await lstat(at).catch((error) => { if (error.code === 'ENOENT') return null; throw error })
+    if (info === null && inside.includes(at)) continue
     if (info === null) await mkdir(at)
-    else if (info.isSymbolicLink() || !info.isDirectory()) throw new StudioError(`${at} is ${info.isSymbolicLink() ? 'a symbolic link' : 'not a folder'}; the check results are not written through it`, 'E_SYMLINK', 'Remove it (the folder is made again by the next check).')
+    else if (info.isSymbolicLink() || !info.isDirectory()) throw new StudioError(`${at} is ${info.isSymbolicLink() ? 'a symbolic link' : 'not a folder'}; ${name === 'check' ? 'the check results are not' : 'nothing is'} written through it`, 'E_SYMLINK', `Remove it (the folder is made again by the next ${name === 'check' ? 'check' : 'export'}).`)
   }
-  return at
+  return dir
 }
 
 const THIRD_PARTY_EXTENSIONS = new Set(['.woff2', '.m4a', '.mp3', '.wav'])
@@ -143,7 +147,7 @@ async function projectPadSetupFindings(config, candidate) {
 }
 
 /** The /manifest.json a preview serves (see devManifest), made from the candidate's own manifest. */
-function candidateDevManifest(manifest) {
+export function candidateDevManifest(manifest) {
   const { format, formatVersion, apiVersion, id, title, version, entry, pad, languages, assets, files } = manifest
   return Buffer.from(JSON.stringify({ format, formatVersion, apiVersion, id, title, version, entry, ...(pad !== undefined ? { pad } : {}), ...(languages !== undefined ? { languages } : {}), assets, files: files.map(f => ({ path: f.path, size: f.size })) }))
 }
@@ -155,6 +159,7 @@ function candidateDevManifest(manifest) {
 export async function checkTarget(target, { outDir, sessionAudio = false, sessionShots, limits, candidate, config: given } = {}) {
   let files
   let serve
+  let attract
   const pre = []
   if (!existsSync(target)) throw new StudioError(`${resolve(target)} does not exist`, 'E_PROJECT_MISSING', CODES.E_PROJECT_MISSING.next)
   const isFile = statSync(target).isFile()
@@ -167,6 +172,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
       return { errors: [rejected.message], findings: [rejected], report: null, outDir, rejected: true, checker: checkerInfo(limits) }
     }
     files = r.files
+    attract = r.attract
     pre.push(...languageFindings(r.manifest.languages))
     pre.push(...listingFindings(r.manifest.listing === undefined ? undefined : r.files.get(LISTING_NAME), { languages: r.manifest.languages }))
     pre.push(...coverAdvice(r.manifest.cover, r.files))
@@ -176,6 +182,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
   } else {
     // The configuration the caller already read is the one to check; game.json is not read a second time.
     const config = given ?? await openProject(target)
+    attract = config.attract === true
     const playersProblem = playersListProblem(config.players, config.pad)
     if (playersProblem) pre.push(makeFinding('E_PLAYERS_LIST', playersProblem, { file: PROJECT_FILE }))
     // With a candidate (export) the checks, the playtest and the sound run all use the bytes that
@@ -198,7 +205,7 @@ export async function checkTarget(target, { outDir, sessionAudio = false, sessio
       : { source: projectSource(config), manifest: () => devManifest(config), entry: config.entry }
   }
   const { runCheck } = await import('./check.js')
-  const report = await runCheck({ files, serve, outDir, sessionAudio, sessionShots, limits, extraFindings: pre })
+  const report = await runCheck({ files, serve, outDir, sessionAudio, sessionShots, limits, attract, extraFindings: pre })
   return { errors: report.errors, findings: report.findings, report, outDir, checker: report.checker }
 }
 

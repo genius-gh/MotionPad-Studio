@@ -9,6 +9,7 @@
   "players": [1, 2],
   "orientation": "landscape",
   "logicalSize": { "width": 1920, "height": 1080 },
+  "attract": true,
   "assets": { "groups": { "boot": ["assets/hit.wav", "assets/miss.wav"] } },
   "dist": "dist",
   "build": { "entries": ["src/main.js"], "static": "public", "minify": true },

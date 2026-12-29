@@ -46,6 +46,7 @@ three-player layout is not offered (*written*, owner 2026-12-10: custom layouts 
 | Rubber band | reduced | a gentle nudge around rocks and posts after bumps, and while a seat is idle; it never acts on a bank | see below |
 | Fewer players | picked | per-player power scales up | `[1, 1.5, 1.35, 1.15, 1]` |
 | Pause | picked | the sim stops, resume gives 1.6 s without collisions | |
+| A demonstration of itself | picked | a web site and the preview video show the game with nobody on the mat | when `MotionPad.attract` is true: the falls course, under way 22 m down it (4 m before its first star), no menus (the title is only the loading screen), ready page, countdown, tips, line about the push or results, and the next run 3 s after the finish line; about 58 s a run (`ATTRACT` in `flow.js`) |
 | Timers | rejected | no fail state; slow teams are towed, not stopped | tow after 1.8 x par |
 | Lives | rejected | collisions cost score and speed only | |
 

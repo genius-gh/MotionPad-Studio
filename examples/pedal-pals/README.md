@@ -49,6 +49,8 @@ Keys Q W E / A S D / Z X C are cells 1 to 9. With `pairs4`: player 1 left Q, rig
 
 You can also open `project/` in the Godot editor; the same keys work, `-- --players=3` sets the seats and `-- --lang=ja` the language (`zh-TW`, `zh-Hans`, `en`, `ja`).
 
+With nobody on the mat the game can show itself (`"attract"` in `game.json`; add `?attract=1` to the preview's address): two riders race on the frost track over and over, without title, menus, warm-up or podium.
+
 ## Build, check, export
 
 ```sh
@@ -69,7 +71,7 @@ godot --headless --path project --script res://test/language_scene.gd
 node --test test/audio-worklets.test.mjs
 ```
 
-Twelve suites (`project/test/suite_*.gd`): tracks, pedalling, steering, items, catch-up, finish order, the order of screens (including pause and an absent player), the menus (captain only, the captain the host names and its changes, waves, the chord that confirms, standing still that never does, the podium menu, the ready pages, touch, a fuzz of other seats' steps, the hint in each language), the steps that help and the steps the screen asks for (what `window.__probe()` reports as `next` and `shown` to the simulated players of `mpstudio playtest . --play`), the words (every language has every word, with the same numbers to fill in; the number the captain wears), whole sessions for two, three and four players driven only by scripted events, and a seeded fuzz of random events. `language_scene.gd` runs the real scene: it changes the language on the title, the track choice and in the race, while playing and while paused, and checks that every word on screen is then in the new language, drawn by its fonts, and that no font drawn with before was freed; it also checks that the two lists of steps are empty while the game is paused. `mpstudio build` runs both before exporting.
+Thirteen suites (`project/test/suite_*.gd`): tracks, pedalling, steering, items, catch-up, finish order, the order of screens (including pause and an absent player), the menus (captain only, the captain the host names and its changes, waves, the chord that confirms, standing still that never does, the podium menu, the ready pages, touch, a fuzz of other seats' steps, the hint in each language), the steps that help and the steps the screen asks for (what `window.__probe()` reports as `next` and `shown` to the simulated players of `mpstudio playtest . --play`), the words (every language has every word, with the same numbers to fill in; the number the captain wears), whole sessions for two, three and four players driven only by scripted events, the game showing itself, and a seeded fuzz of random events. `language_scene.gd` runs the real scene: it changes the language on the title, the track choice and in the race, while playing and while paused, and checks that every word on screen is then in the new language, drawn by its fonts, and that no font drawn with before was freed; it also checks that the two lists of steps are empty while the game is paused. `mpstudio build` runs both before exporting.
 
 ## What is where
 

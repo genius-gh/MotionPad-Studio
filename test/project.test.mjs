@@ -10,10 +10,12 @@ import { createProject } from '../src/core/create.js'
 import { exportGame, prepareExport } from '../src/core/export.js'
 import { generateKey } from '../src/core/keys.js'
 import { buildPackage, collectPackage, readProjectConfig } from '../src/core/package.js'
-import { checkTarget, projectStatus } from '../src/core/project-check.js'
+import { checkTarget, playtestProject, projectStatus } from '../src/core/project-check.js'
 import { chrome, run } from './helpers.mjs'
 import { addGenreTag } from './kit-helpers.mjs'
+import { lead, links, noLinks } from './link-kit.mjs'
 import { COMPAT_GAME } from './make-compat-fixture.mjs'
+import { showGame } from './video-games.mjs'
 
 const skip = chrome ? false : 'no system Chrome'
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-${name}-`))
@@ -22,7 +24,12 @@ async function newGame(main) {
   const dir = join(temp('game'), 'my-game')
   await createProject({ dir, title: 'My Game' })
   addGenreTag(dir)
-  if (main) writeFileSync(join(dir, 'src', 'main.js'), main)
+  if (main) {
+    writeFileSync(join(dir, 'src', 'main.js'), main)
+    // The kit's game shows itself; one that takes its place and does not takes the line out.
+    const { attract, ...game } = JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8'))
+    writeFileSync(join(dir, 'game.json'), JSON.stringify(game))
+  }
   return dir
 }
 
@@ -222,4 +229,14 @@ test('status and build through the command line', () => {
   assert.match(status.stdout, /CLI Game \(cli-game\) 0\.1\.0, kit webgl-2d/)
   assert.match(status.stdout, /last check: never/)
   assert.match(status.stdout, /author key: none/)
+})
+
+test('nothing that a check or a playtest leaves is written through a link', { skip: skip || noLinks }, async () => {
+  const dir = showGame({ then: 'ends' })
+  const folder = join(dir, '.mpstudio', 'check')
+  const written = lead(folder, ['report.json', 'screenshot.png', 'screenshot-host-full.png', 'screenshot-915x412.png', 'screenshot-1024x768.png', 'attract.png', 'session/screenshot.png', 'shots/one.png', 'overview.jpg'])
+  await checkTarget(dir, { sessionAudio: true })
+  await playtestProject(dir, { shots: [{ cell: 4 }, { shot: 'one' }] })
+  assert.deepEqual([written(), links(folder)], [[], []], 'each of the names was written, and as a file of its own')
+  assert.equal(JSON.parse(readFileSync(join(folder, 'report.json'), 'utf8')).ok, false)
 })

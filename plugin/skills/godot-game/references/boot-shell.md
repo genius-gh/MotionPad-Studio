@@ -134,6 +134,7 @@ Run `node tools/export-web.mjs`. It exports, reads the `GODOT_CONFIG` Godot gene
 
 ## Notes
 
+- The kit's `boot.js` also reports the captain and `next`, the steps that would help (`mpstudio skill playtest-and-check simulated-players.md`).
 - If the engine fails to start, the loading text changes and the error goes to the console, which `check` reports as a failure.
 - Keep styles in the page `<style>` or set them from `boot.js`; inline style is allowed, inline script is not.
 - `Engine.getMissingFeatures({ threads: false })` lists what the browser lacks; on a phone with a very old web view it names the missing piece.

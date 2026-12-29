@@ -25,7 +25,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.06, 0.07, 0.09, 1)
 ```
 
-- Use the same logical size as `game.json` `logicalSize`. With `canvas_items` stretch and `expand` aspect the game fills any screen shape; put important things inside the safe area (`mpstudio skill technique-picker techniques/legibility-safe-area.md`).
+- Use the same logical size as `game.json` `logicalSize`. With `canvas_items` stretch and `expand` aspect the game fills any screen shape, and a screen that is wider or taller than the logical size shows more of the scene to the right of it or below it: put the picture in the middle yourself, from `get_viewport_rect().size`, never from 1920 and 1080 (the kit's `board.gd` moves its node, `_centre()`). Put important things inside the safe area (`mpstudio skill technique-picker techniques/legibility-safe-area.md`).
 - Set the clear colour, or the screen shows the engine's grey.
 - Leave the audio playback settings at their defaults.
 
@@ -99,6 +99,21 @@ Read this when the person wants to make a game with Godot, before you build, and
    - A polygon with many points that is redrawn often: the `draw_polygon()` reference suggests triangulating it once with `Geometry2D.triangulate_polygon()` and drawing a mesh with `draw_mesh()`, or many copies of one with `draw_multimesh()`, instead.
    - For frame time: the fewer different materials, the faster the rendering. Share one material across many items, and put small images in an atlas.
 3. **Play it long on a phone.** Put the game on a phone the way players get it (`mpstudio pair`, or the exported package in a compatible app) and play it for 10 minutes or more. Watch the memory of the process the page runs in. A rise in the first minute or two that then stays level is fine; a climb that goes on minute after minute is this problem. That process is not the app's own: on an iPhone it is the web content process, which Xcode's Instruments (Activity Monitor template, all processes) shows with the phone connected to a Mac; on Android it is the web view's renderer process, which `adb shell dumpsys meminfo` and `adb shell ps` list. `mpstudio perf-report` reads a compatible app's report, but no app can read that process (docs/perf-report.md), so a report without `W_PERF_MEMORY_RISING` does not rule this out. Test the slowest phone you target, and an iPhone if players may use one: the growth was larger there.
+
+## Fewer sound messages
+
+A second thing that can grow on an iPhone, and only while sound plays: the engine's two sound worklets send the page a message for every audio block, about 375 a second from the mixer and as many from each sound that is playing, the music included. WebKit keeps a small record of every message until a full collection, which may be many minutes away. In the iPhone simulator these records grew by about 2.3 MB a minute with the `pedal-pals` example, and stayed level once it sent fewer. That is one game in a simulator: measure yours (step 3 above) with and without.
+
+```json
+"build": { "type": "godot", "fewerSoundMessages": true }
+```
+
+`mpstudio build` then changes the two worklets in `dist/`: each sound tells its position ten times a second, and the mixer reports every fourth block. It is off by default, because it has a price:
+
+- **`get_playback_position()` moves only ten times a second**, in steps of a tenth of a second, so it can be a tenth of a second behind. A game that follows its music, a rhythm game above all, would judge steps and draw notes that much too late, by another amount each time. Leave it off there. Search the project for `get_playback_position` before you turn it on.
+- A game that only starts and stops its sounds loses nothing: what is heard is the same.
+
+When the engine's worklets are not the ones Studio knows (another Godot version), they stay as they are and `mpstudio build` says so with a warning. Files of the same names in your `static` folder still replace them, as `pedal-pals` does with its own. Play the exported game once and listen after you turn it on.
 
 ## Version
 

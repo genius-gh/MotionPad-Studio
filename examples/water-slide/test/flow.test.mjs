@@ -2,13 +2,32 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { COURSES } from '../src/courses.js'
 import { createAutopilot, menuMove, rng } from '../src/autopilot.js'
-import { COURSE_IDS, followHostCaptain } from '../src/flow.js'
+import { ATTRACT, COURSE_IDS, followHostCaptain } from '../src/flow.js'
 import { introKeys, tipFits } from '../src/hud.js'
 import { POSITION_CELLS, seatsFor } from '../src/pad-map.js'
 import { TUNING } from '../src/rules.js'
 import { createSession } from './session.mjs'
 
 const titleReady = (s) => { s.adv(1000); return s }
+
+test('showing itself: a run that is under way at once, and the next one after its finish, with no page in between', () => {
+  const s = createSession('cross2', { count: 2, attract: true })
+  s.adv(100)
+  s.flow.show()
+  assert.deepEqual([s.st.mode, s.st.courseIndex, s.st.s, s.flow.page], ['play', ATTRACT.course, ATTRACT.from, null])
+  assert.ok(s.st.course.stars.every(star => star.s > ATTRACT.from), 'no star lies behind the start')
+  const pilot = createAutopilot({ skill: 'good', seed: 1 })
+  const runs = []
+  for (let i = 0; i < 60 * 150; i++) {
+    const before = s.st.mode
+    for (const { player, cell } of pilot(s.st, s.clock)) s.rules.feed({ type: 'down', player, cell, t: s.clock, strength: 1 })
+    s.adv(1000 / 60)
+    assert.ok(['play', 'finish'].includes(s.st.mode), s.st.mode)
+    if (before === 'finish' && s.st.mode === 'play') runs.push(s.clock)
+  }
+  assert.ok(runs.length >= 2, `${runs.length} runs begun again`)
+  assert.deepEqual([...new Set(s.routes.slice(1))], ['game'])
+})
 
 test('before anyone steps nobody leads, the hint says so, and the first step only claims the lead', () => {
   const s = titleReady(createSession('cross2', { count: 2 }))

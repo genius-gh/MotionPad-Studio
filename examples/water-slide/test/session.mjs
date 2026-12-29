@@ -4,13 +4,13 @@ import { createFlow } from '../src/flow.js'
 import { POSITION_CELLS, seatsFor } from '../src/pad-map.js'
 import { STEP_MS, createRules } from '../src/rules.js'
 
-export function createSession(layout, { count, players = null, captain = null, lang = 'en', timings } = {}) {
+export function createSession(layout, { count, players = null, captain = null, lang = 'en', timings, attract } = {}) {
   const seats = seatsFor(layout, count, players)
   const rules = createRules({ seats })
   const routes = []
   const waves = []
   const flow = createFlow({
-    rules, layout, players: seats, captain, lang, timings,
+    rules, layout, players: seats, captain, lang, timings, attract,
     hooks: { setRoute: (r) => routes.push(r), wave: (p) => waves.push(p), leave: () => routes.push('exit') },
   })
   const session = {

@@ -20,6 +20,7 @@ export const PLAYER = Object.freeze({
   gravity: 2900,
   maxFall: 1500,
   coyoteTicks: 8,
+  edgeRoom: 20,
   jumpBufferTicks: 15,
   releaseTicks: 4,
   attackBufferTicks: 14,
@@ -67,6 +68,7 @@ export const CAMERA = Object.freeze({
 export const STAGE = Object.freeze({
   introTicks: 150,
   clearTicks: 330,
+  attractClearTicks: 240,
   capTicks: 10800,
   arenaTimeout: 1800,
 })

@@ -158,6 +158,20 @@
     "done.key.backed": "這把金鑰已有備份紀錄。需要的話，可以再備份一次。",
     "done.protect": "設定通行碼",
     "done.backup": "備份金鑰",
+    "done.video": "預覽影片",
+    "done.step.video": "這款遊戲有預覽影片。它在 MotionPad Plaza 是另外一個檔案，上架時和遊戲檔分開上傳：",
+    "done.step.video.many": "有些遊戲有預覽影片。它在 MotionPad Plaza 是另外一個檔案，上架時和各自的遊戲檔分開上傳：",
+    "done.video.none": "想要的話，可以加一支約 10 秒的預覽影片：請你的 agent 打開預覽，玩到精彩的地方，按「留下剛才 10 秒」；也可以請 agent 幫你錄。這個遊戲檔不用重新匯出。",
+    "done.video.refused": "遊戲檔沒有問題，但 preview-video.mp4 現在不能用，所以沒有放到旁邊：",
+    "done.video.failed": "遊戲檔沒有問題，但預覽影片沒能放到旁邊。它還在你的專案裡：preview-video.mp4。",
+    "done.video.why.E_VIDEO_TOO_BIG": "超過 4 MB。",
+    "done.video.why.E_VIDEO_LENGTH": "比 5 秒短，或比 15 秒長。",
+    "done.video.why.E_VIDEO_SHAPE": "不是 854x480 到 1280x720 之間的橫式 16:9。",
+    "done.video.why.E_VIDEO_FRAME_RATE": "每秒超過 30 格。",
+    "done.video.why.E_VIDEO_LOCATION": "裡面記著拍攝的地點，手機錄的影片常會有。請重新存一份不含位置的。",
+    "done.video.why.E_VIDEO_BLACK": "從頭到尾都是黑的。",
+    "done.video.why.E_VIDEO_STILL": "畫面裡沒有東西在動。",
+    "done.video.why.other": "檔案格式不是每支手機都能播的那一種。你的 agent 可以告訴你要改什麼，或重新錄一支。",
     "done.close": "關閉"
   }
 }

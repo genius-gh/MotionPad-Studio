@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGame, KEY_ACTIONS } from '../src/core/game.js'
+import { createGame, hurtPlayer, KEY_ACTIONS } from '../src/core/game.js'
+import { stageDef } from '../src/core/levels.js'
 import { ATTACK, PLAYER, REVIVE, W } from '../src/core/params.js'
+import { shownSteps } from '../src/steps.js'
 import { keyOf, down, quiet, run, started, up } from './helpers.mjs'
 
 test('actions follow the position name of the event, identically for both seats, never the cell number', () => {
@@ -179,6 +181,72 @@ test('a gap costs score and time, not health: the player returns beside the gap'
   assert.equal(g.s.score, 50)
   assert.equal(p.hp, PLAYER.startHp)
   assert.ok(p.x < g.s.def.gaps[0].x0)
+})
+
+// Nobody jumps: the walk tile is held for a minute, or stepped on twice a second.
+const WALKS = { held: () => true, 'stepped again and again': (i) => i % 30 < 18 }
+for (const [how, on] of Object.entries(WALKS)) {
+  test(`a walk tile that is ${how} takes a hero into a gap once: then they wait at the edge, and one jump takes them over`, () => {
+    for (let stage = 0; stage < 3; stage++) for (const gap of stageDef(stage).gaps) for (const key of ['right', 'left']) {
+      const where = `stage ${stage}, gap at ${gap.x0}, to the ${key}`
+      const g = started({ stage }); quiet(g)
+      g.s.def.groups.forEach((_, i) => g.s.groupsDone.add(i))
+      const [p, mate] = g.s.players
+      p.x = p.px = p.safeX = mate.x = mate.px = key === 'right' ? gap.x0 - 300 : gap.x1 + 300
+      g.s.cam.x = g.s.cam.px = gap.x0 - 900
+      let down = false
+      const walk = (ticks) => { for (let i = 0; i < ticks; i++) { if (on(i) !== down) { down = !down; g.feed({ ...(down ? { type: 'down', strength: 1 } : { type: 'up' }), player: 0, key }) } g.tick() } }
+      walk(3600)
+      assert.equal(g.s.stats.falls, 1, where)
+      assert.ok(p.onGround && p.atEdge && (key === 'right' ? p.x < gap.x0 && p.x > gap.x0 - 60 : p.x > gap.x1 && p.x < gap.x1 + 60), `${where}: waits at ${p.x}`)
+      assert.ok(shownSteps(g).some((s) => s.player === 0 && s.key === 'front'), `${where}: told to jump`)
+      if (!down) { down = true; g.feed({ type: 'down', strength: 1, player: 0, key }) }
+      g.feed({ type: 'down', strength: 1, player: 0, key: 'front' })
+      run(g, 60)
+      assert.equal(g.s.stats.falls, 1, where)
+      assert.ok(key === 'right' ? p.x > gap.x1 : p.x < gap.x0, `${where}: over it, at ${p.x}`)
+      assert.equal(p.atEdge, false)
+    }
+  })
+}
+
+test('from the edge they wait at, a step on the jump tile alone takes a hero over, whichever way they face; elsewhere it goes straight up', () => {
+  for (const [side, face] of [['left', 1], ['right', -1]]) {
+    const g = started({ stage: 1, players: 2 }); quiet(g)
+    const [p, mate] = g.s.players
+    const gap = g.s.def.gaps[0]
+    const x = side === 'left' ? gap.x0 - 60 : gap.x1 + 60
+    p.fellInto.add(gap)
+    for (const q of [p, mate]) q.x = q.px = q.safeX = x
+    g.s.cam.x = g.s.cam.px = gap.x0 - 900
+    const step = (key, ticks) => { g.feed({ type: 'down', player: 0, key, strength: 1 }); for (let i = 0; i < ticks; i++) g.tick(); g.feed({ type: 'up', player: 0, key, strength: 1 }) }
+    const from = p.x
+    step('front', 10); for (let i = 0; i < 90; i++) g.tick()
+    assert.ok(Math.abs(p.x - from) < 1 && p.onGround, `${side}: straight up away from the edge, ${from} to ${p.x}`)
+    step(face > 0 ? 'right' : 'left', 40); for (let i = 0; i < 40; i++) g.tick()
+    assert.ok(p.atEdge && p.face === face, `${side}: waits at ${p.x}`)
+    step('front', 10); for (let i = 0; i < 90; i++) g.tick()
+    assert.ok(p.onGround && (face > 0 ? p.x > gap.x1 : p.x < gap.x0) && !g.s.stats.falls, `${side}: over it, at ${p.x}`)
+  }
+})
+
+test('waiting at the edge is for who fell there, walks and stands on the ground: a new hero falls, a blow throws them in, a step back leaves', () => {
+  const g = started(); quiet(g)
+  const [p, mate] = g.s.players
+  const gap = g.s.def.gaps[0]
+  p.fellInto.add(gap)
+  for (const q of [p, mate]) q.x = q.px = q.safeX = gap.x0 - 100
+  g.s.cam.x = g.s.cam.px = gap.x0 - 900
+  for (const player of [0, 1]) g.feed(down(player, 'right', g.s.tick))
+  run(g, 70)
+  assert.deepEqual([p.atEdge, g.s.stats.falls], [true, 1], 'only the other one fell')
+  g.feed(up(0, 'right', g.s.tick)); g.feed(down(0, 'left', g.s.tick)); run(g, 20)
+  assert.ok(!p.atEdge && p.x < gap.x0 - 60, 'walks away from it')
+  g.feed(up(0, 'left', g.s.tick)); run(g, 10)
+  p.x = p.px = gap.x0 - 30
+  hurtPlayer(g, p, p.x - 50)
+  run(g, 90)
+  assert.equal(g.s.stats.falls, 2, 'a blow from behind still throws them in')
 })
 
 test('a hero who walks into a gap comes back with room to step before the edge', () => {

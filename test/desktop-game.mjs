@@ -22,7 +22,7 @@ export async function fromNothingToSignedFile(client, games, { home, stderr }) {
     return r
   }
   assert.match(words(await call('doctor', { projectDir: '.' })), /^\[ok\] node:.*\n\[ok\] browser:/m)
-  assert.match(words(await call('skill', { name: 'motionpad-game' })), /^---\nname: motionpad-game/)
+  assert.match(words(await call('skill', { name: 'motionpad-game' })), /\n\n---\nname: motionpad-game/)
   await call('create', { projectDir: 'first game', id: 'first-game' })
   const dir = join(games, 'first game')
   addGenreTag(dir)

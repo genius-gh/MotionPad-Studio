@@ -62,6 +62,9 @@ const PAGES = {
 let page = 'title'
 let lastRoundMs = ROUNDS_MS.normal
 const MP = window.MotionPad
+// The game shows itself with nobody on the mat (`"attract"` in game.json): no menus, one short round
+// after another. An older app has no such member, so it is compared with true.
+const attract = MP.attract === true
 // The hint bar speaks a language game.json declares, so it never differs from the text above it: the
 // one the host asks for (MotionPad.language, null when it sends none; else the browser's) when it is
 // declared, otherwise the first declared. Write PAGES in a language before you declare it.
@@ -104,7 +107,8 @@ function act(events) {
     else if (event.type === 'leave') MP.exit()
   }
 }
-MP.setRoute('menu')
+if (attract) startRound(ROUNDS_MS.short)
+else MP.setRoute('menu')
 
 MP.on('down', (e) => {
   if (e.cell === HOME) return
@@ -125,7 +129,7 @@ function frame(now) {
     if (page !== 'play') act(menu.tick(dt))
     else {
       remainingMs = Math.max(0, remainingMs - dt)
-      if (remainingMs === 0) show('results')
+      if (remainingMs === 0) { if (attract) startRound(lastRoundMs); else show('results') }
     }
   }
   draw.clear()
@@ -145,7 +149,16 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
-window.__probe = () => ({ state: paused ? 'paused' : page, score, captain: menu.captain })
+// The steps that would help now, for who plays by them: the simulated players of `playtest --play`,
+// and the one on the mat while the game shows itself. Here every step scores, so any tile will do.
+function nextSteps() {
+  if (paused || page === 'results') return []
+  if (page === 'play' || menu.captain === null) return MP.players.map(({ player }) => ({ player }))
+  const { confirm, prev, next } = menu.roles
+  return (confirm ? [confirm] : [prev, next]).map((key) => ({ player: menu.captain, key }))
+}
+
+window.__probe = () => ({ state: paused ? 'paused' : page, score, captain: menu.captain, next: nextSteps() })
 requestAnimationFrame((now) => {
   frame(now)
   MP.ready()

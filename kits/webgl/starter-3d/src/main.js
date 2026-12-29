@@ -27,6 +27,9 @@ const PAGES = {
 }
 let page = 'title'
 let lastRoundMs = ROUNDS_MS.normal
+// The game shows itself with nobody on the mat (`"attract"` in game.json): no menus, one short round
+// after another. An older app has no such member, so it is compared with true.
+const attract = MP.attract === true
 // The hint bar speaks a language game.json declares, so it never differs from the text above it: the
 // one the host asks for (MotionPad.language, null when it sends none; else the browser's) when it is
 // declared, otherwise the first declared. Write PAGES in a language before you declare it.
@@ -48,9 +51,15 @@ function show(next) {
   menu.setPage({ options: PAGES[next].options })
 }
 
+function startRound(ms) {
+  lastRoundMs = ms
+  rules.start(ms)
+  show('play')
+}
+
 function choose(id) {
-  if (page === 'title') { lastRoundMs = ROUNDS_MS[id]; rules.start(lastRoundMs); show('play') }
-  else if (id === 'again') { rules.start(lastRoundMs); show('play') }
+  if (page === 'title') startRound(ROUNDS_MS[id])
+  else if (id === 'again') startRound(lastRoundMs)
   else { rules.reset(); show('title') }
 }
 
@@ -62,7 +71,8 @@ function act(events) {
     else if (event.type === 'leave') MP.exit()
   }
 }
-MP.setRoute('menu')
+if (attract) startRound(ROUNDS_MS.short)
+else MP.setRoute('menu')
 
 let paused = false
 let clock = 0
@@ -97,7 +107,7 @@ function frame(now) {
       clock += STEP_MS
       rules.tick(clock)
       if (page !== 'play') act(menu.tick(STEP_MS))
-      if (page === 'play' && rules.state().mode === 'over') show('results')
+      if (page === 'play' && rules.state().mode === 'over') { if (attract) startRound(lastRoundMs); else show('results') }
       stage.step(STEP_MS)
       accumulated -= STEP_MS
     }
@@ -109,9 +119,22 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
+// The steps that would help now, for who plays by them: the simulated players of `playtest --play`,
+// and the one on the mat while the game shows itself. None before the first screen: from the first
+// list on, 8 seconds without a change say that the game has stopped.
+let ready = false
+function nextSteps() {
+  if (!ready) return undefined
+  if (paused || page === 'results') return []
+  if (page === 'play') return [{ cell: rules.state().target }]
+  if (menu.captain === null) return MP.players.map(({ player }) => ({ player }))
+  const { confirm, prev, next } = menu.roles
+  return (confirm ? [confirm] : [prev, next]).map((key) => ({ player: menu.captain, key }))
+}
+
 window.__probe = () => {
   const s = rules.state()
-  return { state: page, round: s.mode, score: s.score, captain: menu.captain }
+  return { state: page, round: s.mode, score: s.score, captain: menu.captain, next: nextSteps() }
 }
 
 async function start() {
@@ -121,6 +144,7 @@ async function start() {
   requestAnimationFrame((now) => {
     frame(now)
     MP.ready()
+    ready = true
   })
 }
 start()

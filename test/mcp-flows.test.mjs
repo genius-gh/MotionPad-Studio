@@ -11,7 +11,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createAuthorKey, KEY_FILE } from '../src/core/authorkey.js'
 import { stopEsbuild } from '../src/core/build.js'
 import { createMotionPadServer } from '../src/mcp/server.mjs'
-import { answer, cleanProject, connectMcp, MP, pageOf, request, run } from './helpers.mjs'
+import { answer, cleanProject, connectMcp, pageOf, request, run } from './helpers.mjs'
 import { makeFixtures } from './make-fixtures.mjs'
 
 const temp = (name) => mkdtempSync(join(tmpdir(), `mpstudio-mf-${name}-`))
@@ -82,8 +82,8 @@ test('keygen creates a key without a passphrase, tells what losing it means, and
     assert.match(said, /author identity of every game signed with it/)
     assert.match(said, /different author/)
     assert.match(said, /separate game/)
-    assert.match(said, new RegExp(`${MP} key backup`))
-    assert.doesNotMatch(said, /key export/)
+    assert.match(said, /Back it up now: the key_backup tool opens a page/)
+    assert.doesNotMatch(said, /mpstudio|key export/)
     assert.ok(!said.includes(env.MPSTUDIO_KEY_DIR) && !JSON.stringify(made.structuredContent).includes(env.MPSTUDIO_KEY_DIR))
     const file = join(env.MPSTUDIO_KEY_DIR, KEY_FILE)
     const before = readFileSync(file)
@@ -226,7 +226,7 @@ test('pair refuses a file outside the project, a link, a missing file and a file
     const bad = await call(second.client, 'pair', { projectDir: dir, file: 'bad.mpsg', host: '127.0.0.1' })
     assert.equal(bad.isError, true)
     assert.match(text(bad), /REJECTED/)
-    assert.equal(bad.structuredContent.result.next, 'Export the package again from its project (`mpstudio export`).')
+    assert.equal(bad.structuredContent.result.next, 'Export the package again from its project (the export tool).')
     // A package from a newer Studio: exporting again does not mend it, updating Studio does.
     writeFileSync(join(dir, 'newer.mpsg'), makeFixtures().cases.find(c => c.code === 'manifest_version').bytes)
     const newer = await call(second.client, 'pair', { projectDir: dir, file: 'newer.mpsg', host: '127.0.0.1' })

@@ -23,6 +23,11 @@ const STAGE_FILES = ['assets/track.m4a', 'assets/hit-perfect.wav', 'assets/hit-g
 const BOOT_FILES = ['assets/title.wav', 'assets/select.wav']
 const COUNT_CALLS = countInCalls()
 const MISS_STREAK_HINT = 3
+// The game shows itself with nobody on the mat (a web site's demonstration, the preview video): no
+// menus and no results, but the last bars before the fastest section and that section, over and over.
+const ATTRACT = MP.attract === true
+const ATTRACT_SECTION = SECTIONS.length - 2
+const ATTRACT_FROM_MS = (MAP.sections[ATTRACT_SECTION].end - 4 * BEATS_PER_BAR * beatSeconds(SECTIONS[ATTRACT_SECTION].bpm)) * 1000
 
 // Demo choreography: { cells, at } steps repeating every `period` ms; the demo foot lifts off
 // home LIFT_MS before each step and is back home RETURN_MS after it.
@@ -112,7 +117,9 @@ window.__probe = () => {
     goHint: el.howto.classList.contains('ready'),
     replayHint: !el.results.classList.contains('locked'),
   }
-  return { state, score: scorer.score, combo: scorer.combo, paused, lang, next: nextSteps(screen), shown: shownSteps(screen) }
+  // Until everything is loaded a demonstration names no steps at all, or the time would count against it.
+  const next = ATTRACT && !loaded ? undefined : nextSteps(screen)
+  return { state, score: scorer.score, combo: scorer.combo, paused, lang, next, shown: shownSteps(screen) }
 }
 
 // --- language ------------------------------------------------------------------------------------
@@ -202,6 +209,21 @@ function startGame() {
   countShown = -1
   scheduleCountIn()
   sound.startSong(songOrigin, 0)
+}
+
+/** A round of the demonstration, in the middle of the song: no count-in, and the first ring opens at its full size. */
+function startAttract() {
+  scorer = new Scorer(CHART)
+  scorer.beginAt(ATTRACT_FROM_MS + APPROACH_MS)
+  missStreak = 0
+  resetHud()
+  setScreen('play')
+  const at = MP.now() + 250
+  songOrigin = at - ATTRACT_FROM_MS
+  beatIndex = BEATS.findIndex(beat => beat.ms >= ATTRACT_FROM_MS)
+  sectionShown = ATTRACT_SECTION
+  showSection(sectionShown)
+  sound.startSong(at, ATTRACT_FROM_MS / 1000)
 }
 
 function scheduleCountIn() {
@@ -491,12 +513,13 @@ async function load() {
     // A phone's audio context can start suspended and nobody touches the screen on a mat: ask it to
     // run before the first sound instead of waiting for the first step.
     sound.unlock()
-    sound.startTitle()
+    if (!ATTRACT) sound.startTitle()
     await MP.assets.load('stage', (p) => setLoad(p * 0.85))
     // The runtime keeps the loaded bytes to itself; decoding fetches each file once more.
     let done = 0
     await Promise.all(STAGE_FILES.map(p => sound.decode(p).then(() => setLoad(0.85 + 0.15 * (++done / STAGE_FILES.length)))))
     loaded = true
+    if (ATTRACT) return startAttract()
     el.title.classList.add('loaded')
     if (startRequested && (state === 'title' || state === 'boot')) toHowto()
   } catch (error) {
@@ -647,7 +670,7 @@ function playFrame(now) {
   if (!resumeUntil) scorer.update(songMs, onMiss)
   eachRing(scorer, songMs, drawRing)
   updateHud(songMs)
-  if (songMs >= RESULTS_AFTER_MS && scorer.done) toResults()
+  if (songMs >= RESULTS_AFTER_MS && scorer.done) ATTRACT ? startAttract() : toResults()
 }
 
 function resultsFrame(dtMs) {

@@ -37,13 +37,15 @@ test('export with no key creates one and finishes in the call: file, next steps,
     assert.ok(existsSync(join(dir, 'clean.mpsg')))
     assert.match(s.result.sha256, /^[0-9a-f]{64}$/)
     assert.match(s.result.next.upload, /Studio never uploads/)
-    assert.match(s.result.next.pairCommand, new RegExp(`^${MP} pair `))
+    assert.deepEqual(Object.keys(s.result.next), ['backup', 'pair', 'upload', 'video', 'backupTool', 'pairTool'])
+    assert.deepEqual([s.result.next.backupTool, s.result.next.pairTool], ['key_backup', 'pair'], 'the tools, where the command line gives its commands')
+    assert.doesNotMatch(JSON.stringify(r), new RegExp(`${MP} [a-z]`))
     assert.match(s.result.next.upload, /MotionPad Plaza \(https:\/\/motionpad-plaza\.genius-gh\.com\/\)/)
     assert.match(s.result.next.backup, /no backup of it is recorded/)
     assert.match(text(r), /\nnext: Back up the author key .*\nnext: Try it on a phone .*\nnext: Upload /)
     assert.ok(s.result.notices.some((n) => /author identity of every game signed with it/.test(n) && /separate game/.test(n)))
     assert.equal(s.handoff, undefined)
-    assert.deepEqual(Object.keys(s.result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256'])
+    assert.deepEqual(Object.keys(s.result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256', 'video'])
     const everything = JSON.stringify(r) + stderr()
     for (const secret of [env.MPSTUDIO_KEY_DIR, dir, 'PRIVATE KEY']) assert.ok(!everything.includes(secret), secret)
 
@@ -85,8 +87,8 @@ test('a protected key: export answers waiting, the person types the passphrase o
     const result = done.structuredContent.result
     assert.equal(result.file, 'clean.mpsg')
     assert.equal(result.keyCreated, false)
-    assert.deepEqual(Object.keys(result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256'])
-    assert.match(result.next.pair, new RegExp(`${MP} pair clean\\.mpsg`))
+    assert.deepEqual(Object.keys(result).sort(), ['bytes', 'file', 'fingerprint', 'keyCreated', 'next', 'notices', 'sha256', 'video'])
+    assert.match(result.next.pair, /the pair tool with file: "clean\.mpsg"/)
     assert.ok(existsSync(join(dir, 'clean.mpsg')))
 
     const gone = await call(client, 'handoff_status', { handoff: s.handoff })

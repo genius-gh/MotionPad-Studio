@@ -251,13 +251,13 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // The plan's steps to take a group held with one file, mine: the copy outside the project, the
 // kit's file in its place, --apply, and the change made again on the kit's new file, never the old
 // file copied back (the kit's tests next to it can stop the build). Over MCP a line loses its indent.
-const takeLines = (mine, put, kit, { copy = `copy your ${esc(mine)} to a folder outside the project`, move = '', indent = true } = {}) => new RegExp([
+const takeLines = (mine, put, kit, { copy = `copy your ${esc(mine)} to a folder outside the project`, move = '', agent = false } = {}) => new RegExp([
   `(is|are) held with ${esc(mine)}: the kit's files of a group, a module with the tests that test it and the file that calls it, are taken together or not at all\\. To take (it|them):`,
-  `${indent ? ' {9}' : ''}1\\. ${copy}`,
-  `${indent ? ' {9}' : ''}2\\. ${put} \\(a new project has it: mpstudio create <another folder> --kit ${kit}\\)`,
-  `${indent ? ' {9}' : ''}3\\. run mpstudio upgrade --apply again: it writes (it|them)`,
-  `${indent ? ' {9}' : ''}4\\. make your changes again in the kit's new file${move}\\. Do not copy your old file back: the rest of the group is written for the kit's new one`,
-  `${indent ? ' {12}' : ''}with a copy from step 1, git diff --no-index <your copy> ${esc(mine)} lists every line that differs: yours \\(-\\), the kit's \\(\\+\\)\n`,
+  `${agent ? '' : ' {9}'}1\\. ${copy}`,
+  `${agent ? '' : ' {9}'}2\\. ${put} \\(a new project has it: ${agent ? `the create tool with kit: "${kit}"` : `mpstudio create <another folder> --kit ${kit}`}\\)`,
+  `${agent ? '' : ' {9}'}3\\. run ${agent ? 'the upgrade tool with apply: true' : 'mpstudio upgrade --apply'} again: it writes (it|them)`,
+  `${agent ? '' : ' {9}'}4\\. make your changes again in the kit's new file${move}\\. Do not copy your old file back: the rest of the group is written for the kit's new one`,
+  `${agent ? '' : ' {12}'}with a copy from step 1, git diff --no-index <your copy> ${esc(mine)} lists every line that differs: yours \\(-\\), the kit's \\(\\+\\)\n`,
 ].join('\n'))
 
 // The author's menu module a conflict, with the kit's files that test it and the one that calls what
@@ -612,7 +612,7 @@ test('over MCP, a held group comes with heldBy, holds and counts.held, and the t
     assert.equal(plan.structuredContent.counts.held, c.held.length)
     for (const path of c.held) assert.deepEqual(files.find(f => f.path === path).heldBy, [c.mine], path)
     assert.deepEqual([...files.find(f => f.path === c.mine).holds].sort(), c.held)
-    assert.match(plan.content.map(x => x.text).join('\n'), takeLines(c.mine, `replace ${esc(c.mine)} with the kit's`, c.kit, { indent: false }))
+    assert.match(plan.content.map(x => x.text).join('\n'), takeLines(c.mine, `replace ${esc(c.mine)} with the kit's`, c.kit, { agent: true }))
   } finally { await close() }
 })
 

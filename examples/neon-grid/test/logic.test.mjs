@@ -12,6 +12,22 @@ test('the chart is the same every run and differs for another seed', () => {
   assert.notDeepEqual(generateChart(1), generateChart())
 })
 
+test('a run that begins in the middle of the song counts only what comes after, and can be a perfect one', () => {
+  const chart = generateChart()
+  const from = tempoMap().sections[1].end * 1000 - 8000
+  const scorer = new Scorer(chart)
+  scorer.beginAt(from)
+  const missed = []
+  scorer.update(from, (note) => missed.push(note))
+  assert.deepEqual([missed, scorer.judged, scorer.score, scorer.done], [[], 0, 0, false])
+  const rings = []
+  eachRing(scorer, from, (note) => rings.push(note.ms))
+  assert.ok(rings.length > 0 && rings.every(ms => ms >= from))
+  const rest = chart.filter(note => note.ms >= from)
+  for (const note of rest) assert.equal(scorer.onDown(note.cell, note.ms)?.note, note)
+  assert.deepEqual([scorer.done, scorer.maxCombo, scorer.counts.miss], [true, rest.length, 0])
+})
+
 test('play lasts about 60 s in three sections that speed up', () => {
   const map = tempoMap()
   const play = map.playEnd - map.playStart

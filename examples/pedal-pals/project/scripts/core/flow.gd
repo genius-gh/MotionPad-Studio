@@ -26,6 +26,11 @@ const OPT_AGAIN := "again"
 const OPT_PICK := "pick"
 const PODIUM_IDLE := 60.0
 const NOBODY_LIMIT := 15.0
+## The demonstration: its track, a seed that lays the items out the same every time, and how far ahead
+## of a kart (in track units) its rider looks for an item: about two seconds, enough for the two steps.
+const ATTRACT_TRACK := 2
+const ATTRACT_SEED := 1
+const ATTRACT_LOOK := 330.0
 
 var state := S.TITLE
 var t := 0.0
@@ -44,10 +49,13 @@ var last_track := -1
 var _count_shown := -1
 var _select_age := 0.0
 var _host_captain := -1
+## The game shows itself with nobody on the mat (MotionPad.attract): one race after another, without
+## the title, the menus, the warm-up, the countdown and the podium.
+var attract := false
 
 
 ## `seated` lists the seat numbers of the people on the mat; empty means seats 0 to player_count - 1.
-func _init(player_count: int, seed_value: int, seated: Array[int] = [], player_groups: Array[int] = []) -> void:
+func _init(player_count: int, seed_value: int, seated: Array[int] = [], player_groups: Array[int] = [], p_attract := false) -> void:
 	players = clampi(player_count, 1, 4)
 	seed_base = seed_value
 	groups = player_groups
@@ -57,7 +65,12 @@ func _init(player_count: int, seed_value: int, seated: Array[int] = [], player_g
 			seats.append(i)
 	menu = MatMenu.new(MatMenu.preset_seats("pairs4", seats, groups), [], "ready")
 	menu.groups = groups
-	_enter_title()
+	attract = p_attract
+	if attract:
+		seed_base = ATTRACT_SEED
+		_show_race()
+	else:
+		_enter_title()
 
 
 func take_events() -> Array[Dictionary]:
@@ -148,8 +161,9 @@ func hint_items() -> Array[Dictionary]:
 
 ## The steps that would help now by the rules, shown on the screen or not, for the simulated players
 ## of `mpstudio playtest --play` (window.__probe().next): { "player", "key" }, without a key when
-## either tile will do. Changing lanes is left out: a simulated player cannot step twice on one tile
-## within DOUBLE_MAX. The podium names nothing, so that the race's numbers stay.
+## either tile will do. Changing lanes is left out but in a demonstration: of the simulated players
+## only the quickest, which is the one that steps there, steps twice on one tile within DOUBLE_MAX.
+## The podium names nothing, so that the race's numbers stay.
 func next_steps() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match state:
@@ -170,9 +184,49 @@ func next_steps() -> Array[Dictionary]:
 			for seat in menu.seated():
 				var r := sim.racers[seat]
 				# On the grid strokes past the warm-up fade before GO; those of the countdown do not.
-				if not r.finished and (state != S.GRID or r.strokes < GRID_READY_STROKES):
+				var lane := _wanted_lane(r) if attract else r.lane_target
+				if not r.finished and lane != r.lane_target:
+					# One foot twice, quickly, goes that foot's way: the page's own player steps fast enough for it.
+					out.append({ "player": seat, "key": "left" if lane < r.lane_target else "right" })
+				elif not r.finished and (state != S.GRID or r.strokes < GRID_READY_STROKES):
 					out.append({ "player": seat } if r.last_foot < 0 else { "player": seat, "key": "right" if r.last_foot == 0 else "left" })
 	return out
+
+
+## The lane a rider of the demonstration heads for: that of the next boost or bubble, else one without a
+## puddle. The one they are in when nothing is near.
+func _wanted_lane(r: Racer) -> int:
+	if r.s < 0.0:
+		return r.lane_target
+	var length := sim.track.length
+	var at := fposmod(r.s, length)
+	var nearest := ATTRACT_LOOK
+	var want := r.lane_target
+	for it in sim.items:
+		var ahead := fposmod(float(it["s"]) - at, length)
+		if ahead < nearest and it["kind"] != ItemLayout.PUDDLE and (it["kind"] != ItemLayout.BUBBLE or sim.clock >= float(it["back_t"])):
+			nearest = ahead
+			want = it["lane"]
+	if nearest < ATTRACT_LOOK:
+		return want
+	var wet := {}
+	for it in sim.items:
+		if it["kind"] == ItemLayout.PUDDLE and fposmod(float(it["s"]) - at, length) < ATTRACT_LOOK:
+			wet[int(it["lane"])] = true
+	if wet.has(want):
+		for lane in [1, 0, 2]:
+			if not wet.has(lane):
+				return lane
+	return want
+
+
+## What a demonstration is judged by beside the state: how far the karts have come, all together. It
+## stands still when they do.
+func distance() -> int:
+	var sum := 0.0
+	for r in sim.racers:
+		sum += maxf(0.0, r.s)
+	return int(sum / 10.0)
 
 
 func _menu_event(e: Dictionary) -> Dictionary:
@@ -253,7 +307,10 @@ func step() -> void:
 				_enter_title()
 		S.FINISH:
 			if t >= FINISH_TIME:
-				_enter_podium()
+				if attract:
+					_show_race()
+				else:
+					_enter_podium()
 		S.PODIUM:
 			if t >= PODIUM_IDLE:
 				_enter_title()
@@ -288,6 +345,16 @@ func _enter_grid() -> void:
 	_count_shown = -1
 	menu.set_page([], "ready")
 	_goto(S.GRID)
+
+
+## A race of the demonstration, off at once: every kart is awake already.
+func _show_race() -> void:
+	choice = ATTRACT_TRACK
+	_enter_grid()
+	for seat in menu.seated():
+		sim.racers[seat].awake = true
+	sim.go()
+	_goto(S.RACE)
 
 
 func _finish_results() -> void:

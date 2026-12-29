@@ -101,6 +101,9 @@ npm run check            # headless playtest, including the session audio check
 Preview with `mpstudio preview .` from the Studio CLI. `?scale=1` fixes the render scale (it
 otherwise adapts); `?layout=cross2` or `?layout=pairs4` (with `&players=2..4`) picks a layout.
 
+With nobody on the mat the game can show itself (`"attract"` in `game.json`; add `?attract=1` to the
+preview's address): two players go down the falls course over and over, without menus or results.
+
 ## Layout of the project
 
 - `src/rules.js`, `courses.js`, `planner.js`, `pad-map.js`: the game logic. Fixed 1/60 s step,

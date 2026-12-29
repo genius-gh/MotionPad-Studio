@@ -16,6 +16,11 @@ import { writeZip } from './zip-write.js'
 export const PROJECT_FILE = 'game.json'
 // The older plain-text listing draft; it never goes into a package, wherever the output folder is.
 export const LISTING_FILE = 'LISTING.md'
+// The preview video (video-project.js) stands next to game.json. A catalogue takes it apart from the
+// package, which would be refused with it: it is left out wherever the output folder is.
+export const VIDEO_FILE = 'preview-video.mp4'
+// What that video is cut from: clips and a script. It is left out in the same way.
+export const VIDEO_FOLDER = 'preview-video'
 export { LISTING_NAME, PAD_SETUP_NAME }
 
 // The one place the version is written is package.json.
@@ -58,6 +63,9 @@ export function minRuntimeFinding(minRuntime) {
   return makeFinding('E_PROJECT_CONFIG', `${PROJECT_FILE}: "minRuntime" must be a major and a minor number as text, such as "${HOSTS_HAVE_RUNTIME}" (got ${JSON.stringify(minRuntime)}), or left out`, { file: PROJECT_FILE })
 }
 
+/** Why game.json's "attract" is not acceptable, or null. It says that the game can show itself (attract.js). */
+export const attractProblem = (attract) => (attract === undefined || attract === true ? null : `"attract" must be true, or left out: a game that cannot show itself does not have it (got ${JSON.stringify(attract)})`)
+
 /** Reads and checks <projectDir>/game.json. Returns the config with `distDir` resolved. */
 export async function readProjectConfig(projectDir) {
   const path = join(projectDir, PROJECT_FILE)
@@ -89,6 +97,8 @@ export async function parseProjectConfig(text, projectDir) {
   const pad = padProblem(config.pad)
   if (pad) throw new Error(`${PROJECT_FILE}: ${pad}`)
   if (config.padSetup !== undefined && config.padSetup !== PAD_SETUP_NAME) throw new Error(`${PROJECT_FILE}: "padSetup" must be "${PAD_SETUP_NAME}" (got ${JSON.stringify(config.padSetup)})`)
+  const attract = attractProblem(config.attract)
+  if (attract) throw new Error(`${PROJECT_FILE}: ${attract}`)
   return { ...config, projectDir: resolve(projectDir), distDir: resolve(projectDir, config.dist ?? 'dist') }
 }
 
@@ -152,7 +162,7 @@ export function judgePadSetup(bytes, gameLayouts) {
 
 /**
  * Every file under dir as a package path, sorted. Names starting with "." are skipped (editor
- * and OS litter), and so are LISTING.md and listing.json at the top, and pad-setup.json there for
+ * and OS litter), and so are LISTING.md, listing.json, preview-video.mp4 and preview-video/ at the top, and pad-setup.json there for
  * a project that uses one (`padSetup`, see usesPadSetup): the package's listing.json and
  * pad-setup.json are taken from the project folder. Either of them at the top of an output folder
  * that is not the project folder (`projectDir`) is reported.
@@ -172,7 +182,7 @@ export async function listFiles(dir, { projectDir, padSetup = false } = {}) {
       if (padSetup && !sub && entry.name === PAD_SETUP_NAME && projectDir !== undefined && resolve(dir) !== resolve(projectDir)) {
         problem('E_PAD_SETUP_IN_OUTPUT', `${PAD_SETUP_NAME} is at the top of the output folder; the package's ${PAD_SETUP_NAME} is taken from the project folder, next to ${PROJECT_FILE}`, { file: PAD_SETUP_NAME })
       }
-      if (entry.name.startsWith('.') || (!sub && (entry.name === LISTING_FILE || entry.name === LISTING_NAME || (padSetup && entry.name === PAD_SETUP_NAME)))) continue
+      if (entry.name.startsWith('.') || (!sub && ([LISTING_FILE, LISTING_NAME, VIDEO_FILE, VIDEO_FOLDER].includes(entry.name) || (padSetup && entry.name === PAD_SETUP_NAME)))) continue
       const rel = sub ? `${sub}/${entry.name}` : entry.name
       if (entry.isSymbolicLink()) problem('E_SYMLINK', `${rel}: symbolic links are not packed`, { file: rel })
       else if (entry.isDirectory()) await walk(rel)
@@ -269,6 +279,7 @@ export async function collectPackage(config, { budget } = {}) {
     ...(padSetup.present ? { padSetup: PAD_SETUP_NAME } : {}),
     ...(config.minRuntime !== undefined ? { minRuntime: config.minRuntime } : {}),
     ...(versions.minPlay !== undefined ? { minPlay: versions.minPlay } : {}),
+    ...(config.attract === true ? { attract: true } : {}),
     assets: { groups: config.assets?.groups ?? {} },
     studioVersion: STUDIO_VERSION,
     files: list,

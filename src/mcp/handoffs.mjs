@@ -59,7 +59,7 @@ export function createHandoffs({ keepFinishedMs = KEEP_FINISHED_MS } = {}) {
     async status(id, waitMs = 0) {
       const s = sessions.get(id)
       const pageState = () => (s.info?.page ? { pageState: s.info.page.state } : {})
-      if (!s) throw new StudioError('no such handoff: it was never started here, or it finished and was already read, or it expired', 'E_ARGS')
+      if (!s) throw new StudioError('no such handoff: it was never started here, or it finished and was already read, or it expired', 'E_ARGS', 'If the person has not finished the step, call its own tool again: it opens a new page. The status tool shows the last export, key_show the author key.')
       const until = Date.now() + waitMs
       let now = s.peek()
       while (now === null && Date.now() < until) { await sleep(100); now = s.peek() }

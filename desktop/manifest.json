@@ -27,6 +27,7 @@
     { "name": "build", "description": "Build the game" },
     { "name": "preview", "description": "Open the game to play it with the keyboard, or with a phone as the mat" },
     { "name": "playtest", "description": "Play the game in a browser without a window and show pictures of it" },
+    { "name": "video", "description": "Record a few seconds of play with sound as a preview video for the listing, and judge it" },
     { "name": "check", "description": "Check that the game works and meets the rules for a game file" },
     { "name": "status", "description": "Say where the game stands" },
     { "name": "upgrade", "description": "Bring an older game up to this version, after showing you the plan" },

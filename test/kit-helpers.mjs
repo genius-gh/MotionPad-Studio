@@ -35,6 +35,12 @@ export async function godotSkipReason() {
   return null
 }
 
+/** Runs test files in a runner of their own. With NODE_TEST_CONTEXT a run inside a test runs nothing and exits 0. */
+export function nodeTest(files, { cwd }) {
+  const { NODE_TEST_CONTEXT, ...env } = process.env
+  return spawnSync(process.execPath, ['--test', ...files], { cwd, encoding: 'utf8', env })
+}
+
 /** npm install in a project folder; returns false when it cannot (no network, no npm). */
 export function npmInstall(dir, args = ['install']) {
   const r = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [...args, '--no-audit', '--no-fund', '--ignore-scripts'], { cwd: dir, encoding: 'utf8', timeout: 240000, shell: process.platform === 'win32' })

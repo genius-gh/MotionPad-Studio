@@ -263,9 +263,9 @@ test('the MCP tools skill and init do what the commands do, and init stays insid
   assert.ok(!list.isError, list.text)
   assert.ok(list.structured.skills.some(s => s.name === 'motionpad-game'))
   const entry = await tools.skill.run({ name: 'motionpad-game' }, ctx)
-  assert.equal(entry.text, readFileSync(join(SKILLS, 'motionpad-game', 'SKILL.md'), 'utf8'))
+  assert.ok(entry.text.endsWith(`\n\n${readFileSync(join(SKILLS, 'motionpad-game', 'SKILL.md'), 'utf8')}`))
   const ref = await tools.skill.run({ name: 'motionpad-game', reference: 'saving.md' }, ctx)
-  assert.equal(ref.structured.file, 'references/saving.md')
+  assert.ok(ref.text.endsWith(`\n\n${readFileSync(join(SKILLS, 'motionpad-game', 'references', 'saving.md'), 'utf8')}`))
   assert.equal((await tools.skill.run({ name: '../motionpad-game' }, ctx)).isError, true)
 
   const dry = await tools.init.run({ projectDir: root, mcp: true, dryRun: true }, ctx)

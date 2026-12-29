@@ -50,9 +50,9 @@ const anything = () => new Proxy(function () {}, {
 
 /**
  * Just enough of a page for src/main.js: the canvas above, the game's own files from public/, and
- * animation frames that come when the test says so. Returns { canvas, probe(), feed(type, event), frames(n) }.
+ * animation frames that come when the test says so. attract: the host lets the game show itself. Returns { canvas, probe(), feed(type, event), frames(n) }.
  */
-export async function openPage({ players = 1 } = {}) {
+export async function openPage({ players = 1, attract } = {}) {
   const canvas = fakeCanvas()
   const listeners = {}
   let queue = []
@@ -65,7 +65,7 @@ export async function openPage({ players = 1 } = {}) {
   globalThis.createImageBitmap = async () => ({ width: 64, height: 64 })
   globalThis.requestAnimationFrame = (callback) => { queue.push(callback) }
   const ready = new Promise((resolve) => {
-    globalThis.MotionPad = { layout: 'cross2', players: seats, language: 'en', captain: null, assets: { url: (path) => path }, on: (type, listener) => { listeners[type] = listener }, ready: resolve, setRoute() {}, exit() {} }
+    globalThis.MotionPad = { attract, layout: 'cross2', players: seats, language: 'en', captain: null, assets: { url: (path) => path }, on: (type, listener) => { listeners[type] = listener }, ready: resolve, setRoute() {}, exit() {} }
   })
   await import('../src/main.js')
   await ready

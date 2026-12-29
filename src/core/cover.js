@@ -1,11 +1,13 @@
 // Advice about a game's cover, as a catalogue shows it: warnings only, nothing here fails a check or
 // stops an export. That the cover exists and is a png, jpg or webp is coverFinding's (package.js).
-import { makeFinding } from './findings.js'
+import { CODES, makeFinding } from './findings.js'
 import { extensionOf } from './spec.js'
 import { COVER_EXTENSIONS } from './package.js'
 
 /** The size suggested for a cover: a 1920x1080 WebP is usually about half of it. */
 export const COVER_BYTES = 300 * 1024
+/** MotionPad Plaza refuses a package whose cover is larger than this; the package itself is fine elsewhere. */
+export const PLAZA_COVER_BYTES = 5 * 1024 * 1024
 const COVER_SHAPE = 16 / 9
 // The share of a cover that may fall outside the 16:9 box it is cut to fill. 2% is at most 1% on
 // each of two sides (11 of 1080 lines), which nobody misses, and it takes in the sizes picture tools
@@ -71,6 +73,10 @@ export function coverAdvice(cover, files) {
     const cut = 1 - Math.min(shape / COVER_SHAPE, COVER_SHAPE / shape)
     if (cut > COVER_CUT) found.push(makeFinding('W_COVER_RATIO', `cover ${cover} is ${size.width}x${size.height}: covers are shown at 16:9 and cut to fill it, so about ${Math.round(cut * 100)}% of the picture is not seen`, { file: cover }))
   }
-  if (bytes.length > COVER_BYTES) found.push(makeFinding('W_COVER_LARGE', `cover ${cover} is ${Math.ceil(bytes.length / 1024)} KB; under 300 KB is suggested, because everyone who browses a catalogue downloads it`, { file: cover }))
+  if (bytes.length > COVER_BYTES) {
+    const refused = bytes.length > PLAZA_COVER_BYTES
+    const why = `under 300 KB is suggested, because everyone who browses a catalogue downloads it${refused ? `, and MotionPad Plaza refuses a package whose cover is over 5 MB (${PLAZA_COVER_BYTES} bytes)` : ''}`
+    found.push(makeFinding('W_COVER_LARGE', `cover ${cover} is ${Math.ceil(bytes.length / 1024)} KB; ${why}`, { file: cover, ...(refused ? { next: `Make it smaller before you upload the game to MotionPad Plaza. ${CODES.W_COVER_LARGE.next}` } : {}) }))
+  }
   return found
 }

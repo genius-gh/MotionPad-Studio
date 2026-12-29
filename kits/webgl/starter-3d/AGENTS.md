@@ -10,6 +10,7 @@ Skills for this kit (read with `mpstudio skill <name>`): `webgl-game` (project l
 - `src/scene.js` draws; `src/main.js` wires `window.MotionPad`, the fixed-timestep loop, pause and resume; `src/sound.js` plays prepared sounds.
 - `tools/synth.mjs` writes the two sounds in `public/assets/`; sounds are files, never oscillators at run time.
 - `mpstudio build .` then `mpstudio check .` must say PASS before anything is exported. `mpstudio preview .` plays it (keys Q W E / A S D / Z X C are cells 1-9).
+- The game can show itself with nobody on the mat (`"attract": true` in `game.json`): while `MotionPad.attract` is true, `src/main.js` starts a round at once and another when it ends, and a player in the page steps on what `nextSteps()` names. When you change the game, keep both working, or take `attract` out of `game.json`: `mpstudio skill motionpad-game attract.md`.
 - `mpstudio export .` signs a `.mpsg` next to the project; `mpstudio skill export-game` says what to tell the person (back up a new key; publishing is theirs).
 - Only relative paths; no network, no inline scripts, no `eval`; no model files (not on the extension whitelist): build geometry in code. Sound above 16 kHz is refused.
 - `public/licenses/third_party.txt` is shipped with the game: keep it true when you add a library or an asset.

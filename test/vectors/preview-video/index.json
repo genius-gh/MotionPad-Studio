@@ -1,0 +1,289 @@
+{
+ "about": "What a publishing service that takes preview videos accepts (code null) and refuses, file by file, and the finding with which Studio has to refuse the same. The files are copies: do not change them here.",
+ "source": {
+  "commit": "ef26de2e38300d30cb004d3e254192acaf4650ca",
+  "left out": "three files that hold several faults at once and tell only which one the service names first"
+ },
+ "files": [
+  {
+   "file": "ok-720p-silent.mp4",
+   "code": null,
+   "sha256": "5dd7a46e939990e9d23495fc01786ea537fe96162ee80740621a5f2948e7995c"
+  },
+  {
+   "file": "ok-720p-aac.mp4",
+   "code": null,
+   "sha256": "f1c4631504377b9949c4801fa0c240525cecdbdc992cda7a7261422da239dcb8"
+  },
+  {
+   "file": "ok-720p-opus.mp4",
+   "code": null,
+   "sha256": "d23970736d415d71b7c5644d068f1b4acfe353fdeca4a36e98f84d7ef22ea83a"
+  },
+  {
+   "file": "ok-854x480.mp4",
+   "code": null,
+   "sha256": "7998f9339e7af99e9bedc5ac9012bf04082aab4191c4c15f28e897b4e102b394"
+  },
+  {
+   "file": "ok-960x540-baseline.mp4",
+   "code": null,
+   "sha256": "9eb39aedacbc32a853029705230270cd728fcfc1938392134d6f0850498564d7"
+  },
+  {
+   "file": "ok-yuvj420p.mp4",
+   "code": null,
+   "sha256": "af2ea43e8f10aeff6cbde5d4d872b9de974e501eefc2687111bf215c0900961a"
+  },
+  {
+   "file": "ok-15s-30fps.mp4",
+   "code": null,
+   "sha256": "d987d8cb3e2b7e3c84579171c7339a186bdc62040b06d82148cfd321569d00f9"
+  },
+  {
+   "file": "ok-interlaced.mp4",
+   "code": null,
+   "sha256": "34f3cb34fcd5aa51e35d45403956ec26ed662721ce12fd5d8fdf303e92a4efd2"
+  },
+  {
+   "file": "ok-in-band-sps.mp4",
+   "code": null,
+   "sha256": "d06039aec7a1581a4a1cc2321129e33b7ca2649c1c35847bc9b29b68c3cb25ba"
+  },
+  {
+   "file": "ok-other-metadata.mp4",
+   "code": null,
+   "sha256": "422303e0243e9fac43f5f05659b17ec8cbd7e7b422d114900cf7d728c471cbd5"
+  },
+  {
+   "file": "ok-studio-layout-silent.mp4",
+   "code": null,
+   "sha256": "8d297dd7743aab5770e508da8de8f70b68bd947fbfb36cbd17963ee5edf9526e"
+  },
+  {
+   "file": "ok-studio-layout-aac.mp4",
+   "code": null,
+   "sha256": "9dfaeaa75f96cf2ea53af3c6d3288cf51fbf26097b0ba0546b411388c6ec90ef"
+  },
+  {
+   "file": "ok-studio-layout-opus.mp4",
+   "code": null,
+   "sha256": "b23dd6d8e48227f625d4f3d6d9d2887c880d961bdbaaa7a70a49de1ab075d896"
+  },
+  {
+   "file": "ok-64bit-fields.mp4",
+   "code": null,
+   "sha256": "335fbaad9c76c50c7703e55e9e57397dd5746421be9bc61583c03060257aa2a4"
+  },
+  {
+   "file": "fragmented.mp4",
+   "code": "E_VIDEO_INDEX",
+   "sha256": "626330ba50a0bc139badda5e7af24950f71d809afbcbdc8c0fe16b9ae5c8ef57"
+  },
+  {
+   "file": "quicktime.mp4",
+   "code": "E_VIDEO_FILE",
+   "sha256": "76989ddd5c95214961eda6a855b5a3900c7941dadaf74f390450978aaccb0726"
+  },
+  {
+   "file": "matroska.mp4",
+   "code": "E_VIDEO_FILE",
+   "sha256": "900fb3692259ff04ee4852d4bcf6f7a2ba2a1318943a1187c6e553fbbfd87460"
+  },
+  {
+   "file": "moov-at-end.mp4",
+   "code": "E_VIDEO_INDEX",
+   "sha256": "3bdb4bc42d02ec03da1978cb06a67d98788658dfc4984ebf99507adc3f7aaa2c"
+  },
+  {
+   "file": "two-audio.mp4",
+   "code": "E_VIDEO_TRACKS",
+   "sha256": "2d12083e55c1fb4d967dc9ffc5f2e66ac8fa507efecf00f750d0ae2ac5c8837c"
+  },
+  {
+   "file": "two-video.mp4",
+   "code": "E_VIDEO_TRACKS",
+   "sha256": "65bfd2aa9f121d9fb7512fcd22e47ee30b710673dd69d9c9d6b2f51a76ff6952"
+  },
+  {
+   "file": "subtitles.mp4",
+   "code": "E_VIDEO_TRACKS",
+   "sha256": "e90100aa66df6565de71a38de7a22257269f32dc8dcd886555edee033e2ca286"
+  },
+  {
+   "file": "timecode.mp4",
+   "code": "E_VIDEO_TRACKS",
+   "sha256": "6cd69e7e7219706d292dddd47d9471415af6d578a80f9ece74e201c2158be35d"
+  },
+  {
+   "file": "audio-only.mp4",
+   "code": "E_VIDEO_TRACKS",
+   "sha256": "4b0336ddcbc3454480787c6fffd4780deba8cbad7d8f92af39f2fbbc36b8023a"
+  },
+  {
+   "file": "hevc.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "cafb6cf8bd96c3a0a10a199b3440b38ff707e038c68e6ba97a0f00c5dac022b8"
+  },
+  {
+   "file": "h264-10bit.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "3af24eadbccbfbe927b0bd016a83aadc657d0b5f5bae5be2dbb936085d90d7ae"
+  },
+  {
+   "file": "h264-422.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "93cc80608965a47672f4e8712bdc581a92238ddd7aab0da1a28b763e69777f3d"
+  },
+  {
+   "file": "h264-444.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "dcd1acfc7678251810505e8cfd72e8e0558f1bb1c2f8b9b737f91ca5c8787fd1"
+  },
+  {
+   "file": "h264-10bit-avcc-says-high.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "4a449f7fd23feb1e59dd9b198845862105a011c772ae2cb8fd820007d70b2c17"
+  },
+  {
+   "file": "h264-10bit-in-band.mp4",
+   "code": "E_VIDEO_PICTURE_CODEC",
+   "sha256": "5575fe2bed29f16b3a6f6561b49adebf24a2f6ab238235d91fd81d3781ba7e8c"
+  },
+  {
+   "file": "audio-mp3.mp4",
+   "code": "E_VIDEO_SOUND_CODEC",
+   "sha256": "2fd550cc2de0ec0d0ffd855917ea586abf683ae47ac1ba6bdbe9f6afaefc84a9"
+  },
+  {
+   "file": "audio-ac3.mp4",
+   "code": "E_VIDEO_SOUND_CODEC",
+   "sha256": "3d6b8700369fda20fce9cacdaef00e844fa7dcc31c0041c312c3a14081ec7a31"
+  },
+  {
+   "file": "audio-he-aac.mp4",
+   "code": "E_VIDEO_SOUND_CODEC",
+   "sha256": "6efe918d8bf6daf503f059993c1bf5f138af794661055dec6f7c35cc669fb158"
+  },
+  {
+   "file": "audio-he-aac-compatible.mp4",
+   "code": "E_VIDEO_SOUND_CODEC",
+   "sha256": "00f5c578a0077a471fecaf35c227a9c61c486e854dc00d0a56ebc983983ff612"
+  },
+  {
+   "file": "rotated-90.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "340d7a7b304aaad8ec28590987e834d23c0037d893d0b60ff07a7b5c783024fd"
+  },
+  {
+   "file": "rotated-180.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "98ddf590bd02ca0cec0a7ed2701677faed080d547767deb80f500a7208945773"
+  },
+  {
+   "file": "flipped.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "48370d4f7dcac5d89ac2ec3d209753d6aabb2616dde17df4fd35463a62492506"
+  },
+  {
+   "file": "rotated-movie-matrix.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "2cbf4fc8c09e24a859449f5c6b00c95f35642bd1df74fd0403165ac70e675644"
+  },
+  {
+   "file": "too-short-4s.mp4",
+   "code": "E_VIDEO_LENGTH",
+   "sha256": "43ce3fff00af6ccb8f294f0b65f6ed0e1581ffe770086cb57ed63cf414027125"
+  },
+  {
+   "file": "too-long-16s.mp4",
+   "code": "E_VIDEO_LENGTH",
+   "sha256": "77f46ad57593c0b7d8fce81814916e4283b11da8b7864893dac184a9dc19819a"
+  },
+  {
+   "file": "header-says-10s-table-60s.mp4",
+   "code": "E_VIDEO_LENGTH",
+   "sha256": "3ea5cc0dcac287c6c9892d7f6f7278ba34d45922d473cb07c289724ed3020707"
+  },
+  {
+   "file": "movie-header-only-says-10s.mp4",
+   "code": "E_VIDEO_LENGTH",
+   "sha256": "0254a0d36afadcdc4baf0a9af4182fcf1c34041b5691ad65fd1a670c28087f78"
+  },
+  {
+   "file": "size-640x360.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "83005efcf054c30b3d3a16abe81ad6b85f867c6f04ebe817485bdf7d13ce5d77"
+  },
+  {
+   "file": "size-1920x1080.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "a46b6523f9ebc612bedcb29e09a2f508ec6a8a079017afa977dc5ee3fc330d92"
+  },
+  {
+   "file": "size-portrait.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "acaa73656f39a55ca024a2a7e16912228a5452bc60a080e648eec4e594652b40"
+  },
+  {
+   "file": "size-4x3.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "4132117feabfe2b471c607d0772a1215923b77cd081ef08a8e00203538c76cb4"
+  },
+  {
+   "file": "size-non-square-pixels.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "c9b7667abfa28ed71fbcac6dbd9a5bf7c2e50c0ef154e1d06ea1fa168c493816"
+  },
+  {
+   "file": "size-non-square-sps-only.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "49cbc2ec3935ff0c0b22d9d0ff3f6296f88bcc266bcbac1f9f699f0f199dc131"
+  },
+  {
+   "file": "size-entry-lies.mp4",
+   "code": "E_VIDEO_SHAPE",
+   "sha256": "3ebb955a9c6fd8c06a504bbfa7b4a65256a64741d6df71cb13609d7cddd6c1ac"
+  },
+  {
+   "file": "fps-60.mp4",
+   "code": "E_VIDEO_FRAME_RATE",
+   "sha256": "1633d37360dab20fd1850e3c8e103b2092445e27d89cc985e6cbd524a85e86ea"
+  },
+  {
+   "file": "fps-32.mp4",
+   "code": "E_VIDEO_FRAME_RATE",
+   "sha256": "0af92efe3c59bba1b31f315260c7823ca93496113da7397de43a215c7260a159"
+  },
+  {
+   "file": "location-loci.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "c69a580eebad8ffce03b26ff6c14f83f5d85b241640b37e90a2c73162cf92bf3"
+  },
+  {
+   "file": "location-udta-keys.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "bdec058e30397c4fb4942e533bdb49d2cba519e38388e9e79a7b2c4c79946768"
+  },
+  {
+   "file": "location-xyz.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "c74c1a8f8f843156f1ca45bb8981cf4c8cc309f9074cecd90b70ef4593d7c35a"
+  },
+  {
+   "file": "location-keys.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "318d77992bd4cb08eb982b3c23cb95264034a4bb1b97a777c3bc106497148106"
+  },
+  {
+   "file": "location-track-xyz.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "bbb9d5618e6616556af9a7ec5cb1646523608804863fe8e88e0fea7549b0693f"
+  },
+  {
+   "file": "location-track-keys.mp4",
+   "code": "E_VIDEO_LOCATION",
+   "sha256": "44a498137faa2499559a2891776acf709ca6fb688cedf7885a30094632b2dc86"
+  }
+ ]
+}

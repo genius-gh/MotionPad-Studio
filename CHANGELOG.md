@@ -2,6 +2,50 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version says what a project made with an earlier version should do. The version is the one in `package.json`; the plugin manifests and the entry skill carry the same number, and `mpstudio doctor` compares them with a project's.
 
+## [0.4.0] - 2026-12-29
+
+### What an older project should do
+
+- **Godot kit:** `mpstudio upgrade` offers the changed `board.gd`, which stands in the middle of a screen of any shape. If you wrote your own, look at it at 915x412 (`playtest` with `{ "open": { "screen": "915x412" } }`): when it leans to the left, place it from `get_viewport_rect().size` instead of 1920 and 1080, or move its node as the kit's `_centre()` does.
+- **A game that shows itself** is optional: a project without `"attract"` in `game.json` works as before. To add it, paste prompt 5 of the README to your agent, or follow `mpstudio skill motionpad-game attract.md`. `mpstudio upgrade` offers the kits' changed `src/main.js`, or `board.gd`, `motionpad.gd`, `save.gd` and `shell/boot.js`; it does not write `"attract": true` for you.
+- **For a program that reads the answers of the MCP server** (an AI needs nothing): the `next` of `export` and `export_many` has `backupTool` and `pairTool`, the names of the tools, where it had `backupCommand` and `pairCommand`; `--json` on the command line keeps the commands. `skill` answers with the text alone and no `structuredContent`.
+- `mpstudio preview --open` and the MCP tool `preview` with `open: true` open the game inside Studio's page with the bar, at 16:9, and no longer the game's page alone; the addresses of the game alone are the same as before and still printed. A game that looks at `window.top` finds that page there.
+
+### Added
+
+- A preview video of the game for its listing, `preview-video.mp4` next to `game.json`: about 10 seconds of play with the game's sound, made with nothing but Chrome. It is uploaded apart from the package and never goes into it. Making it again costs you nothing you had: the videos before are kept in `preview-video/`.
+  - `mpstudio preview <dir> --open` shows the game under a bar with the button **Keep the last 10 seconds**. Play, press it after a great moment, watch it, leave the sound out if you like, and use it or try again. It records the game's frame and its tab's sound, never your voice or your camera, and only after you allowed it. The page is in English, Traditional and Simplified Chinese and Japanese.
+  - `mpstudio video <dir>` (MCP: `video`) records a simulated player or the steps of a shots file, and `mpstudio video <file.mp4>` judges any MP4: length, size, format, a black or still picture, and what looks like a menu or flashes.
+  - `mpstudio video <dir> --clip <name> --at 3,20,38` keeps several clips of one game in `preview-video/`, and `mpstudio video <dir> --cut preview-video/cut.js` cuts the video from them as a small script says: which moment when, closer or slower, with titles over it and the game's own sound, drawn picture by picture in Chrome (MCP: `video` with `clip` and `at`, or `cut`). `mpstudio skill export-game preview-cut.md` has a script to begin with.
+  - `--language <tag>` (MCP: `language`) says in which language the game is recorded.
+  - `export` judges the video and copies one that can be used beside the package (`<id>.mp4`); one that cannot is a warning that says why and stops nothing. The package is the same byte for byte with and without a video. `--json` and MCP have `video` and `next.video`.
+  - `mpstudio skill export-game preview-video.md`: which seconds to choose, and what may be in the video.
+- A game can show itself: with nobody on the mat it starts by itself, is played well and begins again, for a web site that wants to show it and for the preview video. You write no player: the game reports the steps that would help (`next` in `window.__probe()`, as `playtest --play` reads it), asks `MotionPad.attract === true` where it starts and where a round ends, and says `"attract": true` in `game.json`.
+  - Runtime 1.5.0 has `MotionPad.attract`. While it is `true` the saves of a player are neither read nor changed: `MotionPad.storage` is not available, and `localStorage` and `sessionStorage` are empty ones for that page alone. The mode does not mute the game.
+  - The three kits do it from the start, so a new game shows itself before you have changed a line, and `playtest --play` has the players `typical` and `sharp` for it.
+  - The five example games do it too, each from its best part on: Neon Grid 0.3.1, and Lantern Trail, Water Slide, Lava Hop and Pedal Pals 0.4.1.
+  - `?attract=1` on an address of `mpstudio preview` shows it to you.
+  - `check` lets a game that says it can show itself do so, and refuses one that does not get to its play or stops (`E_ATTRACT_NO_NEXT`, `E_ATTRACT_NOT_PLAYING`, `E_ATTRACT_STUCK`); `W_ATTRACT_SAVES` warns when it saves where nothing keeps the player's own data apart. What the browser refuses only because nobody has touched the page (a sound file, a vibration, the full screen) is a note.
+  - `mpstudio video` records such a game showing itself, from its first point on, unless a player or a shots file is asked for. `export` records about 10 seconds of it as its preview video when there is no `preview-video.mp4`, and uses them again until the game's content changes. A video of your own always comes first and is never touched; when none can be recorded the export goes on without one. `--no-auto-video` (MCP: `autoVideo: false`) leaves it out. For a project without `"attract"` nothing is recorded.
+  - `mpstudio skill motionpad-game attract.md`: how to add it to a new game and to one that is already made, and what looks good.
+- Godot games: `"fewerSoundMessages": true` under `build` in `game.json` makes the engine's sound worklets send the page far fewer messages, which can keep a long game from growing in memory on an iPhone. It is off by default: with it `get_playback_position()` moves only ten times a second, too coarse for a game that follows its music (`mpstudio skill godot-game web-export.md`).
+- The MCP tool `listing` gives a draft to save when a project has no `listing.json`, in the author's own words.
+- `W_COVER_LARGE` also says so when a cover is over 5 MB: MotionPad Plaza refuses such a package. It stays a warning and the game exports as it is.
+
+### Changed
+
+- Packages with a security advisory are updated: `hono`, which comes with the MCP SDK, and `tmp` and `zod` as the tool that packs the `.mcpb` uses them. None of the three could be reached through Studio.
+
+### Fixed
+
+- Over MCP, a call with a wrong or missing argument answers `E_ARGS` and says what to change in the call. It answered `E_INTERNAL` and, like every other `E_ARGS`, sent the agent to the command line.
+- Over MCP, no answer and no tool description tells an agent to run an `mpstudio` command any more: they name the tool that does the same. The Claude desktop app installs the tools without that command. What the terminal prints has not changed.
+- `lantern-trail`: a hero whose player only walks, holding the tile or stepping on it again and again, no longer falls into the same gap over and over (79 times a minute, 50 points each time). After the first fall they stop at the edge, with the prompt to jump, and a step on the jump tile alone takes them over. With two players the hints in the middle of the screen no longer cover the ones over the heroes. Version 0.4.1.
+- `water-slide`: the picture no longer goes empty for one frame when the game changes its resolution to keep up.
+- Godot kit: on a phone wider than 16:9 the board and the menu stood left of the middle and the hint bar ended before the right edge; on a 4:3 tablet everything stood above the middle. The picture is now in the middle and the hint bar goes along the whole bottom edge. At 16:9 nothing changed.
+- The report and the screenshots that `check`, `playtest` and `export` write into a project's `.mpstudio/check/` no longer go through a symbolic link that stands in their place. A project from somebody else could have had it write over a file outside the project.
+- A skill read through the MCP tool `skill` reaches the model in hosts that show it only an answer's structured data, and says above the text which tool stands for a command in it.
+
 ## [0.3.0] - 2026-12-24
 
 ### What an older project should do

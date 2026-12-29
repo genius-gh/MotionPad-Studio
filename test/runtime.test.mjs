@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { loadRuntime } from './runtime-harness.mjs'
 
-const vectors = JSON.parse(readFileSync(new URL('../contracts/motionpad-web/vectors/runtime-events.json', import.meta.url), 'utf8'))
+const { scenarios } = JSON.parse(readFileSync(new URL('../contracts/motionpad-web/vectors/runtime-events.json', import.meta.url), 'utf8'))
 const plain = (v) => JSON.parse(JSON.stringify(v))
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 const prop = (mp, path) => path.split('.').reduce((o, k) => o[k], mp)
 
-for (const scenario of vectors.scenarios) {
+for (const scenario of scenarios) {
   test(`vector: ${scenario.name}`, async () => {
     const rt = loadRuntime({ mode: scenario.mode, startMs: scenario.startMs, boot: scenario.boot })
     const events = []
@@ -56,7 +56,7 @@ test('MotionPad is frozen, read-only, and __mpDeliver is not enumerable', () => 
   assert.equal(w.MotionPad, mp)
   assert.equal(Object.keys(w).includes('__mpDeliver'), false)
   assert.equal(typeof w.__mpDeliver, 'function')
-  assert.deepEqual(Object.keys(mp).sort(), ['apiVersion', 'assets', 'captain', 'exit', 'isHeld', 'language', 'layout', 'now', 'off', 'on', 'players', 'ready', 'runtimeVersion', 'setRoute', 'source', 'storage'])
+  assert.deepEqual(Object.keys(mp).sort(), ['apiVersion', 'assets', 'attract', 'captain', 'exit', 'isHeld', 'language', 'layout', 'now', 'off', 'on', 'players', 'ready', 'runtimeVersion', 'setRoute', 'source', 'storage'])
 })
 
 test('a throwing listener is reported and the others still run', () => {
