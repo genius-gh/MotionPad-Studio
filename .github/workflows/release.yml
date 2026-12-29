@@ -39,6 +39,9 @@ jobs:
       - name: Chrome
         id: chrome
         uses: browser-actions/setup-chrome@v1
+        with:
+          # The default is a Chromium without H.264, which no preview video can be made with.
+          chrome-version: stable
       - name: The tag names the version in package.json
         env:
           TAG: ${{ github.event.release.tag_name }}

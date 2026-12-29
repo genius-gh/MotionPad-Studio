@@ -35,6 +35,9 @@ jobs:
       - name: Chrome
         id: chrome
         uses: browser-actions/setup-chrome@v1
+        with:
+          # The default is a Chromium without H.264, which no preview video can be made with.
+          chrome-version: stable
       - run: npm ci
       - name: Public-content check
         run: python tools/check-public.py
