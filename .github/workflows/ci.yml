@@ -17,6 +17,7 @@ jobs:
   check:
     name: check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +39,19 @@ jobs:
         with:
           # The default is a Chromium without H.264, which no preview video can be made with.
           chrome-version: stable
+      # The action unpacks Chrome on macOS into a folder without the .app name. Started from there
+      # Chrome never opens a page (browser-actions/setup-chrome#658); through a name with .app it does.
+      - name: Chrome's path
+        id: browser
+        shell: bash
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            ln -s "${CHROME%/Contents/MacOS/*}" "$RUNNER_TEMP/Google Chrome.app"
+            CHROME="$RUNNER_TEMP/Google Chrome.app/Contents/MacOS/${CHROME##*/}"
+          fi
+          echo "path=$CHROME" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - name: Public-content check
         run: python tools/check-public.py
@@ -46,4 +60,4 @@ jobs:
       - name: Fast tests
         run: npm run test:fast
         env:
-          MPSTUDIO_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
+          MPSTUDIO_BROWSER: ${{ steps.browser.outputs.path }}
